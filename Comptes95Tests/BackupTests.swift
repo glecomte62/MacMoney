@@ -1,4 +1,5 @@
 import SQLite3
+import SwiftData
 import XCTest
 @testable import Comptes95
 
@@ -68,5 +69,21 @@ final class BackupTests: XCTestCase {
 
     func testMissingStoreIsSkipped() throws {
         XCTAssertNil(try Backup.dailyIfNeeded(storeURL: dir.appendingPathComponent("absent.store"), now: Date()))
+    }
+
+    @MainActor
+    func testBackupOfOpenSwiftDataStoreContainsRecentWrite() throws {
+        let folder = dir.appendingPathComponent("vraie-base")
+        let container = try DataLocation.openContainer(folder: folder)   // reste ouvert pendant la sauvegarde
+        let ctx = ModelContext(container)
+        ctx.insert(Account(name: "Compte sauvegardé fictif", kind: .checking))
+        try ctx.save()
+
+        let out = try Backup.run(storeURL: DataLocation.storeURL(in: folder), reason: "test")
+
+        let restored = try DataLocation.openContainer(folder: out)
+        let names = try ModelContext(restored).fetch(FetchDescriptor<Account>()).map(\.name)
+        XCTAssertEqual(names, ["Compte sauvegardé fictif"])
+        withExtendedLifetime(container) {}
     }
 }

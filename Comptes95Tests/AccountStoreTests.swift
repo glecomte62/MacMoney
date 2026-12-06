@@ -22,7 +22,7 @@ final class AccountStoreTests: XCTestCase {
         let plain = Transaction(account: a, date: Day.make(2026, 12, 3), payee: "Simple"); ctx.insert(plain)
         plain.setSplits([(-100, nil, "")])
         try ctx.save()
-        XCTAssertEqual(AccountStore.linkedTransferCount(a), 1)
+        XCTAssertEqual(AccountStore.linkedTransferCount(a, context: ctx), 1)
 
         try AccountStore.delete(a, context: ctx)
 
@@ -32,5 +32,18 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(left[0].account?.name, "B fictif")
         XCTAssertNil(left[0].transferGroupID)
         XCTAssertEqual(left[0].amountCents, 500)
+    }
+
+    func testLinkedTransferCountIgnoresSameAccountPeers() throws {
+        let a = Account(name: "A fictif", kind: .checking); ctx.insert(a)
+        let group = UUID()
+        for (i, cents) in [-500, 500].enumerated() {
+            let t = Transaction(account: a, date: Day.make(2026, 12, 2), payee: "Interne"); ctx.insert(t)
+            t.sortIndex = i
+            t.transferGroupID = group
+            t.setSplits([(cents, nil, "")])
+        }
+        try ctx.save()
+        XCTAssertEqual(AccountStore.linkedTransferCount(a, context: ctx), 0)
     }
 }

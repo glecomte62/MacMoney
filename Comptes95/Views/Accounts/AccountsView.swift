@@ -81,7 +81,7 @@ struct AccountEditor: View {
     private var deleteMessage: String {
         var text = "Supprimer le compte et toutes ses opérations ?"
         if let account {
-            let n = AccountStore.linkedTransferCount(account)
+            let n = AccountStore.linkedTransferCount(account, context: context)
             if n > 0 { text += " \(n) virement(s) vers d'autres comptes deviendront des opérations simples." }
         }
         return text

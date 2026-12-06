@@ -394,7 +394,7 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertNil(payees.first { $0.name == "Assurance" }?.lastCategory)
     }
 
-    func testSameAccountLinkDoesNotSetTransferAccount() throws {
+    func testSameAccountTransferIsNotLinked() throws {
         try useFile(extraSQL: """
         INSERT INTO ICTransaction VALUES (20,'T20','A1','2026-12-02',NULL,0,'Interne',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
         INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,linkedSplit) VALUES (20,'S20','T20',0,'-5','S21');
@@ -407,7 +407,10 @@ final class IComptaImporterTests: XCTestCase {
         for id in ["T20", "T21"] {
             let t = try XCTUnwrap(all.first { $0.sourceID == id })
             XCTAssertNil(t.splits.first?.transferAccount)
+            XCTAssertNil(t.transferGroupID)
         }
+        XCTAssertEqual(r.sameAccountTransfers, 1)
+        XCTAssertTrue(r.hasWarnings)
     }
 
     func testAdjustedSplitsCounter() throws {

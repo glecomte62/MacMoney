@@ -36,6 +36,7 @@ enum Screen: String, CaseIterable {
 
 struct MainView: View {
     var storeURL: URL
+    var backupWarning: String? = nil
     @State private var screen = Screen.register.rawValue
     @State private var selectedAccount: PersistentIdentifier?
     /// Incrémenté quand les données sont remplacées (import) : recrée les écrans qui affichent des objets.
@@ -45,6 +46,10 @@ struct MainView: View {
         VStack(spacing: 0) {
             Win95Toolbar(items: Screen.allCases.map { .init(id: $0.rawValue, title: $0.title, symbol: $0.symbol, enabled: $0.isAvailable) },
                          selection: $screen)
+            if let backupWarning {
+                Text(backupWarning).foregroundStyle(Win95.debit)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(4).background(Win95.face)
+            }
             Group {
                 switch Screen(rawValue: screen) ?? .home {
                 case .home: HomeView(onOpenAccount: { selectedAccount = $0; screen = Screen.register.rawValue }).id(dataVersion)

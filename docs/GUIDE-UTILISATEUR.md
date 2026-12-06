@@ -99,9 +99,17 @@ Dossier `Sauvegardes/` à côté de la base, un sous-dossier par sauvegarde
 - **Avant import** : avant chaque import iCompta.
 - Conservation : les 30 dernières sauvegardes « jour » et les 10 dernières des autres.
 
-**Restauration manuelle** : quittez l'app, remplacez `Comptes95.store` (dans le dossier des données) par
-celui de la sauvegarde choisie, puis relancez. Conservez l'ancien fichier à part tant que vous n'avez pas
-vérifié.
+**Restauration manuelle** :
+
+1. Quittez l'app.
+2. Dans le dossier des données, supprimez `Comptes95.store-wal` et `Comptes95.store-shm` (s'ils existent) :
+   ce sont des fichiers de travail de l'ancienne base, qui fausseraient la base restaurée.
+3. Copiez le `Comptes95.store` de la sauvegarde choisie à la place de celui du dossier des données
+   (conservez l'ancien à part tant que vous n'avez pas vérifié).
+4. Relancez l'app.
+
+**Copie supplémentaire** : le dossier des données et ses sauvegardes sont dans iCloud Drive. Faites aussi
+une copie hors d'iCloud, par exemple avec Time Machine, pour ne pas dépendre d'un seul service.
 
 ## Raccourcis
 

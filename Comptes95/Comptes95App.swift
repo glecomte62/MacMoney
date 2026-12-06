@@ -6,7 +6,7 @@ struct Comptes95App: App {
     static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     var body: some Scene {
-        WindowGroup("Comptes 95") {
+        Window("Comptes 95", id: "main") {
             if Self.isRunningTests { Text("Tests") } else { RootView() }
         }
         .defaultSize(width: 1280, height: 820)
@@ -17,11 +17,13 @@ struct RootView: View {
     @State private var container: ModelContainer?
     @State private var error: String?
     @State private var folder = AppSettings.dataFolder
+    @State private var backupWarning: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
             if let container {
-                MainView(storeURL: DataLocation.storeURL(in: folder)).modelContainer(container)
+                MainView(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning).modelContainer(container)
             } else if let error {
                 VStack(spacing: 12) {
                     Text("Impossible d'ouvrir les données").font(Win95.fontBold)
@@ -39,16 +41,29 @@ struct RootView: View {
         }
         .frame(minWidth: 1000, minHeight: 640)
         .onAppear { if container == nil { open() } }
+        .onChange(of: scenePhase) { _, phase in
+            // La sauvegarde en ligne SQLite est sûre même base ouverte.
+            if phase == .active, container != nil { runDailyBackup() }
+        }
     }
 
     private func open() {
         do {
-            // Sauvegarde du jour avant toute ouverture de la base (erreurs ignorées).
-            _ = try? Backup.dailyIfNeeded(storeURL: DataLocation.storeURL(in: folder))
+            // Sauvegarde du jour avant toute ouverture de la base ; un échec n'empêche pas l'ouverture.
+            runDailyBackup()
             container = try DataLocation.openContainer(folder: folder)
             error = nil
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    private func runDailyBackup() {
+        do {
+            _ = try Backup.dailyIfNeeded(storeURL: DataLocation.storeURL(in: folder))
+            backupWarning = nil
+        } catch {
+            backupWarning = "Sauvegarde du jour impossible : \(error.localizedDescription)"
         }
     }
 

@@ -4,8 +4,12 @@ import SwiftData
 @MainActor
 enum AccountStore {
     /// Nombre de virements de ce compte dont l'autre côté est dans un autre compte.
-    static func linkedTransferCount(_ account: Account) -> Int {
-        account.transactions.filter { $0.transferGroupID != nil }.count
+    static func linkedTransferCount(_ account: Account, context: ModelContext) -> Int {
+        let own = account.persistentModelID
+        return account.transactions.filter { t in
+            guard t.transferGroupID != nil, let peer = try? TransactionStore.peer(of: t, context: context) else { return false }
+            return peer.account?.persistentModelID != own
+        }.count
     }
 
     /// Supprime le compte et ses opérations. Les contreparties des virements, dans les autres

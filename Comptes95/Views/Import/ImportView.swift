@@ -104,6 +104,9 @@ private struct ReportTable: View {
                     if report.adjustedSplits > 0 {
                         Text("Avertissement : \(report.adjustedSplits) opération(s) dont les ventilations ont été ramenées au montant de l'opération.")
                     }
+                    if report.sameAccountTransfers > 0 {
+                        Text("Avertissement : \(report.sameAccountTransfers) virement(s) dont les deux côtés sont dans le même compte (importés comme opérations simples).")
+                    }
                     if report.splitTransfers > 0 {
                         Text("Avertissement : \(report.splitTransfers) virement(s) impliquant une opération ventilée ou en chaîne (non liés).")
                     }

@@ -32,10 +32,12 @@ enum IComptaImporter {
         var splitTransfers = 0
         /// Opérations (useSumOfSplits = 0) dont les ventilations ont été ramenées au montant de l'opération : avertissement.
         var adjustedSplits = 0
+        /// Virements dont les deux côtés sont dans le même compte : non liés (opérations simples), avertissement.
+        var sameAccountTransfers = 0
         var sourceSplitCount = 0
         var importedSplitCount = 0
         var isConsistent: Bool { lines.allSatisfy(\.isConsistent) && droppedRows == 0 && unparseableAmounts == 0 }
-        var hasWarnings: Bool { unknownCategoryRefs > 0 || unlinkedTransfers > 0 || splitTransfers > 0 || adjustedSplits > 0 }
+        var hasWarnings: Bool { unknownCategoryRefs > 0 || unlinkedTransfers > 0 || splitTransfers > 0 || adjustedSplits > 0 || sameAccountTransfers > 0 }
     }
 
     enum ImportError: Error, Equatable, LocalizedError {
@@ -270,7 +272,8 @@ enum IComptaImporter {
 
         // Virements : seulement entre deux opérations à ventilation unique, sans chaîne.
         let splitByID = Dictionary(data.splits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var unlinked = 0, splitTransfers = 0
+        var unlinked = 0, splitTransfers = 0, sameAccount = 0
+        var sameAccountPairs = Set<String>()
         for s in data.splits {
             guard let linked = s.linkedSplitID, let a = txBySplitID[s.id] else { continue }
             guard let b = txBySplitID[linked], a !== b else { unlinked += 1; continue }
@@ -278,6 +281,10 @@ enum IComptaImporter {
             let target = splitByID[linked]
             let chained = target?.linkedSplitID != nil && target?.linkedSplitID != s.id
             if a.splits.count != 1 || b.splits.count != 1 || chained { splitTransfers += 1; continue }
+            if b.account === a.account {
+                if sameAccountPairs.insert([s.id, linked].sorted().joined(separator: "|")).inserted { sameAccount += 1 }
+                continue
+            }
             let group = a.transferGroupID ?? b.transferGroupID ?? UUID()
             a.transferGroupID = group
             b.transferGroupID = group
@@ -322,7 +329,7 @@ enum IComptaImporter {
         return Report(lines: lines, skippedCanceled: skipped, categories: categories.count, payees: payees.count,
                       droppedRows: source.dropped, unparseableAmounts: source.unparseable,
                       unknownCategoryRefs: source.unknownCategoryRefs, unlinkedTransfers: unlinked,
-                      splitTransfers: splitTransfers, adjustedSplits: adjusted, sourceSplitCount: source.splitCount,
+                      splitTransfers: splitTransfers, adjustedSplits: adjusted, sameAccountTransfers: sameAccount, sourceSplitCount: source.splitCount,
                       importedSplitCount: importedSplits)
     }
 }
