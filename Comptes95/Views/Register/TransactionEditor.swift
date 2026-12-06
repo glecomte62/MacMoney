@@ -34,7 +34,7 @@ struct TransactionEditor: View {
                             Text("Non pointée").tag(TransactionStatus.none)
                             Text("Pointée").tag(TransactionStatus.cleared)
                             if wasReconciled { Text("Rapprochée").tag(TransactionStatus.reconciled) }
-                        }.labelsHidden().fixedSize()
+                        }.labelsHidden().fixedSize().disabled(locked)
                     }
                 }
                 if let other = binding.wrappedValue.transferAccount {

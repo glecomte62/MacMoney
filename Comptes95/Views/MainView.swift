@@ -38,6 +38,8 @@ struct MainView: View {
     var storeURL: URL
     @State private var screen = Screen.register.rawValue
     @State private var selectedAccount: PersistentIdentifier?
+    /// Incrémenté quand les données sont remplacées (import) : recrée les écrans qui affichent des objets.
+    @State private var dataVersion = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,10 +47,10 @@ struct MainView: View {
                          selection: $screen)
             Group {
                 switch Screen(rawValue: screen) ?? .home {
-                case .home: HomeView(onOpenAccount: { selectedAccount = $0; screen = Screen.register.rawValue })
-                case .register: RegisterContainer(selectedAccount: $selectedAccount)
-                case .importer: ImportView(storeURL: storeURL)
-                case .accounts: AccountsView()
+                case .home: HomeView(onOpenAccount: { selectedAccount = $0; screen = Screen.register.rawValue }).id(dataVersion)
+                case .register: RegisterContainer(selectedAccount: $selectedAccount).id(dataVersion)
+                case .importer: ImportView(storeURL: storeURL, onDataReplaced: { selectedAccount = nil; dataVersion += 1 })
+                case .accounts: AccountsView().id(dataVersion)
                 default: Color.clear
                 }
             }

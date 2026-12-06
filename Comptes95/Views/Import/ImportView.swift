@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ImportView: View {
     var storeURL: URL
+    /// Appelé après un import réussi pour que le reste de l'application se rafraîchisse.
+    var onDataReplaced: () -> Void = {}
     @Environment(\.modelContext) private var context
     @Query private var accounts: [Account]
     @State private var source = FileManager.default.homeDirectoryForCurrentUser
@@ -66,6 +68,7 @@ struct ImportView: View {
                 // Laisse l'interface afficher le message avant le travail synchrone.
                 try? await Task.sleep(for: .milliseconds(150))
                 report = try IComptaImporter.run(source: source, context: context, replaceExisting: replace)
+                onDataReplaced()
             } catch IComptaImporter.ImportError.inconsistent(let r) {
                 report = r
                 error = IComptaImporter.ImportError.inconsistent(r).localizedDescription
@@ -84,6 +87,26 @@ private struct ReportTable: View {
             Text(report.isConsistent ? "Contrôle réussi — comparez les soldes avec ceux d'iCompta."
                                      : "Écarts trouvés — rien n'a été importé.")
                 .font(Win95.fontBold).foregroundStyle(report.isConsistent ? Win95.credit : Win95.debit)
+            if report.hasWarnings || report.droppedRows > 0 || report.unparseableAmounts > 0 {
+                VStack(alignment: .leading, spacing: 2) {
+                    if report.droppedRows > 0 {
+                        Text("\(report.droppedRows) opération(s) non importée(s) (compte inconnu ou date illisible).").foregroundStyle(Win95.debit)
+                    }
+                    if report.unparseableAmounts > 0 {
+                        Text("\(report.unparseableAmounts) montant(s) illisible(s).").foregroundStyle(Win95.debit)
+                    }
+                    if report.unknownCategoryRefs > 0 {
+                        Text("Avertissement : \(report.unknownCategoryRefs) ventilation(s) avec une catégorie inconnue (importées sans catégorie).")
+                    }
+                    if report.unlinkedTransfers > 0 {
+                        Text("Avertissement : \(report.unlinkedTransfers) virement(s) vers une opération absente ou annulée (importés comme opérations simples).")
+                    }
+                    if report.splitTransfers > 0 {
+                        Text("Avertissement : \(report.splitTransfers) virement(s) impliquant une opération ventilée ou en chaîne (non liés).")
+                    }
+                }
+            }
+            Text("Ventilations : \(report.importedSplitCount) importée(s) / \(report.sourceSplitCount) dans le fichier.")
             Text("\(report.categories) catégories, \(report.payees) bénéficiaires, \(report.skippedCanceled) opération(s) annulée(s) ignorée(s).")
             Win95Panel(style: .sunken) {
                 ScrollView {
