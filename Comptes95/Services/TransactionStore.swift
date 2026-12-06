@@ -21,6 +21,8 @@ struct TransactionDraft {
     var splits: [Part]
     /// Virement : compte de l'autre côté (une seule ventilation, sans catégorie).
     var transferAccount: Account?
+    /// Catégorie saisie mais pas encore créée ; résolue (et créée) par `TransactionStore` à l'enregistrement.
+    var pendingCategoryPath: String?
 
     var amountCents: Int { splits.reduce(0) { $0 + $1.amountCents } }
 }
@@ -43,9 +45,19 @@ enum TransactionStore {
         if draft.splits.count != 1 { throw StoreError.transferNeedsSingleSplit }
     }
 
-    static func create(_ draft: TransactionDraft, in account: Account, context: ModelContext) throws -> Transaction {
-        try validate(draft, account: account)
+    /// Crée la catégorie en attente (dans la transaction protégée par le rollback de l'appelant).
+    private static func resolvingPending(_ draft: TransactionDraft, context: ModelContext) throws -> TransactionDraft {
+        guard let path = draft.pendingCategoryPath, draft.splits.count == 1, draft.transferAccount == nil else { return draft }
+        var d = draft
+        d.splits[0].category = try CategoryPath.resolve(path, in: context, create: true)
+        d.pendingCategoryPath = nil
+        return d
+    }
+
+    static func create(_ original: TransactionDraft, in account: Account, context: ModelContext) throws -> Transaction {
+        try validate(original, account: account)
         do {
+            let draft = try resolvingPending(original, context: context)
             let index = try nextSortIndex(account: account, date: draft.date, excluding: nil, context: context)
             let t = Transaction(account: account, date: draft.date, payee: draft.payee)
             context.insert(t)
@@ -65,9 +77,10 @@ enum TransactionStore {
         }
     }
 
-    static func update(_ t: Transaction, with draft: TransactionDraft, context: ModelContext) throws {
-        if let account = t.account { try validate(draft, account: account) }
+    static func update(_ t: Transaction, with original: TransactionDraft, context: ModelContext) throws {
+        if let account = t.account { try validate(original, account: account) }
         do {
+            let draft = try resolvingPending(original, context: context)
             let dateChanged = Day.normalize(draft.date) != t.date
             let payeeChanged = CategoryPath.key(draft.payee) != CategoryPath.key(t.payee)
             apply(draft, to: t)

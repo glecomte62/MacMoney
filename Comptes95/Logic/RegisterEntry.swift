@@ -11,10 +11,11 @@ struct RegisterEntry: Equatable {
     var credit: String
 
     enum EntryError: Error, Equatable, LocalizedError {
-        case missingAmount, bothAmounts, invalidAmount, unknownAccount, transferToSelf
+        case missingAmount, zeroAmount, bothAmounts, invalidAmount, unknownAccount, transferToSelf
         var errorDescription: String? {
             switch self {
             case .missingAmount: "Indiquez un montant au débit ou au crédit."
+            case .zeroAmount: "Le montant ne peut pas être nul."
             case .bothAmounts: "Un seul montant : débit ou crédit."
             case .invalidAmount: "Montant illisible."
             case .unknownAccount: "Compte de virement inconnu."
@@ -41,10 +42,12 @@ struct RegisterEntry: Equatable {
         if d.isEmpty && c.isEmpty { throw EntryError.missingAmount }
         if !d.isEmpty && !c.isEmpty { throw EntryError.bothAmounts }
         guard let value = Money.parse(d.isEmpty ? c : d) else { throw EntryError.invalidAmount }
+        if value == 0 { throw EntryError.zeroAmount }
         let amount = d.isEmpty ? value : -value
 
         var transfer: Account?
         var category: Category?
+        var pending: String?
         if let name = Self.transferName(self.category) {
             let key = CategoryPath.key(name)
             guard let other = try context.fetch(FetchDescriptor<Account>()).first(where: { CategoryPath.key($0.name) == key })
@@ -52,11 +55,12 @@ struct RegisterEntry: Equatable {
             guard other.persistentModelID != account.persistentModelID else { throw EntryError.transferToSelf }
             transfer = other
         } else {
-            category = try CategoryPath.resolve(self.category, in: context, create: true)
+            category = try CategoryPath.resolve(self.category, in: context, create: false)
+            if category == nil, !CategoryPath.components(self.category).isEmpty { pending = self.category }
         }
         return TransactionDraft(date: date, payee: payee.trimmingCharacters(in: .whitespaces), number: number,
                                 method: "", memo: memo, status: .none,
                                 splits: [.init(amountCents: amount, category: category, memo: "")],
-                                transferAccount: transfer)
+                                transferAccount: transfer, pendingCategoryPath: pending)
     }
 }

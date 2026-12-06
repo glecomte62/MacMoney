@@ -1,8 +1,16 @@
 import Foundation
+import SQLite3
 
 /// Copies de la base dans `<dossier>/Sauvegardes/aaaa-mm-jj_hhmmss-motif/`.
 enum Backup {
     static let folderName = "Sauvegardes"
+
+    enum BackupError: Error, LocalizedError {
+        case sqlite(String)
+        var errorDescription: String? {
+            switch self { case .sqlite(let m): "Sauvegarde impossible : \(m)" }
+        }
+    }
 
     @discardableResult
     static func run(storeURL: URL, reason: String, now: Date = Date(), keep: Int = 30) throws -> URL {
@@ -11,17 +19,43 @@ enum Backup {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd_HHmmss"
-        let target = root.appendingPathComponent("\(f.string(from: now))-\(reason)", isDirectory: true)
-        try fm.createDirectory(at: target, withIntermediateDirectories: true)
-        for ext in ["", "-wal", "-shm"] {
-            let src = URL(fileURLWithPath: storeURL.path + ext)
-            guard fm.fileExists(atPath: src.path) else { continue }
-            let dst = target.appendingPathComponent(src.lastPathComponent)
-            try? fm.removeItem(at: dst)
-            try fm.copyItem(at: src, to: dst)
+        let name = "\(f.string(from: now))-\(reason)"
+        let target = root.appendingPathComponent(name, isDirectory: true)
+        let temp = root.appendingPathComponent("\(name).tmp", isDirectory: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try? fm.removeItem(at: temp)
+        try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+        do {
+            try copyDatabase(from: storeURL, to: temp.appendingPathComponent(storeURL.lastPathComponent))
+            try? fm.removeItem(at: target)
+            try fm.moveItem(at: temp, to: target)
+        } catch {
+            try? fm.removeItem(at: temp)
+            throw error
         }
-        try prune(root: root, keep: keep)
+        try? prune(root: root, keep: keep)
         return target
+    }
+
+    /// Copie cohérente via l'API de sauvegarde en ligne de SQLite (tient compte du journal WAL).
+    private static func copyDatabase(from source: URL, to destination: URL) throws {
+        var src: OpaquePointer?
+        var dst: OpaquePointer?
+        defer { sqlite3_close(src); sqlite3_close(dst) }
+        guard sqlite3_open_v2(source.path, &src, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            throw BackupError.sqlite(src.map { String(cString: sqlite3_errmsg($0)) } ?? "ouverture")
+        }
+        guard sqlite3_open_v2(destination.path, &dst, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK else {
+            throw BackupError.sqlite(dst.map { String(cString: sqlite3_errmsg($0)) } ?? "création")
+        }
+        guard let handle = sqlite3_backup_init(dst, "main", src, "main") else {
+            throw BackupError.sqlite(String(cString: sqlite3_errmsg(dst)))
+        }
+        let rc = sqlite3_backup_step(handle, -1)
+        let finish = sqlite3_backup_finish(handle)
+        guard rc == SQLITE_DONE, finish == SQLITE_OK else {
+            throw BackupError.sqlite(String(cString: sqlite3_errmsg(dst)))
+        }
     }
 
     /// Une sauvegarde « jour » si aucune n'a été faite aujourd'hui. Renvoie nil sinon (ou si la base n'existe pas).
@@ -39,9 +73,20 @@ enum Backup {
         return try run(storeURL: storeURL, reason: "jour", now: now, keep: keep)
     }
 
-    private static func prune(root: URL, keep: Int) throws {
+    private static let namePattern = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}_\d{6}-.+$"#)
+
+    /// Garde `keep` sauvegardes « jour » et, séparément, les 10 dernières des autres motifs.
+    /// Ignore tout ce qui n'a pas la forme d'une sauvegarde terminée.
+    private static func prune(root: URL, keep: Int, keepOthers: Int = 10) throws {
         let fm = FileManager.default
-        let names = try fm.contentsOfDirectory(atPath: root.path).filter { !$0.hasPrefix(".") }.sorted()
-        for name in names.dropLast(keep) { try fm.removeItem(at: root.appendingPathComponent(name)) }
+        let names = try fm.contentsOfDirectory(atPath: root.path).filter {
+            !$0.hasSuffix(".tmp")
+                && namePattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+        }.sorted()
+        let daily = names.filter { $0.hasSuffix("-jour") }
+        let others = names.filter { !$0.hasSuffix("-jour") }
+        for name in daily.dropLast(max(keep, 1)) + others.dropLast(max(keepOthers, 1)) {
+            try? fm.removeItem(at: root.appendingPathComponent(name))
+        }
     }
 }

@@ -25,7 +25,11 @@ final class RegisterEntryTests: XCTestCase {
     func testDebit() throws {
         let d = try entry(debit: "84,20", category: "Alimentation").draft(account: main, context: ctx)
         XCTAssertEqual(d.amountCents, -8420)
-        XCTAssertEqual(d.splits.first?.category?.name, "Alimentation")   // créée à la volée
+        XCTAssertNil(d.splits.first?.category)                       // pas encore créée
+        XCTAssertEqual(d.pendingCategoryPath, "Alimentation")
+        XCTAssertTrue(try ctx.fetch(FetchDescriptor<Comptes95.Category>()).isEmpty)
+        let t = try TransactionStore.create(d, in: main, context: ctx)
+        XCTAssertEqual(t.orderedSplits.first?.category?.name, "Alimentation")   // créée à l'enregistrement
         XCTAssertNil(d.transferAccount)
     }
 
@@ -54,6 +58,12 @@ final class RegisterEntryTests: XCTestCase {
         }
         XCTAssertThrowsError(try entry(debit: "5", category: "[Courant fictif]").draft(account: main, context: ctx)) {
             XCTAssertEqual($0 as? RegisterEntry.EntryError, .transferToSelf)
+        }
+    }
+
+    func testZeroAmountRejected() {
+        XCTAssertThrowsError(try entry(debit: "0").draft(account: main, context: ctx)) {
+            XCTAssertEqual($0 as? RegisterEntry.EntryError, .zeroAmount)
         }
     }
 

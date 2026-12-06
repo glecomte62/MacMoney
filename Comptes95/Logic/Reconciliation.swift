@@ -10,8 +10,13 @@ enum Reconciliation {
     @discardableResult
     static func finish(account: Account, context: ModelContext) throws -> Int {
         let cleared = account.transactions.filter { $0.status == .cleared }
-        for t in cleared { t.status = .reconciled }
-        try context.save()
+        do {
+            for t in cleared { t.status = .reconciled }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
         return cleared.count
     }
 }
