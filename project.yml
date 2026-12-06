@@ -1,0 +1,56 @@
+name: Comptes95
+options:
+  bundleIdPrefix: fr.glecomte
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+targets:
+  Comptes95:
+    type: application
+    platform: macOS
+    sources:
+      - Comptes95
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.glecomte.Comptes95
+        PRODUCT_NAME: Comptes95
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Comptes 95"
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.finance
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Guillaume LECOMTE"
+        CFBundleDevelopmentRegion: fr
+        DEVELOPMENT_LANGUAGE: fr
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  Comptes95Tests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Comptes95Tests
+    dependencies:
+      - target: Comptes95
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: fr.glecomte.Comptes95Tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Comptes95.app/Contents/MacOS/Comptes95"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  Comptes95:
+    build:
+      targets:
+        Comptes95: all
+        Comptes95Tests: [test]
+    test:
+      targets:
+        - Comptes95Tests

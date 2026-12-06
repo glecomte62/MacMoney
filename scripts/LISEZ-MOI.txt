@@ -1,0 +1,6 @@
+Comptes 95 — comptes personnels
+Créé par Guillaume LECOMTE
+
+Installation : glisser Comptes95 dans le dossier Applications.
+Premier lancement : clic droit sur l'app > Ouvrir (app non signée).
+Les données sont dans Documents/COMPTES/Comptes95 (iCloud Drive).
