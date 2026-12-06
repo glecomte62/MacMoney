@@ -36,11 +36,12 @@ struct TransactionDraft {
 @MainActor
 enum TransactionStore {
     enum StoreError: Error, Equatable, LocalizedError {
-        case transferToSelf, transferNeedsSingleSplit
+        case transferToSelf, transferNeedsSingleSplit, peerReconciled
         var errorDescription: String? {
             switch self {
             case .transferToSelf: "Un virement doit aller vers un autre compte."
             case .transferNeedsSingleSplit: "Un virement ne peut pas être ventilé."
+            case .peerReconciled: "L'autre côté de ce virement est rapproché ; modifiez-le d'abord depuis son compte."
             }
         }
     }
@@ -83,10 +84,19 @@ enum TransactionStore {
         }
     }
 
-    static func update(_ t: Transaction, with original: TransactionDraft, context: ModelContext) throws {
+    static func update(_ t: Transaction, with original: TransactionDraft, context: ModelContext,
+                       allowReconciledPeer: Bool = false) throws {
         if let account = t.account { try validate(original, account: account) }
         do {
             let draft = try resolvingPending(original, context: context)
+            if !allowReconciledPeer, let peer = try peer(of: t, context: context), peer.status == .reconciled {
+                let target = draft.transferAccount
+                let altered = target == nil
+                    || target?.persistentModelID != peer.account?.persistentModelID
+                    || -draft.amountCents != peer.amountCents
+                    || Day.normalize(draft.date) != peer.date
+                if altered { throw StoreError.peerReconciled }
+            }
             let dateChanged = Day.normalize(draft.date) != t.date
             let payeeChanged = CategoryPath.key(draft.payee) != CategoryPath.key(t.payee)
             apply(draft, to: t)
@@ -121,9 +131,12 @@ enum TransactionStore {
         }
     }
 
-    static func delete(_ t: Transaction, context: ModelContext) throws {
+    static func delete(_ t: Transaction, context: ModelContext, allowReconciledPeer: Bool = false) throws {
         do {
-            if let peer = try peer(of: t, context: context) { context.delete(peer) }
+            if let peer = try peer(of: t, context: context) {
+                if peer.status == .reconciled && !allowReconciledPeer { throw StoreError.peerReconciled }
+                context.delete(peer)
+            }
             context.delete(t)
             try context.save()
         } catch {

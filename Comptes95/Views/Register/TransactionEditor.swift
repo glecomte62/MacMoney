@@ -10,15 +10,19 @@ struct TransactionEditor: View {
     @State private var amountTexts: [UUID: String] = [:]
     @State private var unlocked = false
     @State private var wasReconciled = false
+    @State private var peerBlocked = false
+    @State private var confirmDelete = false
     @State private var error: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Modifier l'opération").font(Win95.fontBold)
             if let binding = Binding($draft) {
-                if wasReconciled {
+                if wasReconciled || peerBlocked {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Cette opération est rapprochée : la modifier peut fausser le rapprochement.")
+                        Text(wasReconciled
+                             ? "Cette opération est rapprochée : la modifier peut fausser le rapprochement."
+                             : "L'autre côté de ce virement est rapproché : le modifier peut fausser son rapprochement.")
                             .foregroundStyle(Win95.debit)
                         Toggle("Modifier quand même", isOn: $unlocked)
                     }
@@ -70,10 +74,8 @@ struct TransactionEditor: View {
             }
             if let error { Text(error).foregroundStyle(Win95.debit) }
             HStack {
-                Button("Supprimer", role: .destructive) {
-                    do { try TransactionStore.delete(transaction, context: context); dismiss() }
-                    catch { self.error = error.localizedDescription }
-                }.buttonStyle(Win95ButtonStyle())
+                Button("Supprimer", role: .destructive) { confirmDelete = true }
+                    .buttonStyle(Win95ButtonStyle()).disabled(locked)
                 Spacer()
                 Button("Annuler") { dismiss() }.buttonStyle(Win95ButtonStyle()).keyboardShortcut(.cancelAction)
                 Button("OK", action: save).buttonStyle(Win95ButtonStyle()).keyboardShortcut(.defaultAction)
@@ -83,6 +85,15 @@ struct TransactionEditor: View {
         .padding(14)
         .frame(width: 620)
         .background(Win95.face)
+        .confirmationDialog("Supprimer cette opération ?", isPresented: $confirmDelete) {
+            Button("Supprimer", role: .destructive) {
+                do { try TransactionStore.delete(transaction, context: context, allowReconciledPeer: unlocked); dismiss() }
+                catch { handle(error) }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Cette action est définitive.")
+        }
         .onAppear {
             let d = TransactionStore.draft(from: transaction, context: context)
             draft = d
@@ -121,11 +132,17 @@ struct TransactionEditor: View {
         var parts: [TransactionDraft.Part] = []
         for (i, part) in d.splits.enumerated() {
             guard let cents = Money.parse(amountTexts[part.id] ?? "") else { error = "Montant illisible à la ligne \(i + 1)."; return }
+            if cents == 0 { error = "Montant nul à la ligne \(i + 1)."; return }
             parts.append(.init(amountCents: cents, category: part.category, memo: part.memo,
                                transferAccount: part.category == nil ? part.transferAccount : nil))
         }
         d.splits = parts
-        do { try TransactionStore.update(transaction, with: d, context: context); dismiss() }
-        catch { self.error = error.localizedDescription }
+        do { try TransactionStore.update(transaction, with: d, context: context, allowReconciledPeer: unlocked); dismiss() }
+        catch { handle(error) }
+    }
+
+    private func handle(_ error: Error) {
+        if let e = error as? TransactionStore.StoreError, e == .peerReconciled { peerBlocked = true }
+        self.error = error.localizedDescription
     }
 }

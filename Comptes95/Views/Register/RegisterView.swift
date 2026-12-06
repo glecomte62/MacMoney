@@ -46,6 +46,8 @@ struct RegisterView: View {
     @State private var editing: Transaction?
     @State private var reconciling = false
     @State private var errorMessage: String?
+    @State private var pendingDelete: UUID?
+    @State private var reconciledAlert = false
 
     @State private var rows: [RegisterRowData] = []
     @State private var byID: [UUID: Transaction] = [:]
@@ -117,7 +119,7 @@ struct RegisterView: View {
                                     })
                                     .contextMenu {
                                         Button("Modifier…") { editing = byID[row.id] }
-                                        Button("Supprimer", role: .destructive) { delete(row.id) }
+                                        Button("Supprimer", role: .destructive) { askDelete(row.id) }
                                     }
                                 }
                             }
@@ -144,9 +146,21 @@ struct RegisterView: View {
         .onChange(of: account.transactions.count) { reload() }
         .sheet(item: $editing, onDismiss: reload) { t in TransactionEditor(transaction: t) }
         .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: summary.cleared) }
+        .confirmationDialog("Supprimer cette opération ?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("Supprimer", role: .destructive) { if let id = pendingDelete { delete(id) }; pendingDelete = nil }
+            Button("Annuler", role: .cancel) { pendingDelete = nil }
+        } message: { Text("Cette action est définitive.") }
+        .alert("Opération rapprochée", isPresented: $reconciledAlert) {
+            Button("OK") {}
+        } message: { Text("Cette opération est rapprochée : ouvrez-la avec « Modifier… » et cochez « Modifier quand même » pour la supprimer.") }
         .alert("Erreur", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(errorMessage ?? "") }
+    }
+
+    private func askDelete(_ id: UUID) {
+        guard let t = byID[id] else { return }
+        if t.status == .reconciled { reconciledAlert = true } else { pendingDelete = id }
     }
 
     private func delete(_ id: UUID) {

@@ -68,6 +68,49 @@ final class TransactionStoreTests: XCTestCase {
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 0)
     }
 
+    private func reconciledTransfer() throws -> (Transaction, Transaction) {
+        let t = try TransactionStore.create(draft(-50000, transferTo: savings), in: main, context: ctx)
+        let peer = try XCTUnwrap(TransactionStore.peer(of: t, context: ctx))
+        peer.status = .reconciled
+        try ctx.save()
+        return (t, peer)
+    }
+
+    func testUpdateRefusedWhenPeerReconciledAndAmountOrDateChanges() throws {
+        let (t, peer) = try reconciledTransfer()
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.splits = [.init(amountCents: -60000, category: nil, memo: "")]
+        XCTAssertThrowsError(try TransactionStore.update(t, with: d, context: ctx)) {
+            XCTAssertEqual($0 as? TransactionStore.StoreError, .peerReconciled)
+        }
+        XCTAssertEqual(t.amountCents, -50000)
+        d = TransactionStore.draft(from: t, context: ctx)
+        d.date = Day.make(2026, 12, 9)
+        XCTAssertThrowsError(try TransactionStore.update(t, with: d, context: ctx))
+        XCTAssertEqual(peer.date, Day.make(2026, 12, 2))
+    }
+
+    func testUpdateAllowedWhenPeerReconciledIfUnrelatedOrForced() throws {
+        let (t, peer) = try reconciledTransfer()
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.memo = "juste une note"
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertEqual(t.memo, "juste une note")
+        d.splits = [.init(amountCents: -60000, category: nil, memo: "")]
+        try TransactionStore.update(t, with: d, context: ctx, allowReconciledPeer: true)
+        XCTAssertEqual(peer.amountCents, 60000)
+    }
+
+    func testDeleteRefusedWhenPeerReconciledUnlessForced() throws {
+        let (t, _) = try reconciledTransfer()
+        XCTAssertThrowsError(try TransactionStore.delete(t, context: ctx)) {
+            XCTAssertEqual($0 as? TransactionStore.StoreError, .peerReconciled)
+        }
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 2)
+        try TransactionStore.delete(t, context: ctx, allowReconciledPeer: true)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 0)
+    }
+
     func testToggleCleared() throws {
         let t = try TransactionStore.create(draft(-1), in: main, context: ctx)
         TransactionStore.toggleCleared(t)
