@@ -1,0 +1,9 @@
+dist/
+build/
+*.store*
+*.cdb
+*.xlsm
+.superpowers/
+xcuserdata/
+.DS_Store
+Comptes95.xcodeproj/
