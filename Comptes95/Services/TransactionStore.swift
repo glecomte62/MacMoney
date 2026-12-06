@@ -2,7 +2,9 @@ import Foundation
 import SwiftData
 
 struct TransactionDraft {
-    struct Part: Equatable {
+    struct Part: Equatable, Identifiable {
+        /// Identité pour l'édition (ignorée par `==`).
+        var id: UUID = UUID()
         var amountCents: Int
         var category: Category?
         var memo: String

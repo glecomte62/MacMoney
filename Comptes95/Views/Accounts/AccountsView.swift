@@ -7,6 +7,7 @@ struct AccountsView: View {
     @Query(sort: \AccountGroup.order) private var groups: [AccountGroup]
     @State private var editing: Account?
     @State private var creating = false
+    @State private var moveError: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -15,12 +16,13 @@ struct AccountsView: View {
                 Button("Nouveau groupe") { context.insert(AccountGroup(name: "Nouveau groupe", order: groups.count)); try? context.save() }
                     .buttonStyle(Win95ButtonStyle())
             }
+            if let moveError { Text(moveError).font(Win95.font).foregroundStyle(Win95.debit) }
             Win95Panel(style: .sunken) {
                 List {
                     ForEach(groups) { g in
-                        Section(g.name) { rows(accounts.filter { $0.group?.persistentModelID == g.persistentModelID }) }
+                        Section(g.name) { rows(accounts.filter { $0.group?.persistentModelID == g.persistentModelID }, group: g) }
                     }
-                    Section("Sans groupe") { rows(accounts.filter { $0.group == nil }) }
+                    Section("Sans groupe") { rows(accounts.filter { $0.group == nil }, group: nil) }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -31,7 +33,7 @@ struct AccountsView: View {
         .sheet(isPresented: $creating) { AccountEditor(account: nil, groups: groups) }
     }
 
-    @ViewBuilder private func rows(_ list: [Account]) -> some View {
+    @ViewBuilder private func rows(_ list: [Account], group: AccountGroup?) -> some View {
         ForEach(list) { a in
             HStack {
                 Image(systemName: a.kind.symbol).foregroundStyle(Win95.navy)
@@ -43,14 +45,21 @@ struct AccountsView: View {
             }
             .font(Win95.font)
         }
-        .onMove { from, to in move(list, from: from, to: to) }
+        .onMove { from, to in move(list, group: group, from: from, to: to) }
     }
 
-    private func move(_ list: [Account], from: IndexSet, to: Int) {
+    /// Renumérote tous les comptes (ordre global) dans l'ordre affiché : groupes, puis « Sans groupe ».
+    private func move(_ list: [Account], group: AccountGroup?, from: IndexSet, to: Int) {
         var items = list
         items.move(fromOffsets: from, toOffset: to)
-        for (i, a) in items.enumerated() { a.order = i }
-        try? context.save()
+        var displayed: [Account] = []
+        let target = group?.persistentModelID
+        for g in groups {
+            displayed += g.persistentModelID == target ? items : accounts.filter { $0.group?.persistentModelID == g.persistentModelID }
+        }
+        displayed += group == nil ? items : accounts.filter { $0.group == nil }
+        for (i, a) in displayed.enumerated() { a.order = i }
+        do { try context.save() } catch { context.rollback(); moveError = error.localizedDescription }
     }
 }
 
@@ -67,6 +76,16 @@ struct AccountEditor: View {
     @State private var opening = "0,00"
     @State private var number = ""
     @State private var confirmDelete = false
+    @State private var error: String?
+
+    private var deleteMessage: String {
+        var text = "Supprimer le compte et toutes ses opérations ?"
+        if let account {
+            let n = AccountStore.linkedTransferCount(account)
+            if n > 0 { text += " \(n) virement(s) vers d'autres comptes deviendront des opérations simples." }
+        }
+        return text
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -89,13 +108,15 @@ struct AccountEditor: View {
                 GridRow { Text(""); Toggle("Caché", isOn: $hidden) }
                 GridRow { Text(""); Toggle("Inclus dans le total", isOn: $includedInTotal) }
             }
+            if let error { Text(error).foregroundStyle(Win95.debit) }
             HStack {
                 if account != nil {
                     Button("Supprimer…", role: .destructive) { confirmDelete = true }.buttonStyle(Win95ButtonStyle())
-                        .confirmationDialog("Supprimer le compte et toutes ses opérations ?", isPresented: $confirmDelete) {
+                        .confirmationDialog(deleteMessage, isPresented: $confirmDelete) {
                             Button("Supprimer", role: .destructive) {
-                                if let account { context.delete(account); try? context.save() }
-                                dismiss()
+                                guard let account else { return }
+                                do { try AccountStore.delete(account, context: context); dismiss() }
+                                catch { self.error = error.localizedDescription }
                             }
                         }
                 }
@@ -122,7 +143,7 @@ struct AccountEditor: View {
         a.includedInTotal = includedInTotal
         a.openingBalanceCents = Money.parse(opening) ?? 0
         a.number = number
-        try? context.save()
-        dismiss()
+        do { try context.save(); dismiss() }
+        catch { context.rollback(); self.error = error.localizedDescription }
     }
 }
