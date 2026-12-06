@@ -1,0 +1,110 @@
+import Foundation
+import SQLite3
+
+/// Lecture brute d'un fichier iCompta (SQLite), toujours depuis une copie temporaire, en lecture seule.
+enum IComptaReader {
+    struct GroupRow { var id: String; var name: String; var index: Int }
+    struct AccountRow {
+        var id: String; var name: String; var type: String?; var hidden: Bool; var parentID: String; var index: Int
+        var comment: String?; var number: String?; var includedInTotal: Bool; var warningBalance: String?
+    }
+    struct CategoryRow { var id: String; var parentID: String; var index: Int; var name: String; var expense: Bool; var income: Bool }
+    struct TransactionRow {
+        var id: String; var accountID: String; var date: String; var valueDate: String?; var index: Int
+        var name: String; var comment: String?; var amount: String?; var useSumOfSplits: Bool
+        var type: String?; var number: String?; var status: String
+    }
+    struct SplitRow {
+        var id: String; var transactionID: String; var index: Int; var amount: String?
+        var comment: String?; var categoryID: String?; var linkedSplitID: String?
+    }
+    struct Data {
+        var groups: [GroupRow]; var accounts: [AccountRow]; var categories: [CategoryRow]
+        var transactions: [TransactionRow]; var splits: [SplitRow]
+    }
+
+    enum ReadError: Error, LocalizedError {
+        case cannotOpen(String), notICompta, query(String)
+        var errorDescription: String? {
+            switch self {
+            case .cannotOpen(let m): "Impossible d'ouvrir le fichier : \(m)"
+            case .notICompta: "Ce fichier n'est pas un fichier iCompta."
+            case .query(let m): "Lecture impossible : \(m)"
+            }
+        }
+    }
+
+    /// Copie le fichier dans un dossier temporaire, le lit, puis supprime la copie.
+    static func read(_ source: URL) throws -> Data {
+        let fm = FileManager.default
+        let tmpDir = fm.temporaryDirectory.appendingPathComponent("icompta-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmpDir) }
+        let copy = tmpDir.appendingPathComponent("copie.cdb")
+        try fm.copyItem(at: source, to: copy)
+        for ext in ["-wal", "-shm"] where fm.fileExists(atPath: source.path + ext) {
+            try fm.copyItem(atPath: source.path + ext, toPath: copy.path + ext)
+        }
+
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? "?"
+            sqlite3_close(db)
+            throw ReadError.cannotOpen(msg)
+        }
+        defer { sqlite3_close(db) }
+        let tables = try rows(db, "SELECT name FROM sqlite_master WHERE type='table'") { text($0, 0) ?? "" }
+        guard Set(tables).isSuperset(of: ["ICAccount", "ICCategory", "ICTransaction", "ICTransactionSplit"]) else {
+            throw ReadError.notICompta
+        }
+
+        let groups = try rows(db, #"SELECT ID, name, "index" FROM ICAccount WHERE class='ICAccountsGroup' ORDER BY "index""#) {
+            GroupRow(id: text($0, 0)!, name: text($0, 1) ?? "", index: int($0, 2))
+        }
+        let accounts = try rows(db, #"SELECT ID, name, type, hidden, parent, "index", comment, number, includedInTotal, warningBalance FROM ICAccount WHERE class='ICAccount' ORDER BY "index""#) {
+            AccountRow(id: text($0, 0)!, name: text($0, 1) ?? "", type: text($0, 2), hidden: int($0, 3) != 0,
+                       parentID: text($0, 4) ?? "", index: int($0, 5), comment: text($0, 6), number: text($0, 7),
+                       includedInTotal: sqlite3_column_type($0, 8) == SQLITE_NULL ? true : int($0, 8) != 0,
+                       warningBalance: text($0, 9))
+        }
+        let categories = try rows(db, #"SELECT ID, parent, "index", name, expense, income FROM ICCategory ORDER BY "index""#) {
+            CategoryRow(id: text($0, 0)!, parentID: text($0, 1) ?? "", index: int($0, 2), name: text($0, 3) ?? "",
+                        expense: int($0, 4) != 0, income: int($0, 5) != 0)
+        }
+        let transactions = try rows(db, #"SELECT ID, account, date, valueDate, "index", name, comment, amount, useSumOfSplits, type, number, status FROM ICTransaction"#) {
+            TransactionRow(id: text($0, 0)!, accountID: text($0, 1) ?? "", date: text($0, 2) ?? "", valueDate: text($0, 3),
+                           index: int($0, 4), name: text($0, 5) ?? "", comment: text($0, 6), amount: text($0, 7),
+                           useSumOfSplits: int($0, 8) != 0, type: text($0, 9), number: text($0, 10), status: text($0, 11) ?? "")
+        }
+        let splits = try rows(db, #"SELECT ID, "transaction", "index", amount, comment, category, linkedSplit FROM ICTransactionSplit"#) {
+            SplitRow(id: text($0, 0)!, transactionID: text($0, 1) ?? "", index: int($0, 2), amount: text($0, 3),
+                     comment: text($0, 4), categoryID: text($0, 5), linkedSplitID: text($0, 6))
+        }
+        return Data(groups: groups, accounts: accounts, categories: categories, transactions: transactions, splits: splits)
+    }
+
+    // MARK: - SQLite
+
+    private static func rows<T>(_ db: OpaquePointer?, _ sql: String, _ map: (OpaquePointer) -> T) throws -> [T] {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw ReadError.query(db.map { String(cString: sqlite3_errmsg($0)) } ?? "?")
+        }
+        defer { sqlite3_finalize(stmt) }
+        var out: [T] = []
+        while true {
+            let rc = sqlite3_step(stmt)
+            if rc == SQLITE_ROW { out.append(map(stmt)) } else if rc == SQLITE_DONE { break }
+            else { throw ReadError.query(String(cString: sqlite3_errmsg(db))) }
+        }
+        return out
+    }
+
+    private static func text(_ stmt: OpaquePointer, _ i: Int32) -> String? {
+        guard sqlite3_column_type(stmt, i) != SQLITE_NULL, let c = sqlite3_column_text(stmt, i) else { return nil }
+        let s = String(cString: c)
+        return s.isEmpty ? nil : s
+    }
+
+    private static func int(_ stmt: OpaquePointer, _ i: Int32) -> Int { Int(sqlite3_column_int64(stmt, i)) }
+}
