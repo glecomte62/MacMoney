@@ -100,6 +100,8 @@ enum CategoryKind: String, Codable { case expense, income }
     var warningBalanceCents: Int?
     var sourceID: String?
     @Relationship(deleteRule: .cascade, inverse: \Transaction.account) var transactions: [Transaction] = []
+    /// Ventilations d'autres comptes dont ce compte est l'autre côté du virement.
+    @Relationship(deleteRule: .nullify, inverse: \Split.transferAccount) var incomingTransferSplits: [Split] = []
 
     var kind: AccountKind {
         get { AccountKind(rawValue: kindRaw) ?? .other }
@@ -203,6 +205,8 @@ enum CategoryKind: String, Codable { case expense, income }
     var memo: String
     var order: Int
     var transaction: Transaction?
+    /// Compte de l'autre côté d'un virement (renseigné à l'import, y compris pour une opération ventilée).
+    var transferAccount: Account?
 
     init(amountCents: Int, category: Category?, memo: String, order: Int) {
         self.amountCents = amountCents

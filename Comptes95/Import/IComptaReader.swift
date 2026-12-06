@@ -8,6 +8,8 @@ enum IComptaReader {
     struct AccountRow {
         var id: String; var name: String; var type: String?; var hidden: Bool; var parentID: String; var index: Int
         var comment: String?; var number: String?; var includedInTotal: Bool; var warningBalance: String?
+        /// Ligne de classe ICPerson (titulaire) qui porte des opérations : importée comme compte.
+        var isPerson = false
     }
     struct CategoryRow { var id: String; var parentID: String; var index: Int; var name: String; var expense: Bool; var income: Bool }
     struct TransactionRow {
@@ -62,11 +64,18 @@ enum IComptaReader {
         let groups = try rows(db, #"SELECT ID, name, "index" FROM ICAccount WHERE class='ICAccountsGroup' ORDER BY "index""#) {
             GroupRow(id: text($0, 0) ?? "", name: text($0, 1) ?? "", index: int($0, 2))
         }
-        let accounts = try rows(db, #"SELECT ID, name, type, hidden, parent, "index", comment, number, includedInTotal, warningBalance FROM ICAccount WHERE class='ICAccount' ORDER BY "index""#) {
+        // Comptes, puis titulaires (ICPerson) qui portent des opérations : sinon celles-ci seraient perdues.
+        let accounts = try rows(db, #"""
+            SELECT ID, name, type, hidden, parent, "index", comment, number, includedInTotal, warningBalance, class='ICPerson'
+            FROM ICAccount a
+            WHERE class='ICAccount'
+               OR (class='ICPerson' AND EXISTS (SELECT 1 FROM ICTransaction t WHERE t.account = a.ID))
+            ORDER BY class='ICPerson', "index"
+            """#) {
             AccountRow(id: text($0, 0) ?? "", name: text($0, 1) ?? "", type: text($0, 2), hidden: int($0, 3) != 0,
                        parentID: text($0, 4) ?? "", index: int($0, 5), comment: text($0, 6), number: text($0, 7),
                        includedInTotal: sqlite3_column_type($0, 8) == SQLITE_NULL ? true : int($0, 8) != 0,
-                       warningBalance: text($0, 9))
+                       warningBalance: text($0, 9), isPerson: int($0, 10) != 0)
         }
         let categories = try rows(db, #"SELECT ID, parent, "index", name, expense, income FROM ICCategory ORDER BY "index""#) {
             CategoryRow(id: text($0, 0) ?? "", parentID: text($0, 1) ?? "", index: int($0, 2), name: text($0, 3) ?? "",

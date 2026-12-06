@@ -81,6 +81,12 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertNotNil(a.transferGroupID)
         XCTAssertEqual(a.transferGroupID, b.transferGroupID)
         XCTAssertEqual(try TransactionStore.peer(of: a, context: ctx)?.sourceID, "T5")
+        XCTAssertEqual(a.splits.first?.transferAccount?.sourceID, "A2")
+        XCTAssertEqual(b.splits.first?.transferAccount?.sourceID, "A1")
+        XCTAssertEqual(RegisterView.categoryLabel(a, peers: [:]), "[Épargne fictive]")
+        let t1 = try XCTUnwrap(all.first { $0.sourceID == "T1" })
+        XCTAssertNil(t1.splits.first?.transferAccount)
+        XCTAssertEqual(RegisterView.categoryLabel(t1, peers: [:]), "Alimentation")
     }
 
     func testReportBalances() throws {
@@ -176,13 +182,87 @@ final class IComptaImporterTests: XCTestCase {
     }
 
     func testSumOfSplitsFalseUsesTransactionAmount() throws {
-        // useSumOfSplits = 0 : le montant de l'opération (10) fait foi ; les ventilations (12) ne concordent pas.
+        // useSumOfSplits = 0 : iCompta affiche le montant de l'opération (10), pas la ventilation (12).
         try useFile(extraSQL: """
         INSERT INTO ICTransaction VALUES (20,'T20','A2','2026-12-02',NULL,0,'Écart',NULL,0,'10',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
-        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount) VALUES (20,'S20','T20',0,'12');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (20,'S20','T20',0,'12','C3');
         """)
-        let r = try inconsistentReport()
-        XCTAssertFalse(try XCTUnwrap(r.lines.first { $0.sourceAccountID == "A2" }).isConsistent)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        let t = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Transaction>()).first { $0.sourceID == "T20" })
+        XCTAssertEqual(t.amountCents, 1000)
+        XCTAssertEqual(t.splits.map(\.amountCents), [1000])
+        XCTAssertEqual(t.splits.first?.category?.name, "Revenus")
+    }
+
+    func testSumOfSplitsFalseWithNullSplitAmount() throws {
+        // Montant porté par l'opération, ventilation unique sans montant.
+        try useFile(extraSQL: """
+        INSERT INTO ICTransaction VALUES (20,'T20','A1','2026-12-02',NULL,0,'Sans montant de ventilation',NULL,0,'-1000',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (20,'S20','T20',0,NULL,'C4');
+        """)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        XCTAssertEqual(r.unparseableAmounts, 0)
+        let t = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Transaction>()).first { $0.sourceID == "T20" })
+        XCTAssertEqual(t.amountCents, -100000)
+        XCTAssertEqual(t.splits.count, 1)
+        XCTAssertEqual(t.splits.first?.category?.name, "Alimentation")
+    }
+
+    func testSumOfSplitsFalseMultipleSplitsGetRemainder() throws {
+        // T20 : la ventilation sans montant reçoit le reste ; T21 : aucune vide, une ventilation d'écart est ajoutée.
+        try useFile(extraSQL: """
+        INSERT INTO ICTransaction VALUES (20,'T20','A1','2026-12-02',NULL,0,'Reste',NULL,0,'-50',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (20,'S20a','T20',0,'-20','C4');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (21,'S20b','T20',1,NULL,'C2');
+        INSERT INTO ICTransaction VALUES (21,'T21','A1','2026-12-02',NULL,0,'Écart',NULL,0,'-50',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (22,'S21a','T21',0,'-20','C4');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (23,'S21b','T21',1,'-20','C2');
+        """)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        XCTAssertEqual(r.sourceSplitCount, r.importedSplitCount)
+        let all = try ctx.fetch(FetchDescriptor<Transaction>())
+        let t20 = try XCTUnwrap(all.first { $0.sourceID == "T20" }), t21 = try XCTUnwrap(all.first { $0.sourceID == "T21" })
+        XCTAssertEqual(t20.orderedSplits.map(\.amountCents), [-2000, -3000])
+        XCTAssertEqual(t20.orderedSplits.map { $0.category?.name }, ["Alimentation", "Énergie"])
+        XCTAssertEqual(t21.orderedSplits.map(\.amountCents), [-2000, -2000, -1000])
+        XCTAssertNil(t21.orderedSplits.last?.category)
+        XCTAssertEqual(t21.amountCents, -5000)
+    }
+
+    func testPersonHoldingTransactionsIsImportedAsAccount() throws {
+        // P1 (classe ICPerson) porte des opérations : importé comme compte « Autre », visible, sans groupe.
+        try useFile(extraSQL: """
+        UPDATE ICAccount SET hidden=1, includedInTotal=0 WHERE ID='P1';
+        INSERT INTO ICTransaction VALUES (20,'T20','P1','2026-12-02',NULL,0,'Chez le titulaire',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (20,'S20','T20',0,'-7.5','C4');
+        """)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        XCTAssertEqual(r.droppedRows, 0)
+        let accounts = try ctx.fetch(FetchDescriptor<Account>())
+        XCTAssertEqual(accounts.count, 4)
+        let p = try XCTUnwrap(accounts.first { $0.sourceID == "P1" })
+        XCTAssertEqual(p.name, "Titulaire")
+        XCTAssertEqual(p.kind, .other)
+        XCTAssertNil(p.group)
+        XCTAssertFalse(p.hidden)
+        XCTAssertFalse(p.includedInTotal)
+        XCTAssertEqual(p.transactions.map(\.amountCents), [-750])
+        XCTAssertEqual(r.lines.first { $0.sourceAccountID == "P1" }?.importedCount, 1)
+    }
+
+    func testPersonIncludedInTotalDefaultsToTrue() throws {
+        try useFile(extraSQL: """
+        UPDATE ICAccount SET includedInTotal=NULL WHERE ID='P1';
+        INSERT INTO ICTransaction VALUES (20,'T20','P1','2026-12-02',NULL,0,'Chez le titulaire',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount) VALUES (20,'S20','T20',0,'-1');
+        """)
+        _ = try importNow()
+        let p = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Account>()).first { $0.sourceID == "P1" })
+        XCTAssertTrue(p.includedInTotal)
     }
 
     func testUnknownCategoryIsWarningOnly() throws {
@@ -224,6 +304,29 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertNil(all.first { $0.sourceID == "T20" }?.transferGroupID)
         XCTAssertNil(all.first { $0.sourceID == "T3" }?.transferGroupID)
         XCTAssertNotNil(all.first { $0.sourceID == "T4" }?.transferGroupID)
+        // L'autre côté est tout de même mémorisé sur chaque ventilation liée.
+        let t20 = try XCTUnwrap(all.first { $0.sourceID == "T20" }), t3 = try XCTUnwrap(all.first { $0.sourceID == "T3" })
+        XCTAssertEqual(t20.splits.first?.transferAccount?.sourceID, "A1")
+        // Seule la ventilation qui porte le lien (S20) le reçoit ; S3a ne pointe vers rien.
+        XCTAssertEqual(t3.orderedSplits.map { $0.transferAccount?.sourceID }, [nil, nil])
+        XCTAssertEqual(RegisterView.categoryLabel(t20, peers: [:]), "[Courant fictif]")
+        XCTAssertEqual(RegisterView.categoryLabel(t3, peers: [:]), "— Ventilée (2) —")
+    }
+
+    func testBidirectionalSplitTransferRecordsBothSidesButStaysVentilated() throws {
+        try useFile(extraSQL: """
+        INSERT INTO ICTransaction VALUES (20,'T20','A2','2026-12-02',NULL,0,'Vers ventilée',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,linkedSplit) VALUES (20,'S20','T20',0,'60','S3a');
+        UPDATE ICTransactionSplit SET linkedSplit='S20' WHERE ID='S3a';
+        """)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        XCTAssertEqual(r.splitTransfers, 2)
+        let all = try ctx.fetch(FetchDescriptor<Transaction>())
+        let t3 = try XCTUnwrap(all.first { $0.sourceID == "T3" })
+        XCTAssertNil(t3.transferGroupID)
+        XCTAssertEqual(t3.orderedSplits.map { $0.transferAccount?.sourceID }, ["A2", nil])
+        XCTAssertEqual(RegisterView.categoryLabel(t3, peers: [:]), "— Ventilée (2) —")
     }
 
     func testChainedTransferIsNotLinked() throws {

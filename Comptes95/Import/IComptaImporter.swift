@@ -152,11 +152,31 @@ enum IComptaImporter {
                     if let cat = s.categoryID, !categoryIDs.contains(cat) { c.unknownCategoryRefs += 1 }
                 }
             }
-            c.splitCount += max(splits.count, 1)
+            // useSumOfSplits = 0, plusieurs ventilations toutes chiffrées mais d'une autre somme : une ventilation d'écart est ajoutée.
+            let gapSplit = !row.useSumOfSplits && splits.count > 1 && splits.allSatisfy { $0.amount != nil }
+                && sourceCents(row.amount).map { v in v != splits.reduce(0) { $0 + (sourceCents($1.amount) ?? 0) } } == true
+            c.splitCount += max(splits.count, 1) + (gapSplit ? 1 : 0)
             c.stats[row.accountID, default: (0, 0)].count += 1
             c.stats[row.accountID, default: (0, 0)].sum += amount
         }
         return c
+    }
+
+    /// useSumOfSplits = 0 : iCompta affiche le montant de l'opération. Les ventilations sont ramenées à ce total :
+    /// la première sans montant reçoit le reste, sinon une ventilation unique prend le total, sinon une
+    /// ventilation d'écart (sans catégorie) est ajoutée.
+    static func balanced(_ parts: [(Int, Category?, String)], nullAmount: [Bool], total: Int) -> [(Int, Category?, String)] {
+        let gap = total - parts.reduce(0) { $0 + $1.0 }
+        guard gap != 0 else { return parts }
+        var out = parts
+        if let i = nullAmount.firstIndex(of: true) {
+            out[i].0 += gap
+        } else if out.count == 1 {
+            out[0].0 = total
+        } else {
+            out.append((gap, nil, "Écart avec le montant iCompta"))
+        }
+        return out
     }
 
     private struct Imported {
@@ -178,8 +198,9 @@ enum IComptaImporter {
         }
         var accounts: [String: Account] = [:]
         for (i, a) in data.accounts.enumerated() {
-            let account = Account(name: a.name, kind: kind(a.type), group: groups[a.parentID], order: i)
-            account.hidden = a.hidden
+            let account = Account(name: a.name, kind: a.isPerson ? .other : kind(a.type),
+                                  group: a.isPerson ? nil : groups[a.parentID], order: i)
+            account.hidden = a.isPerson ? false : a.hidden
             account.includedInTotal = a.includedInTotal
             account.comment = a.comment ?? ""
             account.number = a.number ?? ""
@@ -203,6 +224,7 @@ enum IComptaImporter {
         // Opérations et ventilations
         let splitsByTx = Dictionary(grouping: data.splits, by: \.transactionID)
         var txBySplitID: [String: Transaction] = [:]
+        var splitModelByID: [String: Split] = [:]
         var imported: [Imported] = []
         imported.reserveCapacity(data.transactions.count)
         var skipped = 0
@@ -225,10 +247,18 @@ enum IComptaImporter {
             var parts: [(Int, Category?, String)] = rows.map {
                 (Money.cents(decimalString: $0.amount) ?? 0, $0.categoryID.flatMap { categories[$0] }, $0.comment ?? "")
             }
-            if parts.isEmpty { parts = [(Money.cents(decimalString: row.amount) ?? 0, nil, "")] }
+            if parts.isEmpty {
+                parts = [(Money.cents(decimalString: row.amount) ?? 0, nil, "")]
+            } else if !row.useSumOfSplits {
+                parts = balanced(parts, nullAmount: rows.map { $0.amount == nil }, total: Money.cents(decimalString: row.amount) ?? 0)
+            }
             if corruptNext { parts[0].0 += 1; corruptNext = false }
             t.setSplits(parts)
-            for s in rows { txBySplitID[s.id] = t }
+            let models = t.orderedSplits
+            for (i, s) in rows.enumerated() {
+                txBySplitID[s.id] = t
+                splitModelByID[s.id] = models[i]
+            }
             imported.append(Imported(transaction: t, date: t.date, sortIndex: row.index,
                                      singleCategory: parts.count == 1 ? parts[0].1 : nil, isSingleSplit: parts.count == 1))
         }
@@ -239,6 +269,7 @@ enum IComptaImporter {
         for s in data.splits {
             guard let linked = s.linkedSplitID, let a = txBySplitID[s.id] else { continue }
             guard let b = txBySplitID[linked], a !== b else { unlinked += 1; continue }
+            splitModelByID[s.id]?.transferAccount = b.account
             let target = splitByID[linked]
             let chained = target?.linkedSplitID != nil && target?.linkedSplitID != s.id
             if a.splits.count != 1 || b.splits.count != 1 || chained { splitTransfers += 1; continue }
