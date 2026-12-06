@@ -101,6 +101,9 @@ private struct ReportTable: View {
                     if report.unlinkedTransfers > 0 {
                         Text("Avertissement : \(report.unlinkedTransfers) virement(s) vers une opération absente ou annulée (importés comme opérations simples).")
                     }
+                    if report.adjustedSplits > 0 {
+                        Text("Avertissement : \(report.adjustedSplits) opération(s) dont les ventilations ont été ramenées au montant de l'opération.")
+                    }
                     if report.splitTransfers > 0 {
                         Text("Avertissement : \(report.splitTransfers) virement(s) impliquant une opération ventilée ou en chaîne (non liés).")
                     }

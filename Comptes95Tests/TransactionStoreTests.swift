@@ -167,4 +167,53 @@ final class TransactionStoreTests: XCTestCase {
         try TransactionStore.update(t, with: d, context: ctx)
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<Payee>()).count, 2)
     }
+
+    // MARK: - Compte de l'autre côté mémorisé sur la ventilation (opérations importées)
+
+    func importedLike(_ other: Account) throws -> Transaction {
+        let t = try TransactionStore.create(draft(-500), in: main, context: ctx)
+        t.orderedSplits[0].transferAccount = other
+        try ctx.save()
+        return t
+    }
+
+    func testEditKeepsSplitTransferAccountWhenCategoryStaysEmpty() throws {
+        let t = try importedLike(savings)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        XCTAssertEqual(d.splits[0].transferAccount?.persistentModelID, savings.persistentModelID)
+        d.memo = "modifié"
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertEqual(t.orderedSplits[0].transferAccount?.persistentModelID, savings.persistentModelID)
+        XCTAssertEqual(RegisterView.categoryLabel(t, peers: [:]), "[Épargne fictive]")
+    }
+
+    func testEditWithCategoryClearsSplitTransferAccount() throws {
+        let t = try importedLike(savings)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.splits[0].category = food
+        d.splits[0].transferAccount = nil
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertNil(t.orderedSplits[0].transferAccount)
+        XCTAssertEqual(RegisterView.categoryLabel(t, peers: [:]), "Alimentation")
+        // Même si l'éditeur oubliait d'effacer le champ, la catégorie l'emporte.
+        let u = try importedLike(savings)
+        var e = TransactionStore.draft(from: u, context: ctx)
+        e.splits[0].category = food
+        try TransactionStore.update(u, with: e, context: ctx)
+        XCTAssertNil(u.orderedSplits[0].transferAccount)
+    }
+
+    func testRealTransferLabelFollowsRetarget() throws {
+        let other = Account(name: "Autre fictif", kind: .savings); ctx.insert(other)
+        let t = try TransactionStore.create(draft(-5000, transferTo: savings), in: main, context: ctx)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.transferAccount = other
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertEqual(RegisterView.categoryLabel(t, peers: [:]), "[Autre fictif]")
+        var n = TransactionStore.draft(from: t, context: ctx)
+        n.transferAccount = nil
+        try TransactionStore.update(t, with: n, context: ctx)
+        XCTAssertNil(t.orderedSplits[0].transferAccount)
+        XCTAssertEqual(RegisterView.categoryLabel(t, peers: [:]), "")
+    }
 }

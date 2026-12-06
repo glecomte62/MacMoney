@@ -393,4 +393,56 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertEqual(payees.first { $0.name == "Assurance" }?.useCount, 0)
         XCTAssertNil(payees.first { $0.name == "Assurance" }?.lastCategory)
     }
+
+    func testSameAccountLinkDoesNotSetTransferAccount() throws {
+        try useFile(extraSQL: """
+        INSERT INTO ICTransaction VALUES (20,'T20','A1','2026-12-02',NULL,0,'Interne',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,linkedSplit) VALUES (20,'S20','T20',0,'-5','S21');
+        INSERT INTO ICTransaction VALUES (21,'T21','A1','2026-12-02',NULL,0,'Interne',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,linkedSplit) VALUES (21,'S21','T21',0,'5','S20');
+        """)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        let all = try ctx.fetch(FetchDescriptor<Transaction>())
+        for id in ["T20", "T21"] {
+            let t = try XCTUnwrap(all.first { $0.sourceID == id })
+            XCTAssertNil(t.splits.first?.transferAccount)
+        }
+    }
+
+    func testAdjustedSplitsCounter() throws {
+        let clean = try importNow()
+        XCTAssertEqual(clean.adjustedSplits, 0)
+        XCTAssertFalse(clean.hasWarnings)
+        try useFile(extraSQL: """
+        INSERT INTO ICTransaction VALUES (20,'T20','A1','2026-12-02',NULL,0,'Reste',NULL,0,'-50',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (20,'S20a','T20',0,'-20','C4');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (21,'S20b','T20',1,NULL,'C2');
+        INSERT INTO ICTransaction VALUES (21,'T21','A1','2026-12-02',NULL,0,'Déjà juste',NULL,0,'-40',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (22,'S21a','T21',0,'-40','C4');
+        """)
+        let r = try importNow(replace: true)
+        XCTAssertTrue(r.isConsistent)
+        XCTAssertEqual(r.adjustedSplits, 1)
+        XCTAssertTrue(r.hasWarnings)
+    }
+
+    func testOrderedSplitsKeepSourceOrderWithGapSplit() throws {
+        // Deux ventilations source (la première liée à A2) + une ventilation d'écart ajoutée en dernier.
+        try useFile(extraSQL: """
+        INSERT INTO ICTransaction VALUES (20,'T20','A1','2026-12-02',NULL,0,'Avec écart',NULL,0,'-50',NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category,linkedSplit) VALUES (20,'S20a','T20',0,'-20','C4','S99');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (21,'S20b','T20',1,'-20','C2');
+        INSERT INTO ICTransaction VALUES (22,'T99','A2','2026-12-02',NULL,0,'Autre côté',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
+        INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,linkedSplit) VALUES (22,'S99','T99',0,'20','S20a');
+        """)
+        let r = try importNow()
+        XCTAssertTrue(r.isConsistent)
+        let t = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Transaction>()).first { $0.sourceID == "T20" })
+        let s = t.orderedSplits
+        XCTAssertEqual(s.map(\.amountCents), [-2000, -2000, -1000])
+        XCTAssertEqual(s.map { $0.category?.name }, ["Alimentation", "Énergie", nil])
+        XCTAssertEqual(s.map { $0.transferAccount?.sourceID }, ["A2", nil, nil])
+        XCTAssertEqual(s[2].memo, "Écart avec le montant iCompta")
+    }
 }

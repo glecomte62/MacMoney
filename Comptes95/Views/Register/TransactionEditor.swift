@@ -47,7 +47,9 @@ struct TransactionEditor: View {
                         VStack(spacing: 2) {
                             ForEach(binding.splits) { $part in
                                 HStack {
-                                    Picker("", selection: $part.category) {
+                                    Picker("", selection: Binding(
+                                        get: { part.category },
+                                        set: { part.category = $0; if $0 != nil { part.transferAccount = nil } })) {
                                         Text("— Aucune —").tag(Category?.none)
                                         ForEach(sortedCategories) { c in Text(c.path).tag(Optional(c)) }
                                     }.labelsHidden().frame(width: 240)
@@ -119,7 +121,8 @@ struct TransactionEditor: View {
         var parts: [TransactionDraft.Part] = []
         for (i, part) in d.splits.enumerated() {
             guard let cents = Money.parse(amountTexts[part.id] ?? "") else { error = "Montant illisible à la ligne \(i + 1)."; return }
-            parts.append(.init(amountCents: cents, category: part.category, memo: part.memo))
+            parts.append(.init(amountCents: cents, category: part.category, memo: part.memo,
+                               transferAccount: part.category == nil ? part.transferAccount : nil))
         }
         d.splits = parts
         do { try TransactionStore.update(transaction, with: d, context: context); dismiss() }

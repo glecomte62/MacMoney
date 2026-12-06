@@ -30,10 +30,12 @@ enum IComptaImporter {
         var unlinkedTransfers = 0
         /// Virements depuis/vers une opération ventilée, ou en chaîne : non liés, avertissement.
         var splitTransfers = 0
+        /// Opérations (useSumOfSplits = 0) dont les ventilations ont été ramenées au montant de l'opération : avertissement.
+        var adjustedSplits = 0
         var sourceSplitCount = 0
         var importedSplitCount = 0
         var isConsistent: Bool { lines.allSatisfy(\.isConsistent) && droppedRows == 0 && unparseableAmounts == 0 }
-        var hasWarnings: Bool { unknownCategoryRefs > 0 || unlinkedTransfers > 0 || splitTransfers > 0 }
+        var hasWarnings: Bool { unknownCategoryRefs > 0 || unlinkedTransfers > 0 || splitTransfers > 0 || adjustedSplits > 0 }
     }
 
     enum ImportError: Error, Equatable, LocalizedError {
@@ -230,6 +232,7 @@ enum IComptaImporter {
         var skipped = 0
         let source = sourceControl(data)
         var corruptNext = testHookCorruptFirstAmount
+        var adjusted = 0
         for row in data.transactions {
             guard let (st, planned) = status(row.status) else { skipped += 1; continue }
             guard let account = accounts[row.accountID], let date = Day.parseISO(row.date) else { continue }
@@ -250,7 +253,9 @@ enum IComptaImporter {
             if parts.isEmpty {
                 parts = [(Money.cents(decimalString: row.amount) ?? 0, nil, "")]
             } else if !row.useSumOfSplits {
-                parts = balanced(parts, nullAmount: rows.map { $0.amount == nil }, total: Money.cents(decimalString: row.amount) ?? 0)
+                let total = Money.cents(decimalString: row.amount) ?? 0
+                if parts.reduce(0, { $0 + $1.0 }) != total { adjusted += 1 }
+                parts = balanced(parts, nullAmount: rows.map { $0.amount == nil }, total: total)
             }
             if corruptNext { parts[0].0 += 1; corruptNext = false }
             t.setSplits(parts)
@@ -269,7 +274,7 @@ enum IComptaImporter {
         for s in data.splits {
             guard let linked = s.linkedSplitID, let a = txBySplitID[s.id] else { continue }
             guard let b = txBySplitID[linked], a !== b else { unlinked += 1; continue }
-            splitModelByID[s.id]?.transferAccount = b.account
+            if b.account !== a.account { splitModelByID[s.id]?.transferAccount = b.account }
             let target = splitByID[linked]
             let chained = target?.linkedSplitID != nil && target?.linkedSplitID != s.id
             if a.splits.count != 1 || b.splits.count != 1 || chained { splitTransfers += 1; continue }
@@ -317,7 +322,7 @@ enum IComptaImporter {
         return Report(lines: lines, skippedCanceled: skipped, categories: categories.count, payees: payees.count,
                       droppedRows: source.dropped, unparseableAmounts: source.unparseable,
                       unknownCategoryRefs: source.unknownCategoryRefs, unlinkedTransfers: unlinked,
-                      splitTransfers: splitTransfers, sourceSplitCount: source.splitCount,
+                      splitTransfers: splitTransfers, adjustedSplits: adjusted, sourceSplitCount: source.splitCount,
                       importedSplitCount: importedSplits)
     }
 }

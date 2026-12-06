@@ -8,8 +8,12 @@ struct TransactionDraft {
         var amountCents: Int
         var category: Category?
         var memo: String
+        /// Autre côté mémorisé sur la ventilation (opération importée, virement non lié). Conservé tant que
+        /// la catégorie reste vide ; l'éditeur l'efface quand une catégorie est choisie.
+        var transferAccount: Account? = nil
         static func == (l: Part, r: Part) -> Bool {
             l.amountCents == r.amountCents && l.memo == r.memo
+                && l.transferAccount?.persistentModelID == r.transferAccount?.persistentModelID
                 && l.category?.persistentModelID == r.category?.persistentModelID
         }
     }
@@ -144,10 +148,15 @@ enum TransactionStore {
     }
 
     static func draft(from t: Transaction, context: ModelContext) -> TransactionDraft {
-        TransactionDraft(date: t.date, payee: t.payee, number: t.number, method: t.method, memo: t.memo,
+        let peerAccount = (try? peer(of: t, context: context))?.account
+        let linked = peerAccount != nil
+        return TransactionDraft(date: t.date, payee: t.payee, number: t.number, method: t.method, memo: t.memo,
                          status: t.status,
-                         splits: t.orderedSplits.map { .init(amountCents: $0.amountCents, category: $0.category, memo: $0.memo) },
-                         transferAccount: (try? peer(of: t, context: context))?.account)
+                         splits: t.orderedSplits.map {
+                             .init(amountCents: $0.amountCents, category: $0.category, memo: $0.memo,
+                                   transferAccount: linked ? nil : $0.transferAccount)
+                         },
+                         transferAccount: peerAccount)
     }
 
     // MARK: - Interne
@@ -160,6 +169,10 @@ enum TransactionStore {
         t.memo = d.memo
         t.status = d.status
         t.setSplits(d.splits.map { ($0.amountCents, d.transferAccount == nil ? $0.category : nil, $0.memo) })
+        // Le compte de l'autre côté suit le virement lié ; sinon il n'est gardé que si la catégorie reste vide.
+        for (split, part) in zip(t.orderedSplits, d.splits) {
+            split.transferAccount = d.transferAccount ?? (part.category == nil ? part.transferAccount : nil)
+        }
     }
 
     private static func syncPeer(_ peer: Transaction, from t: Transaction, draft: TransactionDraft) {
