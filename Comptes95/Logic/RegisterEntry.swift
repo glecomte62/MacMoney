@@ -1,0 +1,62 @@
+import Foundation
+import SwiftData
+
+struct RegisterEntry: Equatable {
+    var date: Date
+    var number: String
+    var payee: String
+    var category: String
+    var memo: String
+    var debit: String
+    var credit: String
+
+    enum EntryError: Error, Equatable, LocalizedError {
+        case missingAmount, bothAmounts, invalidAmount, unknownAccount, transferToSelf
+        var errorDescription: String? {
+            switch self {
+            case .missingAmount: "Indiquez un montant au débit ou au crédit."
+            case .bothAmounts: "Un seul montant : débit ou crédit."
+            case .invalidAmount: "Montant illisible."
+            case .unknownAccount: "Compte de virement inconnu."
+            case .transferToSelf: "Un virement doit aller vers un autre compte."
+            }
+        }
+    }
+
+    static func empty(date: Date = Date()) -> RegisterEntry {
+        RegisterEntry(date: Day.normalize(date), number: "", payee: "", category: "", memo: "", debit: "", credit: "")
+    }
+
+    /// Nom du compte si la catégorie est « [Compte] ».
+    static func transferName(_ category: String) -> String? {
+        let t = category.trimmingCharacters(in: .whitespaces)
+        guard t.hasPrefix("["), t.hasSuffix("]"), t.count > 2 else { return nil }
+        return String(t.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+    }
+
+    @MainActor
+    func draft(account: Account, context: ModelContext) throws -> TransactionDraft {
+        let d = debit.trimmingCharacters(in: .whitespaces)
+        let c = credit.trimmingCharacters(in: .whitespaces)
+        if d.isEmpty && c.isEmpty { throw EntryError.missingAmount }
+        if !d.isEmpty && !c.isEmpty { throw EntryError.bothAmounts }
+        guard let value = Money.parse(d.isEmpty ? c : d) else { throw EntryError.invalidAmount }
+        let amount = d.isEmpty ? value : -value
+
+        var transfer: Account?
+        var category: Category?
+        if let name = Self.transferName(self.category) {
+            let key = CategoryPath.key(name)
+            guard let other = try context.fetch(FetchDescriptor<Account>()).first(where: { CategoryPath.key($0.name) == key })
+            else { throw EntryError.unknownAccount }
+            guard other.persistentModelID != account.persistentModelID else { throw EntryError.transferToSelf }
+            transfer = other
+        } else {
+            category = try CategoryPath.resolve(self.category, in: context, create: true)
+        }
+        return TransactionDraft(date: date, payee: payee.trimmingCharacters(in: .whitespaces), number: number,
+                                method: "", memo: memo, status: .none,
+                                splits: [.init(amountCents: amount, category: category, memo: "")],
+                                transferAccount: transfer)
+    }
+}
