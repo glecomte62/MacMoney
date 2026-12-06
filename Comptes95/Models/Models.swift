@@ -1,0 +1,221 @@
+import Foundation
+import SwiftData
+
+/// Dates d'opération : un jour, stocké à midi heure locale (pas de décalage au changement d'heure).
+enum Day {
+    static var calendar: Calendar { Calendar.current }
+
+    static func make(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    static func normalize(_ date: Date) -> Date {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return make(c.year!, c.month!, c.day!)
+    }
+
+    static func parseISO(_ text: String) -> Date? {
+        let parts = text.prefix(10).split(separator: "-")
+        guard parts.count == 3, parts[0].count == 4, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
+              (1...12).contains(m), (1...31).contains(d) else { return nil }
+        return make(y, m, d)
+    }
+
+    static func format(_ date: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%02d/%02d/%02d", c.day!, c.month!, c.year! % 100)
+    }
+}
+
+enum AccountKind: String, CaseIterable, Codable, Identifiable {
+    case checking, savings, creditCard, loan, cash, investment, other
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .checking: "Compte courant"
+        case .savings: "Épargne"
+        case .creditCard: "Carte de crédit"
+        case .loan: "Prêt"
+        case .cash: "Espèces"
+        case .investment: "Placements"
+        case .other: "Autre"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .checking: "building.columns.fill"
+        case .savings: "banknote.fill"
+        case .creditCard: "creditcard.fill"
+        case .loan: "house.fill"
+        case .cash: "dollarsign.circle.fill"
+        case .investment: "chart.line.uptrend.xyaxis"
+        case .other: "folder.fill"
+        }
+    }
+}
+
+enum TransactionStatus: String, CaseIterable, Codable {
+    case none, cleared, reconciled
+    /// Lettre de la colonne R du registre.
+    var mark: String {
+        switch self {
+        case .none: ""
+        case .cleared: "✓"
+        case .reconciled: "R"
+        }
+    }
+}
+
+enum CategoryKind: String, Codable { case expense, income }
+
+@Model final class AccountGroup {
+    var name: String
+    var order: Int
+    var sourceID: String?
+    @Relationship(deleteRule: .nullify, inverse: \Account.group) var accounts: [Account] = []
+
+    init(name: String, order: Int = 0) {
+        self.name = name
+        self.order = order
+    }
+}
+
+@Model final class Account {
+    var name: String
+    var kindRaw: String
+    var group: AccountGroup?
+    var order: Int = 0
+    var hidden: Bool = false
+    var includedInTotal: Bool = true
+    var openingBalanceCents: Int = 0
+    var number: String = ""
+    var comment: String = ""
+    var warningBalanceCents: Int?
+    var sourceID: String?
+    @Relationship(deleteRule: .cascade, inverse: \Transaction.account) var transactions: [Transaction] = []
+
+    var kind: AccountKind {
+        get { AccountKind(rawValue: kindRaw) ?? .other }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    init(name: String, kind: AccountKind, group: AccountGroup? = nil, order: Int = 0) {
+        self.name = name
+        self.kindRaw = kind.rawValue
+        self.group = group
+        self.order = order
+    }
+}
+
+@Model final class Category {
+    var name: String
+    var parent: Category?
+    var kindRaw: String = CategoryKind.expense.rawValue
+    var order: Int = 0
+    var sourceID: String?
+    @Relationship(deleteRule: .cascade, inverse: \Category.parent) var children: [Category] = []
+
+    var kind: CategoryKind {
+        get { CategoryKind(rawValue: kindRaw) ?? .expense }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    /// « Parent › Enfant ».
+    var path: String {
+        var names = [name]
+        var p = parent
+        var guardCount = 0
+        while let current = p, guardCount < 20 { names.insert(current.name, at: 0); p = current.parent; guardCount += 1 }
+        return names.joined(separator: " › ")
+    }
+
+    init(name: String, parent: Category? = nil, kind: CategoryKind = .expense) {
+        self.name = name
+        self.parent = parent
+        self.kindRaw = kind.rawValue
+    }
+}
+
+@Model final class Transaction {
+    var uid: UUID = UUID()
+    var account: Account?
+    var date: Date
+    var valueDate: Date?
+    var payee: String
+    /// N° de chèque ou référence.
+    var number: String = ""
+    /// Moyen de paiement libre (« Bancontact », « Virement »…).
+    var method: String = ""
+    var memo: String = ""
+    var statusRaw: String = TransactionStatus.none.rawValue
+    var isPlanned: Bool = false
+    /// Somme des ventilations, tenue à jour par `setSplits` / `recomputeAmount`.
+    var amountCents: Int = 0
+    /// Ordre dans la journée.
+    var sortIndex: Int = 0
+    /// Les deux côtés d'un virement partagent le même identifiant.
+    var transferGroupID: UUID?
+    var sourceID: String?
+    @Relationship(deleteRule: .cascade, inverse: \Split.transaction) var splits: [Split] = []
+
+    var status: TransactionStatus {
+        get { TransactionStatus(rawValue: statusRaw) ?? .none }
+        set { statusRaw = newValue.rawValue }
+    }
+
+    var orderedSplits: [Split] { splits.sorted { $0.order < $1.order } }
+
+    init(account: Account?, date: Date, payee: String) {
+        self.account = account
+        self.date = Day.normalize(date)
+        self.payee = payee
+    }
+
+    /// Remplace toutes les ventilations (le contexte doit déjà contenir l'opération).
+    func setSplits(_ parts: [(amountCents: Int, category: Category?, memo: String)]) {
+        let context = modelContext
+        for s in splits { context?.delete(s) }
+        splits = []
+        for (i, part) in parts.enumerated() {
+            let s = Split(amountCents: part.amountCents, category: part.category, memo: part.memo, order: i)
+            context?.insert(s)
+            s.transaction = self
+            splits.append(s)
+        }
+        recomputeAmount()
+    }
+
+    func recomputeAmount() { amountCents = splits.reduce(0) { $0 + $1.amountCents } }
+}
+
+@Model final class Split {
+    var amountCents: Int
+    var category: Category?
+    var memo: String
+    var order: Int
+    var transaction: Transaction?
+
+    init(amountCents: Int, category: Category?, memo: String, order: Int) {
+        self.amountCents = amountCents
+        self.category = category
+        self.memo = memo
+        self.order = order
+    }
+}
+
+@Model final class Payee {
+    var name: String
+    var lastCategory: Category?
+    var useCount: Int = 0
+
+    init(name: String, lastCategory: Category? = nil) {
+        self.name = name
+        self.lastCategory = lastCategory
+    }
+}
+
+enum SchemaModels {
+    static let all: [any PersistentModel.Type] = [
+        AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
+    ]
+}
