@@ -1,7 +1,8 @@
 import Foundation
 import SQLite3
 
-/// Lecture brute d'un fichier iCompta (SQLite), toujours depuis une copie temporaire, en lecture seule.
+/// Lecture brute d'un fichier iCompta (SQLite), toujours depuis une copie temporaire (ouverte en lecture-écriture pour tolérer un -wal sans -shm ;
+/// l'original n'est jamais ouvert).
 enum IComptaReader {
     struct GroupRow { var id: String; var name: String; var index: Int }
     struct AccountRow {
@@ -18,7 +19,7 @@ enum IComptaReader {
         var id: String; var transactionID: String; var index: Int; var amount: String?
         var comment: String?; var categoryID: String?; var linkedSplitID: String?
     }
-    struct Data {
+    struct Snapshot {
         var groups: [GroupRow]; var accounts: [AccountRow]; var categories: [CategoryRow]
         var transactions: [TransactionRow]; var splits: [SplitRow]
     }
@@ -35,7 +36,7 @@ enum IComptaReader {
     }
 
     /// Copie le fichier dans un dossier temporaire, le lit, puis supprime la copie.
-    static func read(_ source: URL) throws -> Data {
+    static func read(_ source: URL) throws -> Snapshot {
         let fm = FileManager.default
         let tmpDir = fm.temporaryDirectory.appendingPathComponent("icompta-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: tmpDir, withIntermediateDirectories: true)
@@ -47,7 +48,7 @@ enum IComptaReader {
         }
 
         var db: OpaquePointer?
-        guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
             let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? "?"
             sqlite3_close(db)
             throw ReadError.cannotOpen(msg)
@@ -59,28 +60,31 @@ enum IComptaReader {
         }
 
         let groups = try rows(db, #"SELECT ID, name, "index" FROM ICAccount WHERE class='ICAccountsGroup' ORDER BY "index""#) {
-            GroupRow(id: text($0, 0)!, name: text($0, 1) ?? "", index: int($0, 2))
+            GroupRow(id: text($0, 0) ?? "", name: text($0, 1) ?? "", index: int($0, 2))
         }
         let accounts = try rows(db, #"SELECT ID, name, type, hidden, parent, "index", comment, number, includedInTotal, warningBalance FROM ICAccount WHERE class='ICAccount' ORDER BY "index""#) {
-            AccountRow(id: text($0, 0)!, name: text($0, 1) ?? "", type: text($0, 2), hidden: int($0, 3) != 0,
+            AccountRow(id: text($0, 0) ?? "", name: text($0, 1) ?? "", type: text($0, 2), hidden: int($0, 3) != 0,
                        parentID: text($0, 4) ?? "", index: int($0, 5), comment: text($0, 6), number: text($0, 7),
                        includedInTotal: sqlite3_column_type($0, 8) == SQLITE_NULL ? true : int($0, 8) != 0,
                        warningBalance: text($0, 9))
         }
         let categories = try rows(db, #"SELECT ID, parent, "index", name, expense, income FROM ICCategory ORDER BY "index""#) {
-            CategoryRow(id: text($0, 0)!, parentID: text($0, 1) ?? "", index: int($0, 2), name: text($0, 3) ?? "",
+            CategoryRow(id: text($0, 0) ?? "", parentID: text($0, 1) ?? "", index: int($0, 2), name: text($0, 3) ?? "",
                         expense: int($0, 4) != 0, income: int($0, 5) != 0)
         }
         let transactions = try rows(db, #"SELECT ID, account, date, valueDate, "index", name, comment, amount, useSumOfSplits, type, number, status FROM ICTransaction"#) {
-            TransactionRow(id: text($0, 0)!, accountID: text($0, 1) ?? "", date: text($0, 2) ?? "", valueDate: text($0, 3),
+            TransactionRow(id: text($0, 0) ?? "", accountID: text($0, 1) ?? "", date: text($0, 2) ?? "", valueDate: text($0, 3),
                            index: int($0, 4), name: text($0, 5) ?? "", comment: text($0, 6), amount: text($0, 7),
                            useSumOfSplits: int($0, 8) != 0, type: text($0, 9), number: text($0, 10), status: text($0, 11) ?? "")
         }
         let splits = try rows(db, #"SELECT ID, "transaction", "index", amount, comment, category, linkedSplit FROM ICTransactionSplit"#) {
-            SplitRow(id: text($0, 0)!, transactionID: text($0, 1) ?? "", index: int($0, 2), amount: text($0, 3),
+            SplitRow(id: text($0, 0) ?? "", transactionID: text($0, 1) ?? "", index: int($0, 2), amount: text($0, 3),
                      comment: text($0, 4), categoryID: text($0, 5), linkedSplitID: text($0, 6))
         }
-        return Data(groups: groups, accounts: accounts, categories: categories, transactions: transactions, splits: splits)
+        // Lignes sans identifiant : ignorées (jamais de crash sur un fichier inattendu).
+        return Snapshot(groups: groups.filter { !$0.id.isEmpty }, accounts: accounts.filter { !$0.id.isEmpty },
+                        categories: categories.filter { !$0.id.isEmpty },
+                        transactions: transactions.filter { !$0.id.isEmpty }, splits: splits.filter { !$0.id.isEmpty })
     }
 
     // MARK: - SQLite

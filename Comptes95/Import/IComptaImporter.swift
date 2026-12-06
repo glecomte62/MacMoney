@@ -20,7 +20,20 @@ enum IComptaImporter {
         var skippedCanceled: Int
         var categories: Int
         var payees: Int
-        var isConsistent: Bool { lines.allSatisfy(\.isConsistent) }
+        /// Lignes source non importées (compte inconnu ou date illisible) : bloquant.
+        var droppedRows = 0
+        /// Montants source illisibles : bloquant.
+        var unparseableAmounts = 0
+        /// Ventilations dont la catégorie n'existe pas dans le fichier : avertissement.
+        var unknownCategoryRefs = 0
+        /// Virements pointant vers une ventilation absente ou annulée : avertissement.
+        var unlinkedTransfers = 0
+        /// Virements depuis/vers une opération ventilée, ou en chaîne : non liés, avertissement.
+        var splitTransfers = 0
+        var sourceSplitCount = 0
+        var importedSplitCount = 0
+        var isConsistent: Bool { lines.allSatisfy(\.isConsistent) && droppedRows == 0 && unparseableAmounts == 0 }
+        var hasWarnings: Bool { unknownCategoryRefs > 0 || unlinkedTransfers > 0 || splitTransfers > 0 }
     }
 
     enum ImportError: Error, Equatable, LocalizedError {
@@ -28,7 +41,7 @@ enum IComptaImporter {
         case inconsistent(Report)
         var errorDescription: String? {
             switch self {
-            case .notEmpty: "La base contient déjà des comptes. Choisissez « Tout remplacer » pour réimporter."
+            case .notEmpty: "La base contient déjà des données. Choisissez « Tout remplacer » pour réimporter."
             case .inconsistent: "Le contrôle a trouvé des écarts : rien n'a été importé."
             }
         }
@@ -41,8 +54,10 @@ enum IComptaImporter {
     /// contrôle passe. Le contexte de l'appelant n'est jamais modifié avant la réussite.
     static func run(source: URL, context: ModelContext, replaceExisting: Bool, today: Date = Date()) throws -> Report {
         let data = try IComptaReader.read(source)
-        let hasAccounts = try context.fetchCount(FetchDescriptor<Account>()) > 0
-        if hasAccounts && !replaceExisting { throw ImportError.notEmpty }
+        let hasData = try context.fetchCount(FetchDescriptor<Account>()) > 0
+            || context.fetchCount(FetchDescriptor<Category>()) > 0
+            || context.fetchCount(FetchDescriptor<Payee>()) > 0
+        if hasData && !replaceExisting { throw ImportError.notEmpty }
 
         let work = ModelContext(context.container)
         work.autosaveEnabled = false
@@ -87,10 +102,61 @@ enum IComptaImporter {
     /// Suppression dans le contexte dédié (enregistrée avec l'import, ou annulée avec lui).
     /// Les suppressions en cascade emportent opérations, ventilations et sous-catégories.
     private static func deleteAll(_ work: ModelContext) throws {
+        for t in try work.fetch(FetchDescriptor<Transaction>()) { work.delete(t) }
+        for s in try work.fetch(FetchDescriptor<Split>()) { work.delete(s) }
         for a in try work.fetch(FetchDescriptor<Account>()) { work.delete(a) }
         for g in try work.fetch(FetchDescriptor<AccountGroup>()) { work.delete(g) }
         for c in try work.fetch(FetchDescriptor<Category>()) where c.parent == nil { work.delete(c) }
         for p in try work.fetch(FetchDescriptor<Payee>()) { work.delete(p) }
+    }
+
+    /// Lecture stricte et indépendante d'un montant source (« -84.2 ») en centimes ; nil si illisible.
+    nonisolated static func sourceCents(_ raw: String?) -> Int? {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              text.range(of: #"^[+-]?[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil,
+              let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        var scaled = value * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        guard rounded.magnitude < Decimal(Int.max / 2) else { return nil }
+        return NSDecimalNumber(decimal: rounded).intValue
+    }
+
+    /// Côté source du contrôle, calculé à partir des lignes brutes seulement (aucune dépendance au code d'insertion).
+    private struct SourceControl {
+        var stats: [String: (count: Int, sum: Int)] = [:]
+        var dropped = 0
+        var unparseable = 0
+        var unknownCategoryRefs = 0
+        var splitCount = 0
+    }
+
+    private static func sourceControl(_ data: IComptaReader.Snapshot) -> SourceControl {
+        var c = SourceControl()
+        let accountIDs = Set(data.accounts.map(\.id))
+        let categoryIDs = Set(data.categories.map(\.id))
+        let splitsByTx = Dictionary(grouping: data.splits, by: \.transactionID)
+        for row in data.transactions where status(row.status) != nil {
+            guard accountIDs.contains(row.accountID) else { c.dropped += 1; continue }
+            if Day.parseISO(row.date) == nil { c.dropped += 1 }
+            let splits = splitsByTx[row.id] ?? []
+            var amount = 0
+            if row.useSumOfSplits && !splits.isEmpty {
+                for s in splits {
+                    if let v = sourceCents(s.amount) { amount += v } else { c.unparseable += 1 }
+                    if let cat = s.categoryID, !categoryIDs.contains(cat) { c.unknownCategoryRefs += 1 }
+                }
+            } else {
+                if let v = sourceCents(row.amount) { amount = v } else { c.unparseable += 1 }
+                for s in splits {
+                    if let cat = s.categoryID, !categoryIDs.contains(cat) { c.unknownCategoryRefs += 1 }
+                }
+            }
+            c.splitCount += max(splits.count, 1)
+            c.stats[row.accountID, default: (0, 0)].count += 1
+            c.stats[row.accountID, default: (0, 0)].sum += amount
+        }
+        return c
     }
 
     private struct Imported {
@@ -101,7 +167,7 @@ enum IComptaImporter {
         var isSingleSplit: Bool
     }
 
-    private static func insert(_ data: IComptaReader.Data, into work: ModelContext, today: Date) throws -> Report {
+    private static func insert(_ data: IComptaReader.Snapshot, into work: ModelContext, today: Date) throws -> Report {
         // Groupes et comptes
         var groups: [String: AccountGroup] = [:]
         for g in data.groups {
@@ -140,11 +206,11 @@ enum IComptaImporter {
         var imported: [Imported] = []
         imported.reserveCapacity(data.transactions.count)
         var skipped = 0
-        var sourceStats: [String: (count: Int, sum: Int)] = [:]
+        let source = sourceControl(data)
         var corruptNext = testHookCorruptFirstAmount
         for row in data.transactions {
-            guard let account = accounts[row.accountID], let date = Day.parseISO(row.date) else { continue }
             guard let (st, planned) = status(row.status) else { skipped += 1; continue }
+            guard let account = accounts[row.accountID], let date = Day.parseISO(row.date) else { continue }
             let t = Transaction(account: account, date: date, payee: row.name)
             work.insert(t)
             t.valueDate = row.valueDate.flatMap(Day.parseISO)
@@ -160,20 +226,22 @@ enum IComptaImporter {
                 (Money.cents(decimalString: $0.amount) ?? 0, $0.categoryID.flatMap { categories[$0] }, $0.comment ?? "")
             }
             if parts.isEmpty { parts = [(Money.cents(decimalString: row.amount) ?? 0, nil, "")] }
-            let sourceSum = parts.reduce(0) { $0 + $1.0 }
             if corruptNext { parts[0].0 += 1; corruptNext = false }
             t.setSplits(parts)
             for s in rows { txBySplitID[s.id] = t }
-            sourceStats[row.accountID, default: (0, 0)].count += 1
-            sourceStats[row.accountID, default: (0, 0)].sum += sourceSum
             imported.append(Imported(transaction: t, date: t.date, sortIndex: row.index,
                                      singleCategory: parts.count == 1 ? parts[0].1 : nil, isSingleSplit: parts.count == 1))
         }
 
-        // Virements
+        // Virements : seulement entre deux opérations à ventilation unique, sans chaîne.
+        let splitByID = Dictionary(data.splits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var unlinked = 0, splitTransfers = 0
         for s in data.splits {
-            guard let linked = s.linkedSplitID, let a = txBySplitID[s.id], let b = txBySplitID[linked],
-                  a !== b else { continue }
+            guard let linked = s.linkedSplitID, let a = txBySplitID[s.id] else { continue }
+            guard let b = txBySplitID[linked], a !== b else { unlinked += 1; continue }
+            let target = splitByID[linked]
+            let chained = target?.linkedSplitID != nil && target?.linkedSplitID != s.id
+            if a.splits.count != 1 || b.splits.count != 1 || chained { splitTransfers += 1; continue }
             let group = a.transferGroupID ?? b.transferGroupID ?? UUID()
             a.transferGroupID = group
             b.transferGroupID = group
@@ -191,27 +259,34 @@ enum IComptaImporter {
                 work.insert(p)
                 payees[key] = p
             }
+            if item.transaction.isPlanned { continue }
             p.useCount += 1
             if item.isSingleSplit, let c = item.singleCategory { p.lastCategory = c }
         }
 
         // Contrôle : relecture depuis le contexte, regroupée par compte source.
         var count: [String: Int] = [:], sum: [String: Int] = [:], balance: [String: Int] = [:]
+        var importedSplits = 0
         let limit = Day.normalize(today)
         for t in try work.fetch(FetchDescriptor<Transaction>()) {
             guard let key = t.account?.sourceID else { continue }
             let amount = t.splits.reduce(0) { $0 + $1.amountCents }
             count[key, default: 0] += 1
+            importedSplits += t.splits.count
             sum[key, default: 0] += amount
             if t.date <= limit { balance[key, default: 0] += amount }
         }
         let lines: [Line] = data.accounts.compactMap { a in
             guard let account = accounts[a.id] else { return nil }
-            let src = sourceStats[a.id] ?? (0, 0)
+            let src = source.stats[a.id] ?? (0, 0)
             return Line(sourceAccountID: a.id, accountName: a.name, sourceCount: src.count,
                         importedCount: count[a.id] ?? 0, sourceSumCents: src.sum, importedSumCents: sum[a.id] ?? 0,
                         balanceTodayCents: account.openingBalanceCents + (balance[a.id] ?? 0))
         }
-        return Report(lines: lines, skippedCanceled: skipped, categories: categories.count, payees: payees.count)
+        return Report(lines: lines, skippedCanceled: skipped, categories: categories.count, payees: payees.count,
+                      droppedRows: source.dropped, unparseableAmounts: source.unparseable,
+                      unknownCategoryRefs: source.unknownCategoryRefs, unlinkedTransfers: unlinked,
+                      splitTransfers: splitTransfers, sourceSplitCount: source.splitCount,
+                      importedSplitCount: importedSplits)
     }
 }

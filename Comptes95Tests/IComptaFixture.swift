@@ -3,7 +3,8 @@ import SQLite3
 
 /// Fabrique un petit fichier iCompta fictif (mêmes tables et colonnes utiles que le vrai).
 enum IComptaFixture {
-    static func make() throws -> URL {
+    /// `extraSQL` : instructions ajoutées après les données de base (variantes et cas limites).
+    static func make(extraSQL: String = "") throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("fictif-\(UUID().uuidString).cdb")
         var db: OpaquePointer?
         guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw NSError(domain: "fixture", code: 1) }
@@ -58,7 +59,7 @@ enum IComptaFixture {
         INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount) VALUES (8,'S7','T7',0,'-999');
         -- montant porté par l'opération, sans ventilation
         INSERT INTO ICTransaction VALUES (8,'T8','A2','2026-11-30',NULL,0,'Intérêts',NULL,0,'12.34',NULL,NULL,NULL,'ICTransactionStatus.ImportedStatus');
-        """
+        """ + "\n" + extraSQL
         var err: UnsafeMutablePointer<CChar>?
         guard sqlite3_exec(db, sql, nil, nil, &err) == SQLITE_OK else {
             let msg = err.map { String(cString: $0) } ?? "?"
