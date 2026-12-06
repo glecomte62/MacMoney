@@ -78,4 +78,93 @@ final class TransactionStoreTests: XCTestCase {
         TransactionStore.toggleCleared(t)   // une opération rapprochée ne bouge pas
         XCTAssertEqual(t.status, .reconciled)
     }
+
+    func testFirstOperationOfDayHasIndexZero() throws {
+        let t1 = try TransactionStore.create(draft(-1), in: main, context: ctx)
+        XCTAssertEqual(t1.sortIndex, 0)
+        let t2 = try TransactionStore.create(draft(-2), in: main, context: ctx)
+        XCTAssertEqual(t2.sortIndex, 1)
+    }
+
+    func testTransferPeerSyncsMemoNumberMethod() throws {
+        var d = draft(-100, transferTo: savings)
+        d.memo = "note"; d.number = "N1"; d.method = "Virement"
+        let t = try TransactionStore.create(d, in: main, context: ctx)
+        let peer = try XCTUnwrap(TransactionStore.peer(of: t, context: ctx))
+        XCTAssertEqual([peer.memo, peer.number, peer.method], ["note", "N1", "Virement"])
+        XCTAssertEqual(peer.sortIndex, 0)
+    }
+
+    func testNormalBecomesTransfer() throws {
+        let t = try TransactionStore.create(draft(-5000, category: food), in: main, context: ctx)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.transferAccount = savings
+        try TransactionStore.update(t, with: d, context: ctx)
+        let peer = try XCTUnwrap(TransactionStore.peer(of: t, context: ctx))
+        XCTAssertEqual(peer.amountCents, 5000)
+        XCTAssertNotNil(t.transferGroupID)
+        XCTAssertNil(t.orderedSplits.first?.category)
+    }
+
+    func testTransferBecomesNormal() throws {
+        let t = try TransactionStore.create(draft(-5000, transferTo: savings), in: main, context: ctx)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.transferAccount = nil
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 1)
+        XCTAssertNil(t.transferGroupID)
+    }
+
+    func testRetargetTransfer() throws {
+        let other = Account(name: "Autre fictif", kind: .savings); ctx.insert(other)
+        let t = try TransactionStore.create(draft(-5000, transferTo: savings), in: main, context: ctx)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.transferAccount = other
+        try TransactionStore.update(t, with: d, context: ctx)
+        let peer = try XCTUnwrap(TransactionStore.peer(of: t, context: ctx))
+        XCTAssertEqual(peer.account?.persistentModelID, other.persistentModelID)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 2)
+    }
+
+    func testTransferToSameAccountThrows() throws {
+        XCTAssertThrowsError(try TransactionStore.create(draft(-1, transferTo: main), in: main, context: ctx)) {
+            XCTAssertEqual($0 as? TransactionStore.StoreError, .transferToSelf)
+        }
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 0)
+        let t = try TransactionStore.create(draft(-1), in: main, context: ctx)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.transferAccount = main
+        XCTAssertThrowsError(try TransactionStore.update(t, with: d, context: ctx))
+    }
+
+    func testTransferWithSeveralSplitsThrows() throws {
+        var d = draft(-100, transferTo: savings)
+        d.splits.append(.init(amountCents: -50, category: nil, memo: ""))
+        XCTAssertThrowsError(try TransactionStore.create(d, in: main, context: ctx)) {
+            XCTAssertEqual($0 as? TransactionStore.StoreError, .transferNeedsSingleSplit)
+        }
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 0)
+    }
+
+    func testDateChangeReindexes() throws {
+        let t1 = try TransactionStore.create(draft(-1), in: main, context: ctx)
+        var d2 = draft(-2); d2.date = Day.make(2026, 12, 9)
+        let t2 = try TransactionStore.create(d2, in: main, context: ctx)
+        XCTAssertEqual(t2.sortIndex, 0)
+        var d = TransactionStore.draft(from: t2, context: ctx)
+        d.date = t1.date
+        try TransactionStore.update(t2, with: d, context: ctx)
+        XCTAssertEqual(t2.sortIndex, 1)
+    }
+
+    func testUpdateCountsPayeeOnlyWhenChanged() throws {
+        let t = try TransactionStore.create(draft(-1), in: main, context: ctx)
+        var d = TransactionStore.draft(from: t, context: ctx)
+        d.memo = "x"
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<Payee>()).first?.useCount, 1)
+        d.payee = "Boulangerie"
+        try TransactionStore.update(t, with: d, context: ctx)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<Payee>()).count, 2)
+    }
 }

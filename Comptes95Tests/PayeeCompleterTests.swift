@@ -19,4 +19,9 @@ final class PayeeCompleterTests: XCTestCase {
         XCTAssertEqual(PayeeCompleter.suggestions("", in: names), [])
         XCTAssertEqual(PayeeCompleter.suggestions("e", in: names, limit: 2).count, 2)
     }
+
+    func testTieBrokenByName() {
+        let n: [(String, Int)] = [("Bravo", 1), ("Alpha", 1)]
+        XCTAssertEqual(PayeeCompleter.suggestions("a", in: n), ["Alpha", "Bravo"])
+    }
 }

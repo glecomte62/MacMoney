@@ -54,5 +54,7 @@ final class MoneyTests: XCTestCase {
         XCTAssertNil(Money.cents(decimalString: "99999999999999999999"))
         XCTAssertNil(Money.cents(decimalString: "-99999999999999999999.5"))
         XCTAssertEqual(Money.cents(decimalString: "+1.50"), 150)
+        XCTAssertNil(Money.cents(decimalString: "1.5\n2"))
+        XCTAssertEqual(Money.cents(decimalString: "1.50\n"), 150)
     }
 }

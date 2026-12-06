@@ -53,8 +53,8 @@ enum Money {
 
     /// Chaîne décimale stockée (point décimal), arrondie au centime le plus proche (0,5 → loin de zéro).
     static func cents(decimalString: String?) -> Int? {
-        guard let raw = decimalString?.trimmingCharacters(in: .whitespaces),
-              raw.range(of: #"^[+-]?\d+(\.\d+)?$"#, options: .regularExpression) != nil,
+        guard let raw = decimalString?.trimmingCharacters(in: .whitespacesAndNewlines),
+              raw.range(of: #"^[+-]?\d+(\.\d+)?\z"#, options: .regularExpression) != nil,
               let value = Decimal(string: raw, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
         let limit = Decimal(Int.max / 100)
         guard value <= limit, value >= -limit else { return nil }

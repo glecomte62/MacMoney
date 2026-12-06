@@ -27,40 +27,90 @@ struct TransactionDraft {
 
 @MainActor
 enum TransactionStore {
-    static func create(_ draft: TransactionDraft, in account: Account, context: ModelContext) throws -> Transaction {
-        let t = Transaction(account: account, date: draft.date, payee: draft.payee)
-        context.insert(t)
-        t.sortIndex = try nextSortIndex(account: account, date: t.date, context: context)
-        apply(draft, to: t)
-        if let other = draft.transferAccount {
-            let group = UUID()
-            t.transferGroupID = group
-            let peer = Transaction(account: other, date: draft.date, payee: draft.payee)
-            context.insert(peer)
-            peer.sortIndex = try nextSortIndex(account: other, date: peer.date, context: context)
-            peer.transferGroupID = group
-            peer.memo = draft.memo
-            peer.setSplits([(-draft.amountCents, nil, "")])
+    enum StoreError: Error, Equatable, LocalizedError {
+        case transferToSelf, transferNeedsSingleSplit
+        var errorDescription: String? {
+            switch self {
+            case .transferToSelf: "Un virement doit aller vers un autre compte."
+            case .transferNeedsSingleSplit: "Un virement ne peut pas être ventilé."
+            }
         }
-        try notePayee(draft.payee, category: draft.splits.count == 1 ? draft.splits[0].category : nil, context: context)
-        try context.save()
-        return t
+    }
+
+    private static func validate(_ draft: TransactionDraft, account: Account) throws {
+        guard let other = draft.transferAccount else { return }
+        if other.persistentModelID == account.persistentModelID { throw StoreError.transferToSelf }
+        if draft.splits.count != 1 { throw StoreError.transferNeedsSingleSplit }
+    }
+
+    static func create(_ draft: TransactionDraft, in account: Account, context: ModelContext) throws -> Transaction {
+        try validate(draft, account: account)
+        do {
+            let index = try nextSortIndex(account: account, date: draft.date, excluding: nil, context: context)
+            let t = Transaction(account: account, date: draft.date, payee: draft.payee)
+            context.insert(t)
+            t.sortIndex = index
+            apply(draft, to: t)
+            if let other = draft.transferAccount {
+                let group = UUID()
+                t.transferGroupID = group
+                try makePeer(of: t, in: other, group: group, draft: draft, context: context)
+            }
+            try notePayee(draft.payee, category: draft.splits.count == 1 ? draft.splits[0].category : nil, context: context)
+            try context.save()
+            return t
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     static func update(_ t: Transaction, with draft: TransactionDraft, context: ModelContext) throws {
-        apply(draft, to: t)
-        if let peer = try peer(of: t, context: context) {
-            peer.date = Day.normalize(draft.date)
-            peer.payee = draft.payee
-            peer.setSplits([(-draft.amountCents, nil, "")])
+        if let account = t.account { try validate(draft, account: account) }
+        do {
+            let dateChanged = Day.normalize(draft.date) != t.date
+            let payeeChanged = CategoryPath.key(draft.payee) != CategoryPath.key(t.payee)
+            apply(draft, to: t)
+            if dateChanged, let account = t.account {
+                t.sortIndex = try nextSortIndex(account: account, date: t.date, excluding: t.uid, context: context)
+            }
+            let existing = try peer(of: t, context: context)
+            if let target = draft.transferAccount {
+                if let peer = existing {
+                    let moved = peer.account?.persistentModelID != target.persistentModelID
+                    peer.account = target
+                    syncPeer(peer, from: t, draft: draft)
+                    if moved || dateChanged {
+                        peer.sortIndex = try nextSortIndex(account: target, date: peer.date, excluding: peer.uid, context: context)
+                    }
+                } else {
+                    let group = UUID()
+                    t.transferGroupID = group
+                    try makePeer(of: t, in: target, group: group, draft: draft, context: context)
+                }
+            } else if let peer = existing {
+                context.delete(peer)
+                t.transferGroupID = nil
+            }
+            if payeeChanged {
+                try notePayee(draft.payee, category: draft.splits.count == 1 ? draft.splits[0].category : nil, context: context)
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
         }
-        try context.save()
     }
 
     static func delete(_ t: Transaction, context: ModelContext) throws {
-        if let peer = try peer(of: t, context: context) { context.delete(peer) }
-        context.delete(t)
-        try context.save()
+        do {
+            if let peer = try peer(of: t, context: context) { context.delete(peer) }
+            context.delete(t)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     static func toggleCleared(_ t: Transaction) {
@@ -97,11 +147,32 @@ enum TransactionStore {
         t.setSplits(d.splits.map { ($0.amountCents, d.transferAccount == nil ? $0.category : nil, $0.memo) })
     }
 
-    private static func nextSortIndex(account: Account, date: Date, context: ModelContext) throws -> Int {
+    private static func syncPeer(_ peer: Transaction, from t: Transaction, draft: TransactionDraft) {
+        peer.date = t.date
+        peer.payee = draft.payee
+        peer.number = draft.number
+        peer.method = draft.method
+        peer.memo = draft.memo
+        peer.setSplits([(-draft.amountCents, nil, "")])
+    }
+
+    private static func makePeer(of t: Transaction, in other: Account, group: UUID, draft: TransactionDraft,
+                                 context: ModelContext) throws {
+        let index = try nextSortIndex(account: other, date: t.date, excluding: nil, context: context)
+        let peer = Transaction(account: other, date: t.date, payee: draft.payee)
+        context.insert(peer)
+        peer.sortIndex = index
+        peer.transferGroupID = group
+        syncPeer(peer, from: t, draft: draft)
+    }
+
+    private static func nextSortIndex(account: Account, date: Date, excluding uid: UUID?, context: ModelContext) throws -> Int {
         let id = account.persistentModelID
         let day = Day.normalize(date)
-        var d = FetchDescriptor<Transaction>(predicate: #Predicate { $0.account?.persistentModelID == id && $0.date == day },
-                                             sortBy: [SortDescriptor(\.sortIndex, order: .reverse)])
+        let skip = uid ?? UUID()
+        var d = FetchDescriptor<Transaction>(
+            predicate: #Predicate { $0.account?.persistentModelID == id && $0.date == day && $0.uid != skip },
+            sortBy: [SortDescriptor(\.sortIndex, order: .reverse)])
         d.fetchLimit = 1
         return ((try context.fetch(d).first?.sortIndex) ?? -1) + 1
     }
