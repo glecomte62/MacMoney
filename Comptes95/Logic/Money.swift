@@ -39,21 +39,25 @@ enum Money {
         // Le reste ne doit contenir que des séparateurs de milliers par groupes de 3.
         let groups = integerPart.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "," || $0 == "." })
         if groups.count > 1 {
-            guard let first = groups.first, (1...3).contains(first.count),
+            guard let first = groups.first, (1...3).contains(first.count), !first.hasPrefix("0"),
                   groups.dropFirst().allSatisfy({ $0.count == 3 }) else { return nil }
         }
         let digits = groups.joined()
         guard !digits.isEmpty || !fraction.isEmpty, let units = Int(digits.isEmpty ? "0" : digits) else { return nil }
         let frac = fraction.count == 1 ? Int(fraction)! * 10 : (Int(fraction) ?? 0)
-        let value = units * 100 + frac
+        let (scaled, o1) = units.multipliedReportingOverflow(by: 100)
+        let (value, o2) = scaled.addingReportingOverflow(frac)
+        guard !o1, !o2 else { return nil }
         return negative ? -value : value
     }
 
     /// Chaîne décimale stockée (point décimal), arrondie au centime le plus proche (0,5 → loin de zéro).
     static func cents(decimalString: String?) -> Int? {
-        guard let raw = decimalString?.trimmingCharacters(in: .whitespaces), !raw.isEmpty,
-              raw.allSatisfy({ "0123456789.-+".contains($0) }),
+        guard let raw = decimalString?.trimmingCharacters(in: .whitespaces),
+              raw.range(of: #"^[+-]?\d+(\.\d+)?$"#, options: .regularExpression) != nil,
               let value = Decimal(string: raw, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        let limit = Decimal(Int.max / 100)
+        guard value <= limit, value >= -limit else { return nil }
         var scaled = value * 100
         var rounded = Decimal()
         NSDecimalRound(&rounded, &scaled, 0, .plain)

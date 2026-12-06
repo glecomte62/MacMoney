@@ -55,5 +55,9 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(Day.parseISO("2026-03-29"), d)
         XCTAssertNil(Day.parseISO("29/03/2026"))
         XCTAssertEqual(Day.format(d), "29/03/26")
+        XCTAssertNil(Day.parseISO("2026-02-31"))
+        XCTAssertNil(Day.makeChecked(2026, 4, 31))
+        XCTAssertNotNil(Day.makeChecked(2028, 2, 29))
+        XCTAssertNil(Day.makeChecked(2026, 2, 29))
     }
 }

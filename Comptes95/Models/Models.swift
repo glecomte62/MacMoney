@@ -9,6 +9,13 @@ enum Day {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
     }
 
+    /// Comme `make`, mais nil si le jour n'existe pas dans le mois (ex. 31 février).
+    static func makeChecked(_ year: Int, _ month: Int, _ day: Int) -> Date? {
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) else { return nil }
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return (c.year == year && c.month == month && c.day == day) ? date : nil
+    }
+
     static func normalize(_ date: Date) -> Date {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return make(c.year!, c.month!, c.day!)
@@ -18,7 +25,7 @@ enum Day {
         let parts = text.prefix(10).split(separator: "-")
         guard parts.count == 3, parts[0].count == 4, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
               (1...12).contains(m), (1...31).contains(d) else { return nil }
-        return make(y, m, d)
+        return makeChecked(y, m, d)
     }
 
     static func format(_ date: Date) -> String {
@@ -137,6 +144,7 @@ enum CategoryKind: String, Codable { case expense, income }
 }
 
 @Model final class Transaction {
+    #Index<Transaction>([\.date])
     var uid: UUID = UUID()
     var account: Account?
     var date: Date
@@ -173,6 +181,7 @@ enum CategoryKind: String, Codable { case expense, income }
 
     /// Remplace toutes les ventilations (le contexte doit déjà contenir l'opération).
     func setSplits(_ parts: [(amountCents: Int, category: Category?, memo: String)]) {
+        assert(modelContext != nil, "insérer l'opération avant setSplits")
         let context = modelContext
         for s in splits { context?.delete(s) }
         splits = []

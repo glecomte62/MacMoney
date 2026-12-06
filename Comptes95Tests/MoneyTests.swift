@@ -32,10 +32,27 @@ final class MoneyTests: XCTestCase {
         // format stocké par iCompta : point décimal, signe éventuel
         XCTAssertEqual(Money.cents(decimalString: "-9.99"), -999)
         XCTAssertEqual(Money.cents(decimalString: "12345"), 1234500)
-        XCTAssertEqual(Money.cents(decimalString: "0.005"), 1)     // arrondi bancaire au plus proche
+        XCTAssertEqual(Money.cents(decimalString: "0.005"), 1)     // arrondi au plus proche, 0,5 loin de zéro
         XCTAssertEqual(Money.cents(decimalString: "-0.005"), -1)
         XCTAssertNil(Money.cents(decimalString: nil))
         XCTAssertNil(Money.cents(decimalString: ""))
         XCTAssertNil(Money.cents(decimalString: "x"))
+    }
+
+    func testParseRejectsOverflowAndZeroGroups() {
+        XCTAssertNil(Money.parse("99999999999999999999"))
+        XCTAssertNil(Money.parse("92233720368547759,00"))
+        XCTAssertNil(Money.parse("0.125"))
+        XCTAssertNil(Money.parse("01.234"))
+        XCTAssertEqual(Money.parse("0,5"), 50)
+    }
+
+    func testCentsRejectsInvalidAndHuge() {
+        XCTAssertNil(Money.cents(decimalString: "1-2"))
+        XCTAssertNil(Money.cents(decimalString: "1.2.3"))
+        XCTAssertNil(Money.cents(decimalString: "."))
+        XCTAssertNil(Money.cents(decimalString: "99999999999999999999"))
+        XCTAssertNil(Money.cents(decimalString: "-99999999999999999999.5"))
+        XCTAssertEqual(Money.cents(decimalString: "+1.50"), 150)
     }
 }
