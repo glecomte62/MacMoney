@@ -38,7 +38,7 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 1000, minHeight: 640)
-        .onAppear(perform: open)
+        .onAppear { if container == nil { open() } }
     }
 
     private func open() {

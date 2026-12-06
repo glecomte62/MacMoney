@@ -14,7 +14,7 @@ struct Win95Toolbar: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(items) { item in
-                Button { selection = item.id } label: {
+                Button { if item.enabled { selection = item.id } } label: {
                     VStack(spacing: 2) {
                         Image(systemName: item.symbol).font(.system(size: 18)).symbolRenderingMode(.multicolor)
                         Text(item.title).font(Win95.fontSmall)
@@ -26,7 +26,6 @@ struct Win95Toolbar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!item.enabled)
                 .help(item.enabled ? item.title : "\(item.title) — bientôt")
                 .accessibilityLabel(item.title)
             }

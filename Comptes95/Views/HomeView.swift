@@ -5,20 +5,20 @@ struct HomeView: View {
     var onOpenAccount: (PersistentIdentifier) -> Void
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
 
-    private func balance(_ a: Account) -> Int {
-        Ledger.summary(opening: a.openingBalanceCents, entries: a.transactions.map(\.ledgerEntry), today: Date()).today
-    }
-
     var body: some View {
         let visible = accounts.filter { !$0.hidden }
-        let total = visible.filter(\.includedInTotal).reduce(0) { $0 + balance($1) }
+        let today = Date()
+        let balances = Dictionary(visible.map { a in
+            (a.persistentModelID, Ledger.summary(opening: a.openingBalanceCents, entries: a.transactions.map(\.ledgerEntry), today: today).today)
+        }, uniquingKeysWith: { x, _ in x })
+        let total = visible.filter(\.includedInTotal).reduce(0) { $0 + (balances[$1.persistentModelID] ?? 0) }
         VStack(alignment: .leading, spacing: 8) {
             Text("Soldes au \(Day.format(Date()))").font(Win95.fontBold)
             Win95Panel(style: .sunken) {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(Array(visible.enumerated()), id: \.element.persistentModelID) { i, a in
-                            let b = balance(a)
+                            let b = balances[a.persistentModelID] ?? 0
                             HStack {
                                 Image(systemName: a.kind.symbol).foregroundStyle(Win95.navy).frame(width: 18)
                                 Text(a.name)

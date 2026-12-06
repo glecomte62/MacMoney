@@ -43,18 +43,19 @@ enum Backup {
         var dst: OpaquePointer?
         defer { sqlite3_close(src); sqlite3_close(dst) }
         guard sqlite3_open_v2(source.path, &src, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
-            throw BackupError.sqlite(src.map { String(cString: sqlite3_errmsg($0)) } ?? "ouverture")
+            throw BackupError.sqlite("ouverture (\(src.map { String(cString: sqlite3_errmsg($0)) } ?? "?"))")
         }
+        sqlite3_busy_timeout(src, 2000)
         guard sqlite3_open_v2(destination.path, &dst, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK else {
-            throw BackupError.sqlite(dst.map { String(cString: sqlite3_errmsg($0)) } ?? "création")
+            throw BackupError.sqlite("création (\(dst.map { String(cString: sqlite3_errmsg($0)) } ?? "?"))")
         }
         guard let handle = sqlite3_backup_init(dst, "main", src, "main") else {
-            throw BackupError.sqlite(String(cString: sqlite3_errmsg(dst)))
+            throw BackupError.sqlite("init (\(String(cString: sqlite3_errmsg(dst))))")
         }
         let rc = sqlite3_backup_step(handle, -1)
         let finish = sqlite3_backup_finish(handle)
         guard rc == SQLITE_DONE, finish == SQLITE_OK else {
-            throw BackupError.sqlite(String(cString: sqlite3_errmsg(dst)))
+            throw BackupError.sqlite("copie, code \(rc)/\(finish) (\(String(cString: sqlite3_errmsg(dst))))")
         }
     }
 
@@ -79,6 +80,12 @@ enum Backup {
     /// Ignore tout ce qui n'a pas la forme d'une sauvegarde terminée.
     private static func prune(root: URL, keep: Int, keepOthers: Int = 10) throws {
         let fm = FileManager.default
+        // Dossiers .tmp abandonnés (copie interrompue) de plus d'un jour.
+        for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? [] where name.hasSuffix(".tmp") {
+            let url = root.appendingPathComponent(name)
+            if let d = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
+               Date().timeIntervalSince(d) > 86_400 { try? fm.removeItem(at: url) }
+        }
         let names = try fm.contentsOfDirectory(atPath: root.path).filter {
             !$0.hasSuffix(".tmp")
                 && namePattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil

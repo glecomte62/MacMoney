@@ -24,14 +24,15 @@ struct Bevel: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(
             GeometryReader { g in
-                let w = g.size.width, h = g.size.height
+                let i = width / 2
+                let w = g.size.width - i, h = g.size.height - i
                 let topLeft = style == .raised ? Win95.light : Win95.shadow
                 let bottomRight = style == .raised ? Win95.darkShadow : Win95.light
                 Path { p in
-                    p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: .zero); p.addLine(to: CGPoint(x: w, y: 0))
+                    p.move(to: CGPoint(x: i, y: h)); p.addLine(to: CGPoint(x: i, y: i)); p.addLine(to: CGPoint(x: w, y: i))
                 }.stroke(topLeft, lineWidth: width)
                 Path { p in
-                    p.move(to: CGPoint(x: w, y: 0)); p.addLine(to: CGPoint(x: w, y: h)); p.addLine(to: CGPoint(x: 0, y: h))
+                    p.move(to: CGPoint(x: w, y: i)); p.addLine(to: CGPoint(x: w, y: h)); p.addLine(to: CGPoint(x: i, y: h))
                 }.stroke(bottomRight, lineWidth: width)
             }
             .allowsHitTesting(false)
