@@ -1,0 +1,60 @@
+import SwiftData
+import SwiftUI
+
+enum Screen: String, CaseIterable {
+    case home, register, fixedCharges, scheduled, budget, reports, importer, accounts
+
+    var title: String {
+        switch self {
+        case .home: "Accueil"
+        case .register: "Registre"
+        case .fixedCharges: "Charges fixes"
+        case .scheduled: "Échéances"
+        case .budget: "Budget"
+        case .reports: "Rapports"
+        case .importer: "Importer"
+        case .accounts: "Comptes"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: "house.fill"
+        case .register: "book.closed.fill"
+        case .fixedCharges: "pin.fill"
+        case .scheduled: "calendar"
+        case .budget: "chart.bar.fill"
+        case .reports: "chart.pie.fill"
+        case .importer: "tray.and.arrow.down.fill"
+        case .accounts: "building.columns.fill"
+        }
+    }
+
+    /// Écrans disponibles dans ce plan ; les autres arrivent avec les plans suivants.
+    var isAvailable: Bool { [.home, .register, .importer, .accounts].contains(self) }
+}
+
+struct MainView: View {
+    var storeURL: URL
+    @State private var screen = Screen.register.rawValue
+    @State private var selectedAccount: PersistentIdentifier?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Win95Toolbar(items: Screen.allCases.map { .init(id: $0.rawValue, title: $0.title, symbol: $0.symbol, enabled: $0.isAvailable) },
+                         selection: $screen)
+            Group {
+                switch Screen(rawValue: screen) ?? .home {
+                case .home: HomeView(onOpenAccount: { selectedAccount = $0; screen = Screen.register.rawValue })
+                case .register: RegisterContainer(selectedAccount: $selectedAccount)
+                case .importer: ImportView(storeURL: storeURL)
+                case .accounts: AccountsView()
+                default: Color.clear
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Win95.face)
+        }
+        .font(Win95.font)
+    }
+}
