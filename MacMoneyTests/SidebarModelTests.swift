@@ -33,7 +33,7 @@ final class SidebarModelTests: XCTestCase {
         let a = Account(name: "Libre fictif", kind: .cash, group: nil, order: 0); ctx.insert(a)
         let sections = SidebarModel.sections(accounts: [a], groups: [g], showHidden: false)
         XCTAssertEqual(sections.map(\.title), ["Courants fictifs", SidebarModel.ungroupedTitle])
-        XCTAssertEqual(sections.last?.id, SidebarModel.ungroupedID)
+        XCTAssertEqual(sections.last?.id, .ungrouped)
     }
 
     func testBalanceUntilToday() throws {
