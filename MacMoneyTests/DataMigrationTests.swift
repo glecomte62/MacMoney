@@ -69,6 +69,26 @@ final class DataMigrationTests: XCTestCase {
         XCTAssertEqual(readRow(folder.appendingPathComponent(DataMigration.legacyStoreFileName)), "fictif")
     }
 
+    func testSameFolderNoteNeverSuggestsDeletingFolder() throws {
+        let folder = dir.appendingPathComponent("Perso")
+        try makeLegacyStore(in: folder)
+        _ = try DataMigration.migrateIfNeeded(legacyFolder: folder, newFolder: folder)
+        let note = try String(contentsOf: folder.appendingPathComponent(DataMigration.noteFileName), encoding: .utf8)
+        XCTAssertTrue(note.contains("Comptes95.store"))
+        XCTAssertFalse(note.contains("dossier n'est plus utilisé"))
+    }
+
+    func testICloudPlaceholderThrowsInsteadOfNothingToDo() throws {
+        let legacy = dir.appendingPathComponent("Comptes95")
+        let new = dir.appendingPathComponent("MacMoney")
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: legacy.appendingPathComponent(".Comptes95.store.icloud").path, contents: Data())
+        XCTAssertThrowsError(try DataMigration.migrateIfNeeded(legacyFolder: legacy, newFolder: new)) { error in
+            XCTAssertEqual(error as? DataMigration.MigrationError, .legacyNotDownloaded)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: DataLocation.storeURL(in: new).path))
+    }
+
     func testStoreFileName() {
         XCTAssertEqual(DataLocation.storeFileName, "MacMoney.store")
     }
