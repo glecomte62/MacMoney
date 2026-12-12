@@ -57,6 +57,14 @@ struct AccountDetailView: View {
         return VStack(spacing: 0) {
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete)
+                .overlay {
+                    if model.rows.isEmpty {
+                        EmptyStateView(title: "Aucune opération",
+                                       message: "⌘N (menu « Opérations ») pour saisir la première.",
+                                       value: account.kind == .cash ? 5 : 10)
+                            .allowsHitTesting(false)
+                    }
+                }
             if prefs.inspectorVisible {
                 resizeHandle
                 TransactionInspector(account: account, transaction: selection.flatMap { model.byID[$0] },

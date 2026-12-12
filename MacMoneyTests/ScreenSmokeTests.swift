@@ -150,4 +150,17 @@ final class ScreenSmokeTests: XCTestCase {
         }
         renderInEveryTheme({ CrumpledBanknoteView(width: 160) }, size: CGSize(width: 200, height: 130))
     }
+
+    func testEmptyStatesAndHomeRender() throws {
+        renderInEveryTheme({ EmptyStateView(title: "Aucune opération", message: "⌘N pour saisir la première.", value: 10) },
+                           size: CGSize(width: 500, height: 300))
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
+        let ctx = container.mainContext
+        let empty = Account(name: "Vide fictif", kind: .checking, order: 9); ctx.insert(empty)
+        try ctx.save()
+        renderInEveryTheme({ AccountDetailView(account: empty, commands: RegisterCommands()) })
+        for a in try ctx.fetch(FetchDescriptor<Account>()) { ctx.delete(a) }
+        try ctx.save()
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })   // aucun compte
+    }
 }

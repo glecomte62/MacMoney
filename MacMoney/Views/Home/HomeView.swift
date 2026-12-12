@@ -14,7 +14,25 @@ struct HomeView: View {
         let total = visible.filter(\.includedInTotal).reduce(0) { $0 + (balances[$1.key] ?? 0) }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ThemedTitle(text: "Soldes au \(Day.format(Date()))")
+                if visible.isEmpty {
+                    EmptyStateView(title: "Aucun compte",
+                                   message: "Clic droit dans la barre latérale, « Nouveau compte… », ou importez vos données d'iCompta.",
+                                   value: 20)
+                        .frame(minHeight: 320)
+                } else {
+                    HStack(alignment: .center, spacing: 24) {
+                        BanknoteStackView(tier: Banknotes.tier(totalCents: total), width: 150)
+                        VStack(alignment: .leading, spacing: 4) {
+                            ThemedTitle(text: "Soldes au \(Day.format(Date()))")
+                            Text(Money.format(total, currency: true))
+                                .font(theme.font(28, weight: .semibold)).monospacedDigit()
+                                .foregroundStyle((total < 0 ? p.debit : p.registerText).color)
+                            Text("Total des comptes inclus").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                        }
+                    }
+                    .padding(.bottom, 4)
+                }
+                if !visible.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.key) { i, a in
                         let b = balances[a.key] ?? 0
@@ -52,6 +70,7 @@ struct HomeView: View {
                 .frame(maxWidth: 560)
                 Text("Cliquez sur un compte pour ouvrir son registre.")
                     .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                }
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .topLeading)
