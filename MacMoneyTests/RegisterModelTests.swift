@@ -62,3 +62,39 @@ final class RegisterModelTests: XCTestCase {
         XCTAssertEqual(RegisterModel.filter([row], query: "boulangerie fictive").count, 1)
     }
 }
+
+@MainActor
+final class RegisterCategoryIconTests: XCTestCase {
+    func testIcons() throws {
+        let container = try ModelContainer(for: Schema(SchemaModels.all),
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let ctx = ModelContext(container)
+        let a = Account(name: "Courant fictif", kind: .checking); ctx.insert(a)
+        let b = Account(name: "Épargne fictive", kind: .savings); ctx.insert(b)
+        let fuel = MacMoney.Category(name: "Carburant"); ctx.insert(fuel)
+        fuel.colorHex = "C0392B"
+        let other = MacMoney.Category(name: "Xyzzy"); ctx.insert(other)
+
+        let simple = Transaction(account: a, date: Day.make(2027, 1, 1), payee: "Station fictive"); ctx.insert(simple)
+        simple.setSplits([(-5_000, fuel, "")])
+        XCTAssertEqual(RegisterModel.categoryIcon(simple, peers: [:]).symbol, "fuelpump.fill")
+        XCTAssertEqual(RegisterModel.categoryIcon(simple, peers: [:]).colorHex, 0xC0392B)
+
+        let split = Transaction(account: a, date: Day.make(2027, 1, 2), payee: "Fictif"); ctx.insert(split)
+        split.setSplits([(-1_000, fuel, ""), (-2_000, other, "")])
+        XCTAssertEqual(RegisterModel.categoryIcon(split, peers: [:]).symbol, "rectangle.split.3x1")
+
+        let none = Transaction(account: a, date: Day.make(2027, 1, 3), payee: "Fictif"); ctx.insert(none)
+        none.setSplits([(-1_000, nil, "")])
+        XCTAssertNil(RegisterModel.categoryIcon(none, peers: [:]).symbol)
+
+        let transfer = Transaction(account: a, date: Day.make(2027, 1, 4), payee: "Virement"); ctx.insert(transfer)
+        transfer.setSplits([(-1_000, nil, "")])
+        transfer.orderedSplits.first?.transferAccount = b
+        XCTAssertEqual(RegisterModel.categoryIcon(transfer, peers: [:]).symbol, "arrow.left.arrow.right")
+
+        let model = RegisterModel()
+        model.reload(account: a, context: ctx)
+        XCTAssertEqual(model.rows.first { $0.id == simple.uid }?.categorySymbol, "fuelpump.fill")
+    }
+}

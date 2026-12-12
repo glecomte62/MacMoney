@@ -120,4 +120,10 @@ final class ScreenSmokeTests: XCTestCase {
             AmortizationPrintView(title: "Prêt fictif", rows: Amortization.schedule(loan.loanTerms!.parameters).installments),
             size: CGSize(width: 540, height: 800)))
     }
+
+    func testCategoryIconViewRenders() {
+        renderInEveryTheme({ HStack { CategoryIconView(symbol: "fuelpump.fill", colorHex: 0xC0392B); CategoryIconView(symbol: "tag.fill", colorHex: nil) } },
+                           size: CGSize(width: 80, height: 30))
+        renderInEveryTheme({ CategoryField(text: .constant("Alimentation"), excluding: firstAccount) }, size: CGSize(width: 320, height: 40))
+    }
 }

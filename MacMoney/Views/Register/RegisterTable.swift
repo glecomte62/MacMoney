@@ -22,8 +22,15 @@ struct RegisterTable: View {
                     .width(min: 30, ideal: 60, max: 120).customizationID("number")
                 TableColumn("Bénéficiaire", value: \.payee) { text($0.payee, $0) }
                     .width(min: 120, ideal: 220).customizationID("payee")
-                TableColumn("Catégorie", value: \.category) { text($0.category, $0, color: theme.palette.registerSecondaryText) }
-                    .width(min: 100, ideal: 190).customizationID("category")
+                TableColumn("Catégorie", value: \.category) { r in
+                    HStack(spacing: 4) {
+                        if let s = r.categorySymbol {
+                            CategoryIconView(symbol: s, colorHex: r.categoryColorHex, size: 11).opacity(r.isPlanned ? 0.55 : 1)
+                        }
+                        text(r.category, r, color: theme.palette.registerSecondaryText)
+                    }
+                }
+                .width(min: 100, ideal: 190).customizationID("category")
             }
             Group {
                 TableColumn("Mémo", value: \.memo) { text($0.memo, $0, color: theme.palette.registerSecondaryText) }

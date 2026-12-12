@@ -16,6 +16,9 @@ struct RegisterRowData: Identifiable, Equatable {
     var valueDate: Date? = nil
     /// Rang dans l'ordre du livre (date, ordre du jour) : tri par défaut du registre.
     var order: Int = 0
+    /// Icône de la colonne Catégorie (nil : pas de catégorie) et sa couleur (nil : couleur du thème).
+    var categorySymbol: String? = nil
+    var categoryColorHex: UInt32? = nil
 }
 
 @MainActor @Observable
@@ -45,11 +48,13 @@ final class RegisterModel {
         }
         rows = Ledger.sorted(entries).enumerated().compactMap { i, e in
             guard let t = lookup[e.id] else { return nil }
+            let icon = Self.categoryIcon(t, peers: peers)
             return RegisterRowData(id: t.uid, date: t.date, number: t.number.isEmpty ? t.method : t.number,
                                    payee: t.payee, category: Self.categoryLabel(t, peers: peers), memo: t.memo,
                                    amountCents: t.amountCents, status: t.status,
                                    balanceCents: balances[t.uid] ?? 0, isPlanned: t.isPlanned,
-                                   valueDate: t.valueDate, order: i)
+                                   valueDate: t.valueDate, order: i,
+                                   categorySymbol: icon.symbol, categoryColorHex: icon.colorHex)
         }
         byID = lookup
         summary = Ledger.summary(opening: account.openingBalanceCents, entries: entries, today: today)
@@ -66,6 +71,18 @@ final class RegisterModel {
         if splits.count > 1 { return "— Ventilée (\(splits.count)) —" }
         if let other = splits.first?.transferAccount { return "[\(other.name)]" }
         return splits.first?.category?.path ?? ""
+    }
+
+    /// Même règle que `categoryLabel` : virement, ventilée, catégorie, ou rien.
+    static func categoryIcon(_ t: Transaction, peers: [UUID: [Transaction]]) -> (symbol: String?, colorHex: UInt32?) {
+        if let g = t.transferGroupID, peers[g]?.contains(where: { $0.uid != t.uid }) == true {
+            return ("arrow.left.arrow.right", nil)
+        }
+        let splits = t.orderedSplits
+        if splits.count > 1 { return ("rectangle.split.3x1", nil) }
+        if splits.first?.transferAccount != nil { return ("arrow.left.arrow.right", nil) }
+        guard let c = splits.first?.category else { return (nil, nil) }
+        return (c.displaySymbol, c.displayColorHex)
     }
 
     /// Recherche sans tenir compte des majuscules ni des accents, dans le bénéficiaire, la catégorie,

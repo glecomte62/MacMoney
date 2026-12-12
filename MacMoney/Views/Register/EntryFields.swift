@@ -104,16 +104,38 @@ struct CategoryField: View {
     @Query(sort: \Category.name) private var categories: [Category]
     @Query(sort: \Account.name) private var accounts: [Account]
 
-    private var choices: [String] {
-        categories.map(\.path).sorted()
-            + accounts.filter { $0.persistentModelID != excluding.persistentModelID }.map { "[\($0.name)]" }
+    private var sortedCategories: [Category] { categories.sorted { $0.path < $1.path } }
+    private var otherAccounts: [Account] { accounts.filter { $0.persistentModelID != excluding.persistentModelID } }
+
+    /// Catégorie correspondant au texte saisi (même chemin, sans tenir compte de la casse ni des accents).
+    private var matched: Category? {
+        let key = CategoryPath.normalizedKey(text)
+        guard !key.isEmpty else { return nil }
+        return categories.first { CategoryPath.normalizedKey($0.path) == key }
     }
 
     var body: some View {
-        ThemedField(placeholder: "Catégorie ou [Compte]", text: $text)
-            .overlay(alignment: .trailing) {
-                Menu("") { ForEach(choices, id: \.self) { c in Button(c) { text = c } } }
-                    .menuStyle(.borderlessButton).menuIndicator(.visible).frame(width: 18).padding(.trailing, 3)
+        HStack(spacing: 4) {
+            if text.trimmingCharacters(in: .whitespaces).hasPrefix("[") {
+                CategoryIconView(symbol: "arrow.left.arrow.right", colorHex: nil)
+            } else if let c = matched {
+                CategoryIconView(category: c)
+            } else {
+                CategoryIconView(symbol: CategoryIcons.neutral, colorHex: nil).opacity(0.35)
             }
+            ThemedField(placeholder: "Catégorie ou [Compte]", text: $text)
+                .overlay(alignment: .trailing) {
+                    Menu("") {
+                        ForEach(sortedCategories) { c in
+                            Button { text = c.path } label: { Label(c.path, systemImage: c.displaySymbol) }
+                        }
+                        if !otherAccounts.isEmpty { Divider() }
+                        ForEach(otherAccounts) { a in
+                            Button { text = "[\(a.name)]" } label: { Label("[\(a.name)]", systemImage: a.displaySymbol) }
+                        }
+                    }
+                    .menuStyle(.borderlessButton).menuIndicator(.visible).frame(width: 18).padding(.trailing, 3)
+                }
+        }
     }
 }
