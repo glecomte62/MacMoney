@@ -43,7 +43,7 @@ struct SplitEditorSheet: View {
                                     get: { part.category },
                                     set: { part.category = $0; if $0 != nil { part.transferAccount = nil } })) {
                                     Text("— Aucune —").tag(Category?.none)
-                                    ForEach(sortedCategories) { c in Label(c.path, systemImage: c.displaySymbol).tag(Optional(c)) }
+                                    ForEach(sortedCategories) { c in CategoryMenuLabel(title: c.path, category: c).tag(Optional(c)) }
                                 }
                                 .labelsHidden().frame(width: 240)
                                 ThemedField(placeholder: "Mémo", text: $part.memo)

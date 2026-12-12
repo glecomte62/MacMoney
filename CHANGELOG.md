@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.5.1 — décembre 2026
+
+- saisie d'une opération : le champ Catégorie **propose les catégories pendant la frappe** (sans casse ni
+  accents, « maison ener » trouve « Maison › Énergie »), chacune avec son icône et sa couleur ; flèches,
+  Entrée, Tab et Échap comme pour le bénéficiaire ; « [ » propose les comptes pour un virement ;
+- menu du champ Catégorie hiérarchique (sous-menus) avec les icônes en couleur ; idem dans la ventilation.
+
 ## 2.5 — décembre 2026 — Icônes et logos des comptes
 
 - **logo de la banque** comme icône de compte : choisi dans une liste de banques belges, françaises et en

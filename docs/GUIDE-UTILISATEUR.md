@@ -95,6 +95,11 @@ d'état ; hauteur réglable en glissant la poignée).
   Si elle a été rapprochée ou ventilée ailleurs, ou supprimée, vos modifications sont abandonnées et un
   message le dit.
 
+**Catégorie** : tapez quelques lettres, Mac Money propose les catégories correspondantes avec leur icône et
+leur couleur (sans tenir compte des majuscules ni des accents ; plusieurs mots possibles : « maison ener »).
+↑ ↓ pour choisir, Entrée ou Tab pour prendre, Échap pour fermer. Commencez par « [ » pour un virement : les
+comptes sont proposés. Le petit menu à droite du champ liste les catégories par niveau, en couleur.
+
 ### Ventiler…
 
 « Ventiler… » répartit l'opération sur plusieurs catégories : une ligne par catégorie, montant négatif =
