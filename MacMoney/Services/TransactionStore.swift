@@ -61,7 +61,7 @@ enum TransactionStore {
         return d
     }
 
-    static func create(_ original: TransactionDraft, in account: Account, context: ModelContext) throws -> Transaction {
+    static func create(_ original: TransactionDraft, in account: Account, sourceID: String? = nil, context: ModelContext) throws -> Transaction {
         try validate(original, account: account)
         do {
             let draft = try resolvingPending(original, context: context)
@@ -69,6 +69,7 @@ enum TransactionStore {
             let t = Transaction(account: account, date: draft.date, payee: draft.payee)
             context.insert(t)
             t.sortIndex = index
+            t.sourceID = sourceID
             apply(draft, to: t)
             if let other = draft.transferAccount {
                 let group = UUID()

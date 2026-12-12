@@ -747,7 +747,7 @@ final class ImportInboxTests: XCTestCase {
     var ctx: ModelContext!
     var account: Account!
     var savings: Account!
-    var food: Category!
+    var food: MacMoney.Category!
 
     override func setUp() async throws {
         container = try ModelContainer(for: Schema(SchemaModels.all), configurations: ModelConfiguration(isStoredInMemoryOnly: true))

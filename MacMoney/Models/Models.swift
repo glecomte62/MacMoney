@@ -120,6 +120,11 @@ enum CategoryKind: String, Codable { case expense, income }
 
     var latestCashCount: CashCount? { cashCounts.max { $0.date < $1.date } }
 
+    /// Lignes importées en attente ou ignorées (boîte « À valider ») ; supprimées avec le compte.
+    @Relationship(deleteRule: .cascade, inverse: \PendingTransaction.account) var pendingTransactions: [PendingTransaction] = []
+
+    var pendingCount: Int { pendingTransactions.filter { $0.state == .pending }.count }
+
     var kind: AccountKind {
         get { AccountKind(rawValue: kindRaw) ?? .other }
         set { kindRaw = newValue.rawValue }
@@ -199,6 +204,72 @@ enum CategoryKind: String, Codable { case expense, income }
     var totalCents: Int { WalletCount.total(counts) }
     /// Compté − solde du compte : positif = plus d'espèces que prévu.
     var differenceCents: Int { totalCents - balanceCents }
+}
+
+enum PendingState: String { case pending, ignored }
+enum PendingOrigin: String { case file, bank }
+
+/// Ligne importée (relevé ou banque) dans la boîte « À valider » de son compte.
+@Model final class PendingTransaction {
+    var account: Account?
+    var date: Date = Date(timeIntervalSince1970: 0)
+    var amountCents: Int = 0
+    /// Libellé tel que reçu.
+    var rawPayee: String = ""
+    /// Bénéficiaire proposé (règles appliquées), modifiable avant validation.
+    var payee: String = ""
+    var memo: String = ""
+    /// Catégorie proposée (« Parent › Enfant ») ou « [Compte] » ; modifiable.
+    var categoryText: String = ""
+    /// Empreinte (voir `ImportPipeline.fingerprints`), reportée dans `Transaction.sourceID` à la validation.
+    var fingerprint: String = ""
+    var stateRaw: String = PendingState.pending.rawValue
+    var originRaw: String = PendingOrigin.file.rawValue
+    /// Opération du registre qui ressemble à un doublon.
+    var duplicateUID: UUID?
+    /// Opération saisie à la main, non pointée, proposée pour le rapprochement.
+    var matchUID: UUID?
+    var importedAt: Date = Date()
+
+    init(account: Account?, proposal: ImportPipeline.Proposal, origin: PendingOrigin, importedAt: Date = Date()) {
+        self.account = account
+        self.date = Day.normalize(proposal.line.date)
+        self.amountCents = proposal.line.amountCents
+        self.rawPayee = proposal.line.payee
+        self.payee = proposal.payee
+        self.memo = proposal.line.memo
+        self.categoryText = proposal.categoryText
+        self.fingerprint = proposal.fingerprint
+        self.originRaw = origin.rawValue
+        self.duplicateUID = proposal.duplicateUID
+        self.matchUID = proposal.matchUID
+        self.importedAt = importedAt
+    }
+
+    var state: PendingState {
+        get { PendingState(rawValue: stateRaw) ?? .pending }
+        set { stateRaw = newValue.rawValue }
+    }
+
+    var origin: PendingOrigin { PendingOrigin(rawValue: originRaw) ?? .file }
+}
+
+/// Règle d'import : si le libellé ou la communication contient `pattern`, renomme et catégorise.
+@Model final class ImportRule {
+    var pattern: String = ""
+    var renameTo: String = ""
+    var categoryText: String = ""
+    var order: Int = 0
+    var enabled: Bool = true
+
+    init(pattern: String, renameTo: String = "", categoryText: String = "", order: Int = 0) {
+        self.pattern = pattern
+        self.renameTo = renameTo
+        self.categoryText = categoryText
+        self.order = order
+    }
+
+    var data: ImportPipeline.RuleData { .init(pattern: pattern, renameTo: renameTo, categoryText: categoryText) }
 }
 
 @Model final class Category {
@@ -345,6 +416,6 @@ enum CategoryKind: String, Codable { case expense, income }
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
-        LoanTerms.self, CashCount.self,
+        LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
     ]
 }

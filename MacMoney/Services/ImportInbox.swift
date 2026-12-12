@@ -1,0 +1,119 @@
+import Foundation
+import SwiftData
+
+/// Boîte « À valider » : met les lignes importées en attente, puis les valide, les rapproche ou les ignore.
+@MainActor
+enum ImportInbox {
+    struct StageReport: Equatable {
+        var added = 0
+        var alreadyKnown = 0
+        var duplicates = 0
+        var matches = 0
+    }
+
+    enum InboxError: Error, LocalizedError {
+        case noAccount, matchGone
+        var errorDescription: String? {
+            switch self {
+            case .noAccount: "Cette ligne n'est plus rattachée à un compte."
+            case .matchGone: "L'opération proposée pour le rapprochement n'existe plus."
+            }
+        }
+    }
+
+    /// Sauvegarde de la base avant un import (sans effet pour une base en mémoire).
+    static func backup(context: ModelContext, reason: String) throws {
+        guard let store = context.container.configurations.first?.url, store.path != "/dev/null",
+              FileManager.default.fileExists(atPath: store.path) else { return }
+        _ = try Backup.run(storeURL: store, reason: reason)
+    }
+
+    static func stage(_ lines: [ImportLine], into account: Account, origin: PendingOrigin, context: ModelContext,
+                      now: Date = Date()) throws -> StageReport {
+        let existing = account.transactions.map {
+            ImportPipeline.Existing(uid: $0.uid, date: $0.date, amountCents: $0.amountCents, payee: $0.payee,
+                                    sourceID: $0.sourceID, isUncleared: $0.status == .none)
+        }
+        let known = Set(account.pendingTransactions.map(\.fingerprint))
+        let rules = try context.fetch(FetchDescriptor<ImportRule>(sortBy: [SortDescriptor(\.order)])).filter(\.enabled).map(\.data)
+        var lastByKey: [String: String] = [:]
+        for p in try context.fetch(FetchDescriptor<Payee>()) {
+            if let c = p.lastCategory { lastByKey[CategoryPath.key(p.name)] = c.path }
+        }
+        let result = ImportPipeline.run(lines, existing: existing, knownFingerprints: known, rules: rules,
+                                        lastCategory: { lastByKey[CategoryPath.key($0)] })
+        var report = StageReport(alreadyKnown: result.alreadyKnown)
+        do {
+            for proposal in result.proposals {
+                context.insert(PendingTransaction(account: account, proposal: proposal, origin: origin, importedAt: now))
+                report.added += 1
+                if proposal.duplicateUID != nil { report.duplicates += 1 }
+                if proposal.matchUID != nil { report.matches += 1 }
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+        return report
+    }
+
+    /// Entre au registre, pointée, avec l'empreinte comme identifiant d'origine.
+    @discardableResult
+    static func validate(_ p: PendingTransaction, context: ModelContext) throws -> Transaction {
+        guard let account = p.account else { throw InboxError.noAccount }
+        let amount = p.amountCents
+        let entry = RegisterEntry(date: p.date, number: "", payee: p.payee.isEmpty ? p.rawPayee : p.payee,
+                                  category: p.categoryText, memo: p.memo,
+                                  debit: amount < 0 ? Money.format(-amount) : "", credit: amount > 0 ? Money.format(amount) : "",
+                                  status: .cleared)
+        let draft = try entry.draft(account: account, context: context)
+        let t = try TransactionStore.create(draft, in: account, sourceID: p.fingerprint, context: context)
+        context.delete(p)
+        do { try context.save() } catch { context.rollback(); throw error }
+        return t
+    }
+
+    /// Fusion avec l'opération saisie à la main : elle reçoit l'empreinte et passe pointée.
+    static func reconcile(_ p: PendingTransaction, context: ModelContext) throws {
+        guard let uid = p.matchUID, let t = try TransactionStore.live(uid: uid, context: context) else { throw InboxError.matchGone }
+        t.sourceID = p.fingerprint
+        if t.status == .none { t.status = .cleared }
+        context.delete(p)
+        do { try context.save() } catch { context.rollback(); throw error }
+    }
+
+    static func ignore(_ p: PendingTransaction, context: ModelContext) throws {
+        p.state = .ignored
+        do { try context.save() } catch { context.rollback(); throw error }
+    }
+
+    /// Valide les lignes sans doublon probable ni rapprochement proposé ; renvoie leur nombre.
+    @discardableResult
+    static func validateAll(_ account: Account, context: ModelContext) throws -> Int {
+        let ready = account.pendingTransactions
+            .filter { $0.state == .pending && $0.duplicateUID == nil && $0.matchUID == nil }
+            .sorted { $0.date < $1.date }
+        for p in ready { try validate(p, context: context) }
+        return ready.count
+    }
+
+    /// Applique une règle aux lignes en attente qui lui correspondent ; renvoie leur nombre.
+    @discardableResult
+    static func apply(_ rule: ImportRule, context: ModelContext) throws -> Int {
+        guard rule.enabled else { return 0 }
+        var count = 0
+        let all = try context.fetch(FetchDescriptor<PendingTransaction>()).filter { $0.state == .pending }
+        for p in all {
+            let line = ImportLine(date: p.date, amountCents: p.amountCents, payee: p.rawPayee, memo: p.memo)
+            let pattern = ImportPipeline.normalize(rule.pattern)
+            guard !pattern.isEmpty, ImportPipeline.normalize(line.payee + " " + line.memo).contains(pattern) else { continue }
+            let r = ImportPipeline.applyRules(line, rules: [rule.data], lastCategory: { _ in nil })
+            p.payee = r.payee
+            if !r.categoryText.isEmpty { p.categoryText = r.categoryText }
+            count += 1
+        }
+        do { try context.save() } catch { context.rollback(); throw error }
+        return count
+    }
+}
