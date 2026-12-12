@@ -176,4 +176,18 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ AccountDetailView(account: cash, commands: RegisterCommands()) })
         renderInEveryTheme({ CoinView(cents: 50, size: 34) }, size: CGSize(width: 40, height: 40))
     }
+
+    func testRulesRender() throws {
+        XCTAssertTrue(Destination.rules.isAvailable)
+        XCTAssertTrue(Destination.navigation.contains(.rules))
+        renderInEveryTheme({ RulesView() })
+        let ctx = container.mainContext
+        let rule = ImportRule(pattern: "delhaize", renameTo: "Delhaize", categoryText: "Alimentation", order: 0)
+        ctx.insert(rule)
+        try ctx.save()
+        renderInEveryTheme({ RulesView() })
+        renderInEveryTheme({ RuleEditorSheet(rule: rule) }, size: CGSize(width: 520, height: 320))
+        renderInEveryTheme({ RuleEditorSheet(rule: nil, prefill: .init(pattern: "boulangerie", renameTo: "", categoryText: "")) },
+                           size: CGSize(width: 520, height: 320))
+    }
 }

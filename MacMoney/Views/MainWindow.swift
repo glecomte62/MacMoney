@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Ce qu'affiche la partie droite de la fenêtre.
 enum Destination: Hashable {
-    case home, account(String), importer, fixedCharges, scheduled, budget, reports, categories
+    case home, account(String), importer, fixedCharges, scheduled, budget, reports, categories, rules
 
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum Destination: Hashable {
         case .budget: "Budget"
         case .reports: "Rapports"
         case .categories: "Catégories"
+        case .rules: "Règles"
         }
     }
 
@@ -28,18 +29,19 @@ enum Destination: Hashable {
         case .budget: "chart.bar.fill"
         case .reports: "chart.pie.fill"
         case .categories: "tag.fill"
+        case .rules: "wand.and.stars"
         }
     }
 
     /// Écrans construits dans ce plan ; les autres arrivent avec les plans suivants.
     var isAvailable: Bool {
         switch self {
-        case .home, .account, .importer, .categories: true
+        case .home, .account, .importer, .categories, .rules: true
         default: false
         }
     }
 
-    static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports, .categories]
+    static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports, .categories, .rules]
 }
 
 struct MainWindow: View {
@@ -144,6 +146,8 @@ struct MainWindow: View {
             })
         case .categories:
             CategoriesView()
+        case .rules:
+            RulesView()
         default:
             ContentUnavailableView(destination.title, systemImage: destination.symbol,
                                    description: Text("Arrive dans une prochaine étape."))

@@ -100,12 +100,12 @@ struct PayeeField: View {
 /// Catégorie (« Parent › Enfant ») ou virement (« [Compte] »), saisie libre ou menu.
 struct CategoryField: View {
     @Binding var text: String
-    var excluding: Account
+    var excluding: Account?
     @Query(sort: \Category.name) private var categories: [Category]
     @Query(sort: \Account.name) private var accounts: [Account]
 
     private var sortedCategories: [Category] { categories.sorted { $0.path < $1.path } }
-    private var otherAccounts: [Account] { accounts.filter { $0.persistentModelID != excluding.persistentModelID } }
+    private var otherAccounts: [Account] { accounts.filter { $0.persistentModelID != excluding?.persistentModelID } }
 
     /// Catégorie correspondant au texte saisi (même chemin, sans tenir compte de la casse ni des accents).
     private var matched: Category? {
