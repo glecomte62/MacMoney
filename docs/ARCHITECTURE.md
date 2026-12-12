@@ -17,31 +17,42 @@ SwiftUI + SwiftData, Swift 5 (mode de langage), macOS 27. Projet généré par X
 project.yml                     XcodeGen
 scripts/                        test.sh, build.sh, install.sh, make-dmg.sh, LISEZ-MOI.txt
 MacMoney/
-  MacMoneyApp.swift            point d'entrée, RootView (sauvegarde du jour, ouverture de la base)
-  AppSettings.swift             dossier des données
+  MacMoneyApp.swift             point d'entrée, RootView (préparation / reprise, sauvegarde du jour,
+                                ouverture de la base, écran d'erreur avec « Créer une base vide »)
+  AppSettings.swift             dossier des données, dossier par défaut, ancien dossier Comptes 95
   Logic/
     Money.swift                 centimes <-> texte
     Ledger.swift                tri, soldes courants, soldes pointé / du jour / final
     CategoryPath.swift          « Maison › Énergie » <-> arbre, clés de comparaison
     PayeeCompleter.swift        suggestions de bénéficiaires
-    RegisterEntry.swift         ligne de saisie -> brouillon d'opération
+    RegisterEntry.swift         fiche -> brouillon d'opération ; rebase : report d'une saisie sur l'état relu
+    RegisterModel.swift         lignes du registre, index par identifiant, résumé, révision, filtre de recherche
     Reconciliation.swift        écart de rapprochement, passage à « rapprochée »
+    AccountOrdering.swift       ordre d'affichage des comptes, déplacement (glisser-déposer, groupe)
+    SidebarModel.swift          sections de la barre latérale, soldes
   Models/Models.swift           AccountGroup, Account, Transaction, Split, Category, Payee
+  Preferences/AppPreferences.swift  thème, apparence, densité, colonnes par compte, fiche, groupes repliés
+  Theme/                        palettes (Livre coloré, Aqua, macOS), contraste, composants thémés
   Services/
     DataLocation.swift          emplacement et ouverture de la base
-    Backup.swift                sauvegardes (API de sauvegarde en ligne de SQLite)
-    TransactionStore.swift      création / modification / suppression, virements, brouillons
-    AccountStore.swift          suppression de compte
+    DataMigration.swift         préparation avant ouverture : iCloud évincé, base absente, reprise unique de Comptes 95
+    Backup.swift                sauvegardes (API de sauvegarde en ligne de SQLite), purge
+    TransactionStore.swift      création / modification / suppression, virements, brouillons ; live : relecture
+                                d'une opération encore existante
+    AccountStore.swift          clés de comptes, suppression de compte
   Import/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
-    (voir le plan 1 dans docs/superpowers/plans pour le détail : Theme/, Preferences/, Views/Sidebar, Register, Home…)
-    MainView.swift              barre d'outils + écran courant
-    HomeView.swift              accueil
-    Register/                   registre, ligne, ligne de saisie, éditeur, rapprochement
-    Accounts/AccountsView.swift comptes et groupes
+    MainWindow.swift            fenêtre : barre latérale, écran courant, barre d'outils personnalisable
+    RegisterCommands.swift      menu « Opérations » (⌘N, ⌘K, Rapprocher…)
+    Sidebar/SidebarView.swift   groupes, comptes, glisser-déposer, menus contextuels
+    Home/HomeView.swift         accueil (soldes)
+    Register/                   AccountDetailView, RegisterTable, TransactionInspector (fiche), EntryFields,
+                                SplitEditorSheet (Ventiler…), ReconcileSheet (Rapprocher…)
+    Accounts/AccountEditorSheet.swift  création / modification / suppression d'un compte
     Import/ImportView.swift     import et rapport
+    Settings/AppearanceSettingsView.swift  Réglages (⌘,)
 MacMoneyTests/                 un fichier de tests par unité ; IComptaFixture fabrique un faux .cdb
 ```
 
@@ -58,7 +69,26 @@ catégorie pour la complétion.
 ## Sauvegardes
 
 `Backup.run` copie la base via l'API de sauvegarde en ligne de SQLite (cohérente avec le journal WAL)
-dans un dossier temporaire puis le renomme. Purge : 30 sauvegardes « jour », 10 des autres motifs.
+dans un dossier temporaire puis le renomme. Purge : 30 sauvegardes « jour », 10 des autres motifs, seulement
+dans le dossier `Sauvegardes/` visé et seulement pour les sauvegardes du même fichier de base (celles de
+Comptes 95 et la copie « avant-migration » ne sont jamais purgées). Une sauvegarde précède l'import iCompta
+et la suppression d'un compte.
+
+## Démarrage et reprise de Comptes 95
+
+`DataMigration.prepare` est appelé avant chaque ouverture :
+
+1. `MacMoney.store` (ou son journal) seulement présent sous forme de marqueur iCloud : téléchargement lancé,
+   erreur « pas encore téléchargé » ; ni reprise ni base vide.
+2. Base présente : marqueur « reprise faite » posé, ouverture.
+3. Marqueur posé (préférence `legacyMigrationDone` ou fichier `MacMoney-reprise-faite.txt`) ou dossier choisi
+   à la main : erreur « base introuvable », création d'une base vide seulement sur demande explicite.
+4. Dossier par défaut (ou dossier de Comptes 95), sans marqueur : reprise de `Comptes95.store` si elle existe
+   (sauvegarde « avant-migration » dans `MacMoney/Sauvegardes`, copie temporaire puis renommage, note dans
+   l'ancien dossier), sinon premier lancement : base vide.
+
+L'historique d'annulation est vidé après « Tout remplacer » et après la suppression d'un compte ; le registre
+se recharge après ⌘Z / ⇧⌘Z.
 
 ## Conversion iCompta
 

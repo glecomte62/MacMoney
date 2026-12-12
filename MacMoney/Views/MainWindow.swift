@@ -134,7 +134,12 @@ struct MainWindow: View {
                 ContentUnavailableView("Compte introuvable", systemImage: "questionmark.folder")
             }
         case .importer:
-            ImportView(storeURL: storeURL, onDataReplaced: { destination = .home; dataVersion += 1 })
+            ImportView(storeURL: storeURL, onDataReplaced: {
+                // Les objets d'avant l'import n'existent plus : annuler vers eux corromprait les données.
+                context.undoManager?.removeAllActions()
+                destination = .home
+                dataVersion += 1
+            })
         default:
             ContentUnavailableView(destination.title, systemImage: destination.symbol,
                                    description: Text("Arrive dans une prochaine étape."))

@@ -90,7 +90,18 @@ struct AccountEditorSheet: View {
                                 guard let account else { return }
                                 let key = account.key
                                 do {
+                                    // Sauvegarde d'abord : sans elle, pas de suppression.
+                                    if let store = context.container.configurations.first?.url,
+                                       FileManager.default.fileExists(atPath: store.path) {
+                                        do { try Backup.run(storeURL: store, reason: "avant-suppression-compte") }
+                                        catch {
+                                            self.error = "Compte non supprimé : \(error.localizedDescription)"
+                                            return
+                                        }
+                                    }
                                     try AccountStore.delete(account, context: context)
+                                    // L'annulation viserait des opérations disparues avec le compte.
+                                    context.undoManager?.removeAllActions()
                                     prefs.removeColumnCustomization(forAccount: key)
                                     dismiss()
                                 }

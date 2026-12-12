@@ -27,8 +27,12 @@ struct AccountDetailView: View {
     @State private var visibleRows: [RegisterRowData] = []
 
     var body: some View {
+        dialogs(reactions(content))
+    }
+
+    private var content: some View {
         let s = model.summary
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete)
             if prefs.inspectorVisible {
@@ -53,6 +57,11 @@ struct AccountDetailView: View {
                 Button("Rapprocher…", action: startReconcile).buttonStyle(ThemedButtonStyle())
             }))
         }
+    }
+
+    /// Chargement, recherche, tri, commandes du menu et annulation.
+    private func reactions(_ view: some View) -> some View {
+        view
         .navigationTitle(account.name)
         .searchable(text: $search, placement: .toolbar, prompt: "Rechercher dans le compte")
         .onAppear {
@@ -63,9 +72,18 @@ struct AccountDetailView: View {
         .onChange(of: sortOrder) { updateVisibleRows() }
         .onChange(of: customization) { prefs.setColumnCustomization(customization, forAccount: account.key) }
         .onChange(of: account.transactions.count) { reload() }
+        // ⌘Z / ⇧⌘Z : le registre est un instantané, relu après chaque annulation ou rétablissement.
+        // Seulement le gestionnaire des données (pas l'annulation de frappe dans un champ).
+        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { reloadAfterUndo($0) }
+        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange)) { reloadAfterUndo($0) }
         .onChange(of: commands.newTransaction) { selection = nil; prefs.inspectorVisible = true }
         .onChange(of: commands.toggleCleared) { if let id = selection { toggle(id) } }
         .onChange(of: commands.reconcile) { startReconcile() }
+    }
+
+    /// Feuilles, confirmation de suppression et alertes.
+    private func dialogs(_ view: some View) -> some View {
+        view
         .sheet(item: $editingSplits, onDismiss: reload) { SplitEditorSheet(transaction: $0) }
         .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
         .confirmationDialog("Supprimer cette opération ?",
@@ -109,6 +127,11 @@ struct AccountDetailView: View {
     /// et le rapprochement ne s'ouvre que si cet enregistrement a réussi.
     private func startReconcile() {
         if prefs.inspectorVisible { flushRequest += 1 } else { reconciling = true }
+    }
+
+    private func reloadAfterUndo(_ note: Notification) {
+        guard let manager = context.undoManager, (note.object as AnyObject?) === manager else { return }
+        reload()
     }
 
     private func reload() {

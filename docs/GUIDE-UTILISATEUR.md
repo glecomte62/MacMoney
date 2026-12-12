@@ -1,125 +1,161 @@
 # Guide utilisateur — Mac Money 2026
 
-## Premier lancement
+## Premier lancement et emplacement des données
 
-Clic droit sur l'app puis « Ouvrir » (app non signée). Mac Money crée sa base dans
-`Documents/COMPTES/MacMoney` (iCloud Drive). Si une base de Comptes 95 existe, elle y est copiée (l'ancienne est conservée). Si ce dossier ne convient pas, ou si la base ne s'ouvre
-pas, choisissez un autre dossier dans l'écran d'erreur.
+Clic droit sur l'app puis « Ouvrir » (app non signée). Les données sont dans
+`Documents/COMPTES/MacMoney` (iCloud Drive), fichier `MacMoney.store`.
 
-Deux façons de commencer :
+- **Reprise de Comptes 95** : au tout premier lancement, si une base `Comptes95.store` existe, elle est
+  **copiée** dans le dossier de Mac Money (une seule fois ; l'ancienne n'est jamais modifiée ni supprimée).
+  Une copie de sécurité de la base de Comptes 95 est faite juste avant, dans
+  `MacMoney/Sauvegardes/aaaa-mm-jj_hhmmss-avant-migration/Comptes95.store`. Un fichier
+  `LISEZ-MOI-donnees-deplacees.txt` est déposé dans l'ancien dossier : gardez ce dossier, il contient aussi
+  les sauvegardes de Comptes 95. N'utilisez plus Comptes 95 ensuite : ce que vous y saisiriez n'apparaîtrait
+  pas dans Mac Money.
+- **Sans Comptes 95**, le premier lancement crée une base vide.
+- **Fichier pas encore téléchargé depuis iCloud** : Mac Money lance le téléchargement et affiche une erreur ;
+  cliquez sur « Réessayer » un instant plus tard. Il ne crée jamais de base vide à la place.
+- **Base introuvable** (dossier vide, fichier déplacé) : l'écran d'erreur propose « Réessayer »,
+  « Choisir un dossier… » (le dossier où se trouve votre `MacMoney.store`) ou « Créer une base vide »
+  (seulement si c'est vraiment ce que vous voulez). Un dossier choisi à la main ne reçoit jamais la reprise
+  de Comptes 95.
 
-- **Importer** vos données d'iCompta (voir plus bas) ;
-- ou créer vos comptes à la main dans l'écran **Comptes** (« Nouveau compte… »).
+Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez vos comptes
+(clic droit dans la barre latérale, « Nouveau compte… »).
 
-La barre d'outils en haut donne accès aux écrans : Accueil, Registre, Importer, Comptes. Charges fixes,
-Échéances, Budget et Rapports sont grisés : ils arriveront dans les versions suivantes (ainsi que les
-relevés en fichier et la synchronisation bancaire).
+## La fenêtre
 
-## Accueil
+À gauche la **barre latérale**, à droite l'écran choisi (Accueil, un compte, Importer). Charges fixes,
+Échéances, Budget et Rapports arriveront dans les versions suivantes (ainsi que la synchronisation bancaire).
 
-Liste des comptes visibles avec leur solde du jour, et le total des comptes « inclus dans le total ».
-Double-cliquez sur un compte pour ouvrir son registre.
+### Barre latérale : comptes et groupes
 
-## Comptes et groupes
+- Les comptes sont rangés par **groupes** (repliables) ; chaque compte montre son icône, sa couleur et son
+  solde (masquable dans les Réglages).
+- **Glisser-déposer** un compte pour le réordonner ou le changer de groupe ; « Retirer du groupe » au clic droit.
+- Clic droit sur un compte : « Modifier… » (nom, type, groupe, couleur, icône, solde initial, seuil d'alerte,
+  numéro, caché, inclus dans le total), « Afficher » / « Cacher ».
+- Clic droit dans la barre latérale : « Nouveau compte… », « Nouveau groupe » ; sur un groupe : « Renommer… »,
+  « Supprimer le groupe ».
+- **Supprimer un compte** (fenêtre « Modifier… », bouton « Supprimer… ») supprime ses opérations ; les
+  virements vers d'autres comptes y deviennent des opérations simples. Une sauvegarde
+  (« avant-suppression-compte ») est faite d'abord : si elle échoue, rien n'est supprimé.
+- Un compte caché n'apparaît pas, sauf si « Afficher les comptes cachés » est coché dans les Réglages.
 
-Écran **Comptes** : « Nouveau compte… » (nom, type, groupe, solde initial, numéro, caché, inclus dans le
-total) et « Nouveau groupe ». « Modifier… » ouvre le compte, qui peut aussi y être supprimé (avec ses
-opérations ; les virements vers d'autres comptes y deviennent des opérations simples). Les comptes se
-réordonnent par glisser-déposer dans leur groupe. Un compte caché n'apparaît ni dans les onglets ni sur
-l'accueil.
+### Accueil
 
-## Le registre
+Soldes du jour des comptes visibles et total des comptes « inclus dans le total ». Cliquez sur un compte
+pour ouvrir son registre.
 
-Un onglet par compte (les premiers comptes, plus un menu pour les autres). Colonnes : date, n°,
-bénéficiaire, catégorie, mémo, débit, R (pointage), crédit, solde. La barre d'état indique le solde
-pointé, le nombre d'opérations à pointer, le solde d'aujourd'hui et le solde final.
+## Le registre d'un compte
 
-### Saisir une opération
+Tableau des opérations avec solde courant. La barre d'état indique le solde pointé, le nombre d'opérations
+à pointer, le solde d'aujourd'hui et le solde final.
 
-La ligne de saisie est tout en bas du registre.
+- **Colonnes personnalisables par compte** : clic droit sur l'en-tête pour afficher ou masquer (Date, Valeur,
+  N°, Bénéficiaire, Catégorie, Mémo, Débit, Crédit, Montant, Solde, pointage), glisser pour réordonner ou
+  élargir. Chaque compte garde sa disposition.
+- **Tri** : clic sur un en-tête. **Recherche** : champ de la barre d'outils (« Rechercher dans le compte »).
+- **Pointer** : clic sur la case de pointage, ⌘K, ou clic droit « Pointer / dépointer ».
+- **Supprimer** : clic droit « Supprimer… » (confirmation). Supprimer un virement supprime les deux côtés.
+  Une opération rapprochée se supprime depuis « Ventiler… » après avoir coché « Modifier quand même ».
 
-1. **Date** (conservée d'une saisie à l'autre), **N°** facultatif.
-2. **Bénéficiaire** : en tapant, une liste de noms connus apparaît au-dessus du champ.
-   ↑ / ↓ choisissent, **Entrée** ou **Tab** acceptent la suggestion, **Échap** referme la liste.
-   Accepter un bénéficiaire remplit sa dernière catégorie si le champ est vide, et place le curseur
-   sur Débit.
-3. **Catégorie** : tapez un chemin (« Maison › Énergie »). Le petit menu à droite liste les catégories et
-   les comptes. Une catégorie qui n'existe pas encore est créée à l'enregistrement.
-4. **Virement** : écrivez le nom du compte entre crochets, par exemple `[Épargne]`, dans la catégorie.
-   L'opération miroir est créée automatiquement dans l'autre compte (montant inversé).
-5. **Mémo**, puis **Débit** ou **Crédit** (un seul des deux).
-6. **Entrée** (bouton « Enregistrer ») valide ; le curseur revient sur le bénéficiaire.
+### La fiche de l'opération (en bas)
 
-### Modifier, ventiler, supprimer
+La fiche sous le registre affiche l'opération sélectionnée (« Afficher / Masquer la fiche » dans la barre
+d'état ; hauteur réglable en glissant la poignée).
 
-**Double-clic** sur une ligne (ou menu contextuel « Modifier… ») ouvre l'éditeur : date, bénéficiaire,
-n°, mémo, statut. Les **ventilations** répartissent une opération sur plusieurs catégories : « Ajouter
-une ligne », un montant par ligne (négatif = dépense), le total s'affiche en bas. Un virement n'a qu'un
-seul montant et ne peut pas être ventilé. Le menu contextuel permet aussi de supprimer ; supprimer un
-virement supprime les deux côtés.
+- **Nouvelle opération** : ⌘N (menu « Opérations ») ou bouton de la barre d'outils.
+- Champs : date, date de valeur, n°, statut, bénéficiaire, catégorie, débit ou crédit, mémo.
+- **Bénéficiaire** : une liste de noms connus apparaît en tapant ; ↑ / ↓ choisissent, Entrée ou Tab
+  acceptent, Échap referme. Accepter un bénéficiaire remplit sa dernière catégorie si elle est vide.
+- **Catégorie** : chemin « Maison › Énergie » (créée à l'enregistrement si elle n'existe pas).
+  **Virement** : nom du compte entre crochets, par exemple `[Épargne]` ; l'opération miroir est créée dans
+  l'autre compte.
+- **Enregistrement automatique** : quitter l'opération (en sélectionner une autre, changer de compte, masquer
+  la fiche) enregistre les modifications. « Enregistrer » enregistre tout de suite ; « Annuler les
+  modifications » revient à l'état enregistré.
+- **Protection contre l'écrasement** : si l'opération est modifiée ailleurs pendant que vous la modifiez
+  (pointage, ventilations, rapprochement), votre saisie est reportée sur l'état à jour au lieu de l'écraser.
+  Si elle a été rapprochée ou ventilée ailleurs, ou supprimée, vos modifications sont abandonnées et un
+  message le dit.
 
-Une opération importée peut mémoriser le compte de l'autre côté d'un virement non lié : il reste affiché
-entre crochets tant qu'aucune catégorie n'est choisie.
+### Ventiler…
 
-### Pointer
+« Ventiler… » répartit l'opération sur plusieurs catégories : une ligne par catégorie, montant négatif =
+dépense, total en bas, « Ajouter une ligne ». Un virement n'a qu'un montant et ne se ventile pas.
 
-Un **clic sur la colonne R** bascule l'opération entre non pointée et pointée (✓).
+### Rapprocher…
 
-### Rapprocher
+« Rapprocher… » (barre d'état, barre d'outils ou menu « Opérations ») : pointez les opérations du relevé,
+saisissez le solde de fin du relevé ; la différence avec le solde pointé s'affiche. À 0, « Terminer » passe
+les opérations pointées à l'état **rapprochée**. La fiche enregistre d'abord la saisie en cours.
 
-« Rapprocher… » (barre d'état) : pointez les opérations qui figurent sur le relevé, saisissez le solde de
-fin du relevé ; l'écart avec le solde pointé s'affiche. Quand il vaut 0, « Terminer » passe les opérations
-pointées à l'état **rapprochée** (R).
+Une opération rapprochée est **verrouillée** : cochez « Modifier quand même » pour la changer ; un clic
+sur la case de pointage ne la dépointe pas.
 
-Une opération rapprochée est **verrouillée** : l'éditeur prévient et demande de cocher « Modifier quand
-même » avant de changer date, statut ou montants, et un clic sur R ne la dépointe pas.
+### Annuler
+
+⌘Z annule la dernière modification des données, ⇧⌘Z la rétablit ; le registre se met à jour. L'historique
+d'annulation est vidé après « Tout remplacer » (import) et après la suppression d'un compte.
+
+## Réglages (⌘,)
+
+Thème (Livre coloré, Aqua, macOS), apparence (comme le système, clair, sombre), couleur d'accent, densité,
+taille du texte, lignes alternées, soldes dans la barre latérale, comptes cachés, fiche sous le registre.
+
+**Barre d'outils** : clic droit sur la barre d'outils puis « Personnaliser la barre d'outils… » pour
+ajouter, retirer ou déplacer les boutons (Nouvelle opération, Pointer, Rapprocher, Importer, Nouveau
+compte…). Les raccourcis du menu « Opérations » restent actifs même si un bouton est retiré.
 
 ## Importer iCompta
 
-Écran **Importer** : par défaut `Documents/COMPTES/2023.cdb` ; « Choisir… » pour un autre fichier `.cdb`.
+Écran **Importer** (barre d'outils) : par défaut `Documents/COMPTES/2023.cdb` ; « Choisir… » pour un autre
+fichier `.cdb`.
 
 - Le fichier est **copié** avant lecture : l'original n'est jamais modifié.
-- Une **sauvegarde** de la base est faite avant l'import.
-- L'import n'est accepté que si le **contrôle** passe : pour chaque compte, nombre d'opérations et somme
-  du fichier d'origine comparés à ce qui est importé. S'il y a un écart, rien n'est importé.
-- Le **rapport** affiche, par compte, « importées / dans le fichier », le solde du jour (à comparer avec
-  iCompta) et OK / ÉCART.
-- **Avertissements** (non bloquants) : ventilations avec catégorie inconnue, virements vers une opération
-  absente ou annulée, virements impliquant une opération ventilée ou en chaîne (non liés), opérations
-  dont les ventilations ont été ramenées au montant de l'opération.
-- Si la base contient déjà des données, « Importer » est désactivé : utilisez **Tout remplacer…**, qui
-  efface les données de Mac Money puis réimporte (confirmation demandée).
+- Une **sauvegarde** de la base (« avant-import-icompta ») est faite avant l'import.
+- L'import n'est accepté que si le **contrôle** passe : pour chaque compte, nombre d'opérations et somme du
+  fichier comparés à ce qui est importé. Au moindre écart, rien n'est importé.
+- Le **rapport** affiche par compte « importées / dans le fichier », le solde du jour (à comparer avec
+  iCompta) et OK / ÉCART, plus les avertissements non bloquants.
+- Si la base contient déjà des données, utilisez **Tout remplacer…** (efface les données de Mac Money puis
+  réimporte, confirmation demandée).
 
 ## Sauvegardes
 
-Dossier `Sauvegardes/` à côté de la base, un sous-dossier par sauvegarde
-(`aaaa-mm-jj_hhmmss-motif`).
+Dossier `Sauvegardes/` à côté de `MacMoney.store`, un sous-dossier par sauvegarde
+(`aaaa-mm-jj_hhmmss-motif`) :
 
-- **Quotidienne** : à la première ouverture de chaque jour (motif « jour »).
-- **Avant import** : avant chaque import iCompta.
-- Conservation : les 30 dernières sauvegardes « jour » et les 10 dernières des autres.
+- **jour** : à la première ouverture de chaque jour ;
+- **avant-import-icompta** : avant chaque import ;
+- **avant-suppression-compte** : avant la suppression d'un compte ;
+- **avant-migration** : la base de Comptes 95 telle qu'elle était avant la reprise (fichier
+  `Comptes95.store`) ; jamais purgée.
+
+Conservation : les 30 dernières « jour » et les 10 dernières des autres motifs. Mac Money ne purge que ses
+propres sauvegardes (`MacMoney.store`), jamais celles de Comptes 95.
 
 **Restauration manuelle** :
 
 1. Quittez l'app.
-2. Dans le dossier des données, supprimez `MacMoney.store-wal` et `MacMoney.store-shm` (s'ils existent) :
-   ce sont des fichiers de travail de l'ancienne base, qui fausseraient la base restaurée.
-3. Copiez le `MacMoney.store` de la sauvegarde choisie à la place de celui du dossier des données
-   (conservez l'ancien à part tant que vous n'avez pas vérifié).
-4. Relancez l'app.
+2. Dans le dossier des données, mettez de côté `MacMoney.store`, `MacMoney.store-wal` et
+   `MacMoney.store-shm` (déplacez-les dans un autre dossier) : les fichiers -wal et -shm fausseraient la base
+   restaurée.
+3. Copiez le `MacMoney.store` de la sauvegarde choisie dans le dossier des données.
+4. Relancez l'app et vérifiez avant de jeter les fichiers mis de côté.
 
-**Copie supplémentaire** : le dossier des données et ses sauvegardes sont dans iCloud Drive. Faites aussi
-une copie hors d'iCloud, par exemple avec Time Machine, pour ne pas dépendre d'un seul service.
+**Copie supplémentaire** : faites aussi une copie hors d'iCloud (Time Machine, par exemple).
 
 ## Raccourcis
 
 | Geste | Effet |
 | --- | --- |
+| ⌘N | nouvelle opération |
+| ⌘K | pointer / dépointer l'opération sélectionnée |
+| ⌘Z / ⇧⌘Z | annuler / rétablir |
+| ⌘, | Réglages |
 | Tab / Entrée (liste de bénéficiaires ouverte) | accepte la suggestion |
 | ↑ / ↓ | choisit une suggestion |
 | Échap | referme la liste |
-| Entrée (ligne de saisie) | enregistre l'opération |
-| Double-clic sur une ligne | modifier |
-| Clic sur R | pointer / dépointer |
-| Double-clic sur un compte (accueil) | ouvrir son registre |
 | Entrée / Échap dans une fenêtre | OK / Annuler |
