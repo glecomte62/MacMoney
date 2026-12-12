@@ -59,6 +59,7 @@ MacMoney/
     ImportInbox.swift           boîte « À valider » : mettre en attente, valider, rapprocher, ignorer
     CategoryStore.swift         catégories : créer, renommer, déplacer, compter, supprimer avec remplacement
   Import/
+    IComptaScheduleImport.swift échéances d'iCompta (paires de virements regroupées)
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
