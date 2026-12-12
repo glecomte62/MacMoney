@@ -19,6 +19,7 @@ struct AccountEditorSheet: View {
     @State private var colorHex: UInt32?
     @State private var symbolName: String?
     @State private var confirmDelete = false
+    @State private var deleteMessage = ""
     @State private var error: String?
 
     static let symbols = [
@@ -27,9 +28,10 @@ struct AccountEditorSheet: View {
         "heart.fill", "graduationcap.fill", "briefcase.fill", "eurosign.circle.fill", "wallet.bifold.fill",
     ]
 
-    private var deleteMessage: String {
+    /// Calculé une seule fois, à l'appui sur « Supprimer… » (pas à chaque rendu).
+    private func makeDeleteMessage() -> String {
         var text = "Supprimer le compte et toutes ses opérations ?"
-        if let account {
+        if let account, account.modelContext != nil {
             let n = AccountStore.linkedTransferCount(account, context: context)
             if n > 0 { text += " \(n) virement(s) vers d'autres comptes deviendront des opérations simples." }
         }
@@ -82,7 +84,7 @@ struct AccountEditorSheet: View {
             if let error { Text(error).foregroundStyle(p.debit.color) }
             HStack {
                 if account != nil {
-                    Button("Supprimer…", role: .destructive) { confirmDelete = true }.buttonStyle(ThemedButtonStyle())
+                    Button("Supprimer…", role: .destructive) { deleteMessage = makeDeleteMessage(); confirmDelete = true }.buttonStyle(ThemedButtonStyle())
                         .confirmationDialog(deleteMessage, isPresented: $confirmDelete) {
                             Button("Supprimer", role: .destructive) {
                                 guard let account else { return }
@@ -134,7 +136,13 @@ struct AccountEditorSheet: View {
     }
 
     private func save() {
-        let a = account ?? { let n = Account(name: name, kind: kind); context.insert(n); return n }()
+        guard account == nil || account?.modelContext != nil else { dismiss(); return }
+        let a = account ?? {
+            let last = (try? context.fetch(FetchDescriptor<Account>()))?.map(\.order).max() ?? -1
+            let n = Account(name: name, kind: kind, order: last + 1)
+            context.insert(n)
+            return n
+        }()
         a.name = name.trimmingCharacters(in: .whitespaces)
         a.kind = kind
         a.group = group
