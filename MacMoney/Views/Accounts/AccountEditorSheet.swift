@@ -21,6 +21,7 @@ struct AccountEditorSheet: View {
     @State private var confirmDelete = false
     @State private var deleteMessage = ""
     @State private var error: String?
+    @State private var editingLoanTerms = false
 
     static let symbols = [
         "building.columns.fill", "banknote.fill", "creditcard.fill", "house.fill", "dollarsign.circle.fill",
@@ -77,6 +78,16 @@ struct AccountEditorSheet: View {
                 }
                 GridRow { Text("Solde initial"); ThemedField(placeholder: "0,00", text: $opening, alignment: .trailing).frame(width: 140) }
                 GridRow { Text("Seuil d'alerte"); ThemedField(placeholder: "aucun", text: $warning, alignment: .trailing).frame(width: 140) }
+                if kind == .loan, let account {
+                    GridRow {
+                        Text("Crédit")
+                        HStack {
+                            Button("Conditions du prêt…") { editingLoanTerms = true }.buttonStyle(ThemedButtonStyle())
+                            Text(account.loanTerms == nil ? "non saisies" : "saisies")
+                                .foregroundStyle(theme.palette.registerSecondaryText.color)
+                        }
+                    }
+                }
                 GridRow { Text("Numéro (IBAN)"); ThemedField(placeholder: "", text: $number) }
                 GridRow { Text(""); Toggle("Caché", isOn: $hidden) }
                 GridRow { Text(""); Toggle("Inclus dans le total", isOn: $includedInTotal) }
@@ -119,6 +130,7 @@ struct AccountEditorSheet: View {
         .foregroundStyle(p.registerText.color)
         .padding(16).frame(width: 520)
         .themedSurface(.inspector)
+        .sheet(isPresented: $editingLoanTerms) { if let account { LoanTermsSheet(account: account) } }
         .onAppear {
             guard let a = account else { return }
             name = a.name; kind = a.kind; group = a.group; hidden = a.hidden

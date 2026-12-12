@@ -7,6 +7,7 @@ l'opération en bas. Trois thèmes au choix dans les réglages (⌘,) : **Livre 
 **Aqua** et **macOS**, chacun en clair et en sombre, avec couleur d'accent, densité et taille du
 texte réglables. Colonnes du registre personnalisables par compte (clic droit sur l'en-tête),
 barre d'outils personnalisable (clic droit sur la barre).
+Comptes de crédit : tableau d'amortissement (taux fixe, assurance), solde égal au capital restant dû.
 
 Au premier lancement, la base de Comptes 95 (`Documents/COMPTES/Comptes95/Comptes95.store`) est
 copiée vers `Documents/COMPTES/MacMoney/MacMoney.store` ; l'ancien dossier n'est jamais supprimé.

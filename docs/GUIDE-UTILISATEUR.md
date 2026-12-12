@@ -99,6 +99,31 @@ sur la case de pointage ne la dépointe pas.
 ⌘Z annule la dernière modification des données, ⇧⌘Z la rétablit ; le registre se met à jour. L'historique
 d'annulation est vidé après « Tout remplacer » (import) et après la suppression d'un compte.
 
+## Comptes de crédit
+
+Pour un compte de type **Prêt**, saisissez les conditions de l'offre : onglet **Amortissement** en haut
+du compte (« Saisir les conditions du prêt… »), ou fiche du compte (clic droit « Modifier… »,
+« Conditions du prêt… » ; le compte doit déjà être enregistré).
+
+- **Capital emprunté**, **taux nominal annuel** (3 décimales au plus), **durée** en mois, date de la
+  **première échéance**, **mensualité de l'offre** hors assurance.
+- **Assurance** : aucune, montant fixe par mois, ou pourcentage annuel du capital emprunté ou du
+  capital restant dû.
+- L'aperçu montre la mensualité théorique, la mensualité avec assurance et le coût total. Si la
+  mensualité saisie s'écarte de plus d'un euro de la mensualité théorique, un avertissement s'affiche
+  (le tableau suit quand même la mensualité de l'offre). Une mensualité qui ne couvre pas les intérêts
+  est refusée.
+- Le tableau suit la mensualité de l'offre ; l'écart d'arrondi est reporté sur la **dernière échéance**.
+
+**Onglet Amortissement** : résumé (mensualité, capital restant dû, échéances restantes, date de fin,
+coût total) puis tableau complet ; l'échéance du mois est mise en évidence, les échéances passées sont
+estompées. « Exporter en CSV… » (lisible dans Numbers ou Excel) et « Imprimer… ».
+
+**Solde** : une fois les conditions saisies, le solde du prêt (barre latérale, accueil, total) est
+**moins le capital restant dû** à la date du jour, et la barre d'état du registre l'affiche. Les
+opérations du compte de prêt n'entrent plus dans ce solde. Les prélèvements se saisissent comme avant
+dans le compte courant. « Supprimer les conditions… » rend au compte le solde de ses opérations.
+
 ## Réglages (⌘,)
 
 Thème (Livre coloré, Aqua, macOS), apparence (comme le système, clair, sombre), couleur d'accent, densité,

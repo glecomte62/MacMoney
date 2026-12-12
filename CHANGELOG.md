@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.1 — décembre 2026 — Comptes de crédit
+
+- conditions de prêt sur les comptes de type « Prêt » : capital, taux fixe, durée, première échéance,
+  mensualité de l'offre, assurance (montant fixe ou pourcentage du capital emprunté ou restant dû) ;
+- onglet « Amortissement » : résumé (mensualité, capital restant dû, échéances restantes, fin, coût
+  total) et tableau complet, échéance du mois mise en évidence ; export CSV et impression ;
+- le solde d'un prêt dont les conditions sont saisies est le capital restant dû à la date du jour
+  (barre latérale, accueil, total).
+
 ## 2.0 — décembre 2026 — Mac Money 2026
 
 Comptes 95 devient Mac Money 2026 :
