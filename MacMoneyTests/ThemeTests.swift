@@ -1,0 +1,46 @@
+import XCTest
+@testable import MacMoney
+
+final class ThemeTests: XCTestCase {
+    func testContrastFormula() {
+        XCTAssertEqual(Contrast.ratio(0x000000, 0xFFFFFF), 21, accuracy: 0.01)
+        XCTAssertEqual(Contrast.ratio(0x777777, 0x777777), 1, accuracy: 0.001)
+    }
+
+    func testEveryPaletteIsReadable() {
+        for id in ThemeID.allCases {
+            for dark in [false, true] {
+                let p = id.palette(dark: dark)
+                let name = "\(id.rawValue) \(dark ? "sombre" : "clair")"
+                func check(_ a: UInt32, _ b: UInt32, _ min: Double, _ what: String) {
+                    XCTAssertGreaterThanOrEqual(Contrast.ratio(a, b), min, "\(name) : \(what)")
+                }
+                check(p.registerText, p.paper, 4.5, "texte / papier")
+                check(p.registerText, p.paperAlt, 4.5, "texte / ligne alternée")
+                check(p.registerSecondaryText, p.paper, 4.5, "texte secondaire / papier")
+                check(p.registerSecondaryText, p.paperAlt, 4.5, "texte secondaire / ligne alternée")
+                check(p.registerText, p.fieldBackground, 4.5, "texte / champ")
+                check(p.sidebarText, p.sidebarTop, 4.5, "barre latérale haut")
+                check(p.sidebarText, p.sidebarBottom, 4.5, "barre latérale bas")
+                check(p.sidebarSecondaryText, p.sidebarBottom, 3, "soldes barre latérale")
+                check(p.sidebarSecondaryText, p.sidebarTop, 3, "soldes barre latérale haut")
+                check(p.sidebarSelectionText, p.sidebarSelection, 4.5, "sélection barre latérale")
+                check(p.buttonText, p.buttonBottom, 4.5, "bouton")
+                check(p.prominentText, p.prominentBottom, 4.5, "bouton principal")
+                check(p.statusText, p.statusBackground, 4.5, "barre d'état")
+                check(p.debit, p.paper, 3, "débit / papier")
+                check(p.debit, p.paperAlt, 3, "débit / ligne alternée")
+                check(p.credit, p.paper, 3, "crédit / papier")
+                check(p.credit, p.paperAlt, 3, "crédit / ligne alternée")
+            }
+        }
+    }
+
+    func testThemesAreDistinct() {
+        let papers = Set(ThemeID.allCases.map { $0.palette(dark: false).paper })
+        XCTAssertEqual(papers.count, 3)
+        XCTAssertNotEqual(ThemeID.ledger.palette(dark: false).paper, ThemeID.ledger.palette(dark: true).paper)
+        XCTAssertTrue(ThemeID.ledger.style.paperMargin)
+        XCTAssertFalse(ThemeID.modern.style.relief)
+    }
+}
