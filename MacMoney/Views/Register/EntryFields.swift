@@ -74,9 +74,8 @@ struct PayeeField: View {
         guard showSuggestions, !items.isEmpty else { return .ignored }
         if requireHighlight && highlighted < 0 { return .ignored }
         if !requireHighlight && highlighted < 0, let exact = exactPayee {
-            // Garde le texte saisi ; reprend la dernière catégorie du bénéficiaire (onChoose déplace le focus).
-            showSuggestions = false
-            onChoose(exact)
+            // Orthographe enregistrée du bénéficiaire et sa dernière catégorie (onChoose déplace le focus).
+            choose(exact.name)
             return .handled
         }
         choose(items[highlighted >= 0 && highlighted < items.count ? highlighted : 0])

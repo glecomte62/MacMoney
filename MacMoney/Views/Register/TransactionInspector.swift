@@ -14,11 +14,17 @@ struct TransactionInspector: View {
     var onEditSplits: (Transaction) -> Void
     /// Erreur à signaler quand la fiche n'est plus affichée pour la montrer (fiche masquée en cours de modification).
     var onError: (String) -> Void = { _ in }
+    /// Incrémenté par la vue du compte avant une action qui doit partir de données enregistrées (rapprochement) :
+    /// la fiche enregistre ses modifications en cours puis répond par `onFlushed` (faux si l'enregistrement a échoué).
+    var flushRequest: Int = 0
+    var onFlushed: (Bool) -> Void = { _ in }
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @State private var entry = RegisterEntry.empty()
     @State private var original: RegisterEntry?
     @State private var loaded: Transaction?
+    /// Identifiant de l'opération chargée : elle est relue par lui avant chaque usage (jamais d'objet supprimé).
+    @State private var loadedID: UUID?
     @State private var complex = false
     @State private var wasReconciled = false
     @State private var unlocked = false
@@ -40,7 +46,7 @@ struct TransactionInspector: View {
         case failed(String)
         /// Opération changée ailleurs de façon incompatible : la saisie est abandonnée.
         case dropped(String)
-        /// Rien à enregistrer (opération supprimée).
+        /// Aucune opération chargée.
         case skipped
 
         var message: String? {
@@ -51,8 +57,13 @@ struct TransactionInspector: View {
         }
     }
 
-    /// Opération encore présente dans la base (pas supprimée entre-temps).
-    private static func isAlive(_ t: Transaction) -> Bool { t.modelContext != nil && !t.isDeleted }
+    private static let deletedMessage = "L'opération a été supprimée : modifications abandonnées."
+
+    /// L'opération chargée relue dans la base ; nil si elle a été supprimée (ou si la lecture échoue).
+    private func liveLoaded() -> Transaction? {
+        guard let id = loadedID else { return nil }
+        return (try? TransactionStore.live(uid: id, context: context)) ?? nil
+    }
 
     var body: some View {
         let p = theme.palette
@@ -73,12 +84,15 @@ struct TransactionInspector: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .themedSurface(.inspector)
         .onAppear { load(transaction) }
-        .onChange(of: transaction?.uid) { _, _ in
+        .onChange(of: transaction?.uid) { _, uid in
+            // Déjà chargée par `refresh` (ex. opération supprimée) : garder son message.
+            guard uid != loadedID else { return }
             let failure = autosave()
             load(transaction)
             error = failure
         }
         .onChange(of: revision) { refresh() }
+        .onChange(of: flushRequest) { onFlushed(!dirty || locked || save()) }
         .onDisappear { if let failure = autosave() { onError(failure) } }
     }
 
@@ -86,17 +100,15 @@ struct TransactionInspector: View {
     private var unlockBinding: Binding<Bool> {
         Binding(get: { unlocked }, set: { value in
             unlocked = value
-            if !value, let t = loaded {
-                if Self.isAlive(t) { load(t) } else { load(nil) }
-            }
+            if !value, loadedID != nil { load(liveLoaded()) }
         })
     }
 
     /// Enregistrement automatique en quittant l'opération (autre sélection, fiche masquée). Jamais pour une
     /// nouvelle opération, ni pour une opération verrouillée ou supprimée. Renvoie le message à afficher.
     private func autosave() -> String? {
-        guard dirty, !locked, let t = loaded, Self.isAlive(t) else { return nil }
-        return persist(into: t).message
+        guard dirty, !locked else { return nil }
+        return persistLoaded().message
     }
 
     /// Le registre a été rechargé (pointage, ventilations, rapprochement…) : relit l'opération et, si la fiche est
@@ -104,12 +116,23 @@ struct TransactionInspector: View {
     private func refresh() {
         // Nouvelle opération en cours de saisie : rien à relire, la saisie est conservée.
         if loaded == nil && transaction == nil { return }
-        guard dirty, let t = loaded, let base = original, Self.isAlive(t) else {
+        guard dirty, let id = loadedID, let base = original else {
             // Simple relecture : le message affiché (ex. échec d'un enregistrement automatique) est conservé.
             let kept = error
             load(transaction)
             error = kept
             return
+        }
+        let t: Transaction
+        do {
+            guard let found = try TransactionStore.live(uid: id, context: context) else {
+                load(transaction)
+                error = Self.deletedMessage
+                return
+            }
+            t = found
+        } catch {
+            return      // lecture impossible : la saisie est gardée, l'enregistrement la reportera
         }
         if t.status == .reconciled && !wasReconciled {
             let name = t.payee
@@ -181,7 +204,7 @@ struct TransactionInspector: View {
                         Button("Ventiler…") { if !dirty || save() { onEditSplits(t) } }.buttonStyle(ThemedButtonStyle())
                     }
                     Spacer()
-                    if dirty { Button("Annuler les modifications") { load(loaded) }.buttonStyle(ThemedButtonStyle()) }
+                    if dirty { Button("Annuler les modifications") { load(liveLoaded()) }.buttonStyle(ThemedButtonStyle()) }
                     Button("Enregistrer") { save() }
                         .buttonStyle(ThemedButtonStyle(prominent: true))
                         .keyboardShortcut(.defaultAction)
@@ -220,6 +243,7 @@ struct TransactionInspector: View {
         error = nil
         unlocked = false
         loaded = t
+        loadedID = t?.uid
         guard let t else {
             entry = RegisterEntry.empty(date: entry.date)
             original = nil
@@ -240,8 +264,15 @@ struct TransactionInspector: View {
 
     /// Enregistre la saisie dans `t`. Si l'opération a changé depuis son chargement, la saisie est d'abord reportée
     /// sur son état actuel : on n'écrit jamais de champs périmés.
-    private func persist(into t: Transaction) -> Outcome {
-        guard Self.isAlive(t), let base = original else { return .skipped }
+    private func persistLoaded() -> Outcome {
+        guard let id = loadedID, let base = original else { return .skipped }
+        let t: Transaction
+        do {
+            guard let found = try TransactionStore.live(uid: id, context: context) else { return .dropped(Self.deletedMessage) }
+            t = found
+        } catch {
+            return .failed("Modifications non enregistrées : \(error.localizedDescription)")
+        }
         let name = t.payee
         if t.status == .reconciled && !wasReconciled {
             return .dropped("« \(name) » a été rapprochée ailleurs : modifications abandonnées.")
@@ -267,20 +298,19 @@ struct TransactionInspector: View {
     /// « Enregistrer » / Entrée. Renvoie vrai si l'enregistrement a réussi.
     @discardableResult
     private func save() -> Bool {
-        if let t = loaded {
+        if loadedID != nil {
             guard !locked else { return false }
-            switch persist(into: t) {
+            switch persistLoaded() {
             case .saved:
-                load(t)
+                load(liveLoaded())
                 return true
             case .skipped:
-                load(nil)
                 return false
             case .failed(let m):
                 error = m
                 return false
             case .dropped(let m):
-                load(t)
+                load(liveLoaded())
                 error = m
                 return false
             }

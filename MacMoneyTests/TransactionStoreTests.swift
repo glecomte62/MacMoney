@@ -259,4 +259,24 @@ final class TransactionStoreTests: XCTestCase {
         XCTAssertNil(t.orderedSplits[0].transferAccount)
         XCTAssertEqual(RegisterModel.categoryLabel(t, peers: [:]), "")
     }
+
+    func testLiveFindsExistingAndForgetsDeleted() throws {
+        let t = try TransactionStore.create(draft(-500, category: food), in: main, context: ctx)
+        let uid = t.uid
+        XCTAssertEqual(try TransactionStore.live(uid: uid, context: ctx)?.persistentModelID, t.persistentModelID)
+        ctx.delete(t)
+        XCTAssertNil(try TransactionStore.live(uid: uid, context: ctx))          // suppression pas encore enregistrée
+        try ctx.save()
+        XCTAssertNil(try TransactionStore.live(uid: uid, context: ctx))
+        XCTAssertNil(try TransactionStore.live(uid: UUID(), context: ctx))
+    }
+
+    func testLiveAfterStoreDelete() throws {
+        let keep = try TransactionStore.create(draft(-100), in: main, context: ctx)
+        let gone = try TransactionStore.create(draft(-200), in: main, context: ctx)
+        let uid = gone.uid
+        try TransactionStore.delete(gone, context: ctx)
+        XCTAssertNil(try TransactionStore.live(uid: uid, context: ctx))
+        XCTAssertEqual(try TransactionStore.live(uid: keep.uid, context: ctx)?.amountCents, -100)
+    }
 }

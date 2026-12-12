@@ -153,6 +153,14 @@ enum TransactionStore {
         }
     }
 
+    /// L'opération telle qu'elle existe maintenant dans `context`, relue par son identifiant ; nil si elle a été
+    /// supprimée (même sans enregistrement). Ne dépend pas de l'état d'un objet déjà en main.
+    static func live(uid: UUID, context: ModelContext) throws -> Transaction? {
+        var d = FetchDescriptor<Transaction>(predicate: #Predicate { $0.uid == uid })
+        d.fetchLimit = 1
+        return try context.fetch(d).first
+    }
+
     static func peer(of t: Transaction, context: ModelContext) throws -> Transaction? {
         guard let group = t.transferGroupID else { return nil }
         let uid = t.uid

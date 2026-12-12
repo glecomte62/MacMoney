@@ -14,6 +14,8 @@ struct AccountDetailView: View {
     @State private var customization = TableColumnCustomization<RegisterRowData>()
     @State private var editingSplits: Transaction?
     @State private var reconciling = false
+    /// Demande à la fiche d'enregistrer ses modifications avant le rapprochement.
+    @State private var flushRequest = 0
     @State private var pendingDelete: UUID?
     @State private var reconciledAlert = false
     @State private var errorMessage: String?
@@ -35,7 +37,9 @@ struct AccountDetailView: View {
                                      revision: model.revision,
                                      onSaved: { _ in reload() },
                                      onEditSplits: { editingSplits = $0 },
-                                     onError: { errorMessage = $0 })
+                                     onError: { errorMessage = $0 },
+                                     flushRequest: flushRequest,
+                                     onFlushed: { saved in if saved { reconciling = true } })
                     .frame(height: dragHeight ?? prefs.inspectorHeight)
             }
             ThemedStatusBar(cells: [
@@ -46,7 +50,7 @@ struct AccountDetailView: View {
             ], trailing: AnyView(HStack {
                 Button(prefs.inspectorVisible ? "Masquer la fiche" : "Afficher la fiche") { prefs.inspectorVisible.toggle() }
                     .buttonStyle(ThemedButtonStyle())
-                Button("Rapprocher…") { reconciling = true }.buttonStyle(ThemedButtonStyle())
+                Button("Rapprocher…", action: startReconcile).buttonStyle(ThemedButtonStyle())
             }))
         }
         .navigationTitle(account.name)
@@ -61,7 +65,7 @@ struct AccountDetailView: View {
         .onChange(of: account.transactions.count) { reload() }
         .onChange(of: commands.newTransaction) { selection = nil; prefs.inspectorVisible = true }
         .onChange(of: commands.toggleCleared) { if let id = selection { toggle(id) } }
-        .onChange(of: commands.reconcile) { reconciling = true }
+        .onChange(of: commands.reconcile) { startReconcile() }
         .sheet(item: $editingSplits, onDismiss: reload) { SplitEditorSheet(transaction: $0) }
         .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
         .confirmationDialog("Supprimer cette opération ?",
@@ -99,6 +103,12 @@ struct AccountDetailView: View {
                     dragStart = nil
                     dragHeight = nil
                 })
+    }
+
+    /// Le rapprochement part des données enregistrées : la fiche enregistre d'abord sa saisie en cours
+    /// et le rapprochement ne s'ouvre que si cet enregistrement a réussi.
+    private func startReconcile() {
+        if prefs.inspectorVisible { flushRequest += 1 } else { reconciling = true }
     }
 
     private func reload() {
