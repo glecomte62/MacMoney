@@ -126,4 +126,18 @@ final class ScreenSmokeTests: XCTestCase {
                            size: CGSize(width: 80, height: 30))
         renderInEveryTheme({ CategoryField(text: .constant("Alimentation"), excluding: firstAccount) }, size: CGSize(width: 320, height: 40))
     }
+
+    func testCategoryScreensRender() throws {
+        let ctx = container.mainContext
+        let maison = MacMoney.Category(name: "Maison"); ctx.insert(maison)
+        let energie = MacMoney.Category(name: "Énergie", parent: maison); ctx.insert(energie)
+        energie.colorHex = "D4AC0D"
+        try ctx.save()
+        XCTAssertTrue(Destination.categories.isAvailable)
+        XCTAssertTrue(Destination.navigation.contains(.categories))
+        renderInEveryTheme({ CategoriesView() })
+        renderInEveryTheme({ CategoryEditorSheet(category: nil, parent: maison) }, size: CGSize(width: 520, height: 560))
+        renderInEveryTheme({ CategoryEditorSheet(category: energie, parent: nil) }, size: CGSize(width: 520, height: 560))
+        renderInEveryTheme({ CategoryDeleteSheet(category: maison) }, size: CGSize(width: 480, height: 260))
+    }
 }
