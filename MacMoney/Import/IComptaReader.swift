@@ -25,9 +25,17 @@ enum IComptaReader {
         var id: String; var transactionID: String; var index: Int; var amount: String?
         var comment: String?; var categoryID: String?; var linkedSplitID: String?
     }
+    struct ScheduleRow {
+        var id: String; var accountID: String; var date: String; var name: String; var comment: String?
+        var type: String?; var number: String?; var frequency: Int; var frequencyUnit: Int
+        var numberOfOccurrences: Int?; var nextOccurrence: Int
+    }
     struct Snapshot {
         var groups: [GroupRow]; var accounts: [AccountRow]; var categories: [CategoryRow]
         var transactions: [TransactionRow]; var splits: [SplitRow]
+        /// Échéances (tables absentes : listes vides).
+        var schedules: [ScheduleRow] = []
+        var scheduleSplits: [SplitRow] = []
     }
 
     enum ReadError: Error, LocalizedError {
@@ -98,10 +106,29 @@ enum IComptaReader {
             SplitRow(id: text($0, 0) ?? "", transactionID: text($0, 1) ?? "", index: int($0, 2), amount: text($0, 3),
                      comment: text($0, 4), categoryID: text($0, 5), linkedSplitID: text($0, 6))
         }
+        var schedules: [ScheduleRow] = []
+        var scheduleSplits: [SplitRow] = []
+        if Set(tables).isSuperset(of: ["ICScheduledTransaction", "ICScheduledTransactionSplit"]) {
+            schedules = try rows(db, #"""
+                SELECT ID, account, date, name, comment, type, number, frequency, frequencyUnit, numberOfOccurrences, nextOccurrence
+                FROM ICScheduledTransaction ORDER BY "index"
+                """#) {
+                ScheduleRow(id: text($0, 0) ?? "", accountID: text($0, 1) ?? "", date: text($0, 2) ?? "", name: text($0, 3) ?? "",
+                            comment: text($0, 4), type: text($0, 5), number: text($0, 6), frequency: int($0, 7),
+                            frequencyUnit: int($0, 8),
+                            numberOfOccurrences: sqlite3_column_type($0, 9) == SQLITE_NULL ? nil : int($0, 9),
+                            nextOccurrence: int($0, 10))
+            }.filter { !$0.id.isEmpty }
+            scheduleSplits = try rows(db, #"SELECT ID, "transaction", "index", amount, comment, category, linkedSplit FROM ICScheduledTransactionSplit"#) {
+                SplitRow(id: text($0, 0) ?? "", transactionID: text($0, 1) ?? "", index: int($0, 2), amount: text($0, 3),
+                         comment: text($0, 4), categoryID: text($0, 5), linkedSplitID: text($0, 6))
+            }.filter { !$0.id.isEmpty }
+        }
         // Lignes sans identifiant : ignorées (jamais de crash sur un fichier inattendu).
         return Snapshot(groups: groups.filter { !$0.id.isEmpty }, accounts: accounts.filter { !$0.id.isEmpty },
                         categories: categories.filter { !$0.id.isEmpty },
-                        transactions: transactions.filter { !$0.id.isEmpty }, splits: splits.filter { !$0.id.isEmpty })
+                        transactions: transactions.filter { !$0.id.isEmpty }, splits: splits.filter { !$0.id.isEmpty },
+                        schedules: schedules, scheduleSplits: scheduleSplits)
     }
 
     // MARK: - SQLite

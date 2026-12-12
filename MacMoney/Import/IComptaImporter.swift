@@ -36,6 +36,8 @@ enum IComptaImporter {
         var sameAccountTransfers = 0
         var sourceSplitCount = 0
         var importedSplitCount = 0
+        /// Échéances reprises.
+        var schedules = 0
         var isConsistent: Bool { lines.allSatisfy(\.isConsistent) && droppedRows == 0 && unparseableAmounts == 0 }
         var hasWarnings: Bool { unknownCategoryRefs > 0 || unlinkedTransfers > 0 || splitTransfers > 0 || adjustedSplits > 0 || sameAccountTransfers > 0 }
     }
@@ -320,6 +322,9 @@ enum IComptaImporter {
             sum[key, default: 0] += amount
             if t.date <= limit { balance[key, default: 0] += amount }
         }
+        // Échéances : rang suivant d'iCompta (ses opérations prévues font partie de l'historique repris).
+        let scheduleReport = try IComptaScheduleImport.insert(IComptaScheduleImport.specs(data).specs, accounts: accounts,
+                                                              categories: categories, context: work) { spec, _ in spec.nextIndex }
         let lines: [Line] = data.accounts.compactMap { a in
             guard let account = accounts[a.id] else { return nil }
             let src = source.stats[a.id] ?? (0, 0)
@@ -331,6 +336,6 @@ enum IComptaImporter {
                       droppedRows: source.dropped, unparseableAmounts: source.unparseable,
                       unknownCategoryRefs: source.unknownCategoryRefs, unlinkedTransfers: unlinked,
                       splitTransfers: splitTransfers, adjustedSplits: adjusted, sameAccountTransfers: sameAccount, sourceSplitCount: source.splitCount,
-                      importedSplitCount: importedSplits)
+                      importedSplitCount: importedSplits, schedules: scheduleReport.created)
     }
 }
