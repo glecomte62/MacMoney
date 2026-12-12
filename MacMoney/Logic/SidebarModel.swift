@@ -25,9 +25,8 @@ enum SidebarModel {
         return result
     }
 
-    /// Solde à la date du jour (opérations futures exclues).
+    /// Solde affiché (prêts : − capital restant dû). Voir `AccountBalance`.
     static func balance(_ account: Account, today: Date = Date()) -> Int {
-        let limit = Day.normalize(today)
-        return account.openingBalanceCents + account.transactions.reduce(0) { $1.date <= limit ? $0 + $1.amountCents : $0 }
+        AccountBalance.current(account, today: today)
     }
 }
