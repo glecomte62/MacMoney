@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum DataLocation {
-    static let storeFileName = "Comptes95.store"
+    static let storeFileName = "MacMoney.store"
 
     static func storeURL(in folder: URL) -> URL { folder.appendingPathComponent(storeFileName) }
 

@@ -49,6 +49,8 @@ struct RootView: View {
 
     private func open() {
         do {
+            // Reprise de la base Comptes 95 (copie ; l'ancienne reste intacte).
+            _ = try DataMigration.migrateIfNeeded(legacyFolder: AppSettings.legacyFolder, newFolder: folder)
             // Sauvegarde du jour avant toute ouverture de la base ; un échec n'empêche pas l'ouverture.
             runDailyBackup()
             container = try DataLocation.openContainer(folder: folder)

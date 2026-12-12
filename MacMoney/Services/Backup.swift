@@ -38,7 +38,7 @@ enum Backup {
     }
 
     /// Copie cohérente via l'API de sauvegarde en ligne de SQLite (tient compte du journal WAL).
-    private static func copyDatabase(from source: URL, to destination: URL) throws {
+    static func copyDatabase(from source: URL, to destination: URL) throws {
         var src: OpaquePointer?
         var dst: OpaquePointer?
         defer { sqlite3_close(src); sqlite3_close(dst) }
