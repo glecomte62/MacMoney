@@ -8,8 +8,7 @@ struct ImportView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Query private var accounts: [Account]
-    @State private var source = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Documents/COMPTES/2023.cdb")
+    @State private var source = IComptaCategoryImport.defaultSource
     @State private var report: IComptaImporter.Report?
     @State private var error: String?
     @State private var running = false
@@ -85,9 +84,7 @@ struct ImportView: View {
             try context.save()
             try ImportInbox.backup(context: context, reason: "avant-import-categories-icompta")
             let r = try IComptaCategoryImport.merge(source: source, context: context)
-            categoriesResult = r.created == 0
-                ? "Toutes les catégories d'iCompta sont déjà là (\(r.alreadyPresent))."
-                : "\(r.created) catégorie(s) ajoutée(s), \(r.alreadyPresent) déjà présente(s)."
+            categoriesResult = IComptaCategoryImport.message(r)
         } catch {
             self.error = "Catégories non reprises : \(error.localizedDescription)"
         }

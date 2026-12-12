@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.4.2 — décembre 2026
+
+- écran Catégories : bouton **Reprendre les catégories d'iCompta…** (même reprise que dans Importer ;
+  fichier habituel `Documents/COMPTES/2023.cdb`, sinon choisi).
+
 ## 2.4.1 — décembre 2026
 
 - Importer : **Reprendre seulement les catégories** d'iCompta (ajoute celles qui manquent, avec hiérarchie,

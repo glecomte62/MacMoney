@@ -5,6 +5,18 @@ import SwiftData
 /// présente), avec leur hiérarchie, leur type et leur couleur. Ne touche ni aux comptes ni aux opérations.
 @MainActor
 enum IComptaCategoryImport {
+    /// Emplacement habituel du fichier iCompta.
+    nonisolated static var defaultSource: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Documents/COMPTES/2023.cdb")
+    }
+
+    /// Phrase de résultat pour l'interface.
+    nonisolated static func message(_ r: Report) -> String {
+        r.created == 0 ? "Toutes les catégories d'iCompta sont déjà là (\(r.alreadyPresent))."
+                       : "\(r.created) catégorie(s) reprise(s) d'iCompta, \(r.alreadyPresent) déjà présente(s)."
+    }
+
     struct Report: Equatable {
         var created = 0
         var alreadyPresent = 0

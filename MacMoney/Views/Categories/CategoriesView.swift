@@ -12,6 +12,27 @@ struct CategoriesView: View {
     @State private var editing: EditRequest?
     @State private var deleting: Category?
     @State private var error: String?
+    @State private var info: String?
+
+    /// Fichier iCompta habituel s'il existe, sinon choisi par l'utilisateur ; sauvegarde puis fusion.
+    private func importFromICompta() {
+        var source = IComptaCategoryImport.defaultSource
+        if !FileManager.default.fileExists(atPath: source.path) {
+            let panel = NSOpenPanel()
+            panel.message = "Choisissez le fichier iCompta (.cdb)"
+            panel.allowedContentTypes = [.init(filenameExtension: "cdb") ?? .data]
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            source = url
+        }
+        do {
+            try context.save()
+            try ImportInbox.backup(context: context, reason: "avant-import-categories-icompta")
+            info = IComptaCategoryImport.message(try IComptaCategoryImport.merge(source: source, context: context))
+            refresh()
+        } catch {
+            self.error = "Catégories non reprises : \(error.localizedDescription)"
+        }
+    }
 
     struct EditRequest: Identifiable {
         var category: Category?
@@ -25,8 +46,11 @@ struct CategoriesView: View {
             HStack {
                 ThemedTitle(text: "Catégories")
                 Spacer()
+                Button("Reprendre les catégories d'iCompta…", action: importFromICompta)
+                    .buttonStyle(ThemedButtonStyle(prominent: categories.count < 5))
+                    .help("Ajoute les catégories d'iCompta qui manquent (hiérarchie, type, couleur), sans toucher aux comptes ni aux opérations.")
                 Button("Nouvelle catégorie…") { editing = EditRequest(category: nil, parent: nil) }
-                    .buttonStyle(ThemedButtonStyle(prominent: true))
+                    .buttonStyle(ThemedButtonStyle(prominent: categories.count >= 5))
             }
             .padding(12)
             rootDropZone
@@ -43,6 +67,9 @@ struct CategoriesView: View {
         .onAppear { counts = CategoryStore.usageCounts(context: context) }
         .sheet(item: $editing, onDismiss: refresh) { r in CategoryEditorSheet(category: r.category, parent: r.parent) }
         .sheet(item: $deleting, onDismiss: refresh) { CategoryDeleteSheet(category: $0) }
+        .alert("Catégories d'iCompta", isPresented: Binding(get: { info != nil }, set: { if !$0 { info = nil } })) {
+            Button("OK") {}
+        } message: { Text(info ?? "") }
         .alert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: { Text(error ?? "") }

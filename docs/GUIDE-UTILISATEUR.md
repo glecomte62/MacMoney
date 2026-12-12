@@ -139,6 +139,10 @@ l'explique.
 
 ## Catégories
 
+**Reprendre les catégories d'iCompta…** (en haut de l'écran) ajoute les catégories d'iCompta qui manquent,
+avec leur hiérarchie, leur type et leur couleur, sans toucher aux comptes ni aux opérations (voir « Importer
+iCompta »).
+
 Écran **Catégories** (barre latérale, sous Rapports) :
 
 - l'arbre des catégories, repliable, avec pour chacune son icône et le nombre d'opérations qui
