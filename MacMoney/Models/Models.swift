@@ -51,10 +51,10 @@ enum AccountKind: String, CaseIterable, Codable, Identifiable {
     var symbol: String {
         switch self {
         case .checking: "building.columns.fill"
-        case .savings: "banknote.fill"
+        case .savings: "dollarsign.circle.fill"
         case .creditCard: "creditcard.fill"
         case .loan: "house.fill"
-        case .cash: "dollarsign.circle.fill"
+        case .cash: "banknote.fill"
         case .investment: "chart.line.uptrend.xyaxis"
         case .other: "folder.fill"
         }
@@ -115,6 +115,11 @@ enum CategoryKind: String, Codable { case expense, income }
     /// Vrai si le compte est un prêt dont le tableau d'amortissement est connu.
     var hasLoanSchedule: Bool { kind == .loan && loanTerms != nil }
 
+    /// Comptages du portefeuille (comptes Espèces) ; supprimés avec le compte.
+    @Relationship(deleteRule: .cascade, inverse: \CashCount.account) var cashCounts: [CashCount] = []
+
+    var latestCashCount: CashCount? { cashCounts.max { $0.date < $1.date } }
+
     var kind: AccountKind {
         get { AccountKind(rawValue: kindRaw) ?? .other }
         set { kindRaw = newValue.rawValue }
@@ -170,6 +175,30 @@ enum CategoryKind: String, Codable { case expense, income }
             insuranceValue = newValue.insuranceValue
         }
     }
+}
+
+/// Comptage des espèces d'un compte, avec le solde du compte au même moment. Contrôle seul.
+@Model final class CashCount {
+    var account: Account?
+    var date: Date = Date(timeIntervalSince1970: 0)
+    var countsRaw: String = ""
+    var balanceCents: Int = 0
+
+    init(account: Account?, date: Date, counts: [Int: Int], balanceCents: Int) {
+        self.account = account
+        self.date = date
+        self.countsRaw = WalletCount.encode(counts)
+        self.balanceCents = balanceCents
+    }
+
+    var counts: [Int: Int] {
+        get { WalletCount.decode(countsRaw) }
+        set { countsRaw = WalletCount.encode(newValue) }
+    }
+
+    var totalCents: Int { WalletCount.total(counts) }
+    /// Compté − solde du compte : positif = plus d'espèces que prévu.
+    var differenceCents: Int { totalCents - balanceCents }
 }
 
 @Model final class Category {
@@ -316,6 +345,6 @@ enum CategoryKind: String, Codable { case expense, income }
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
-        LoanTerms.self,
+        LoanTerms.self, CashCount.self,
     ]
 }
