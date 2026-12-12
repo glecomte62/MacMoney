@@ -46,8 +46,9 @@ struct TransactionInspector: View {
         .themedSurface(.inspector)
         .onAppear { load(transaction) }
         .onChange(of: transaction?.uid) { _, _ in
-            if dirty, let previous = loaded { persist(into: previous) }
+            let failure = (dirty ? loaded : nil).flatMap { persist(into: $0) }
             load(transaction)
+            error = failure
         }
         .onChange(of: revision) { if !dirty { load(transaction) } }
     }
@@ -158,14 +159,15 @@ struct TransactionInspector: View {
         }
     }
 
-    /// Enregistre les changements en cours dans `t` (opération que l'on quitte). Erreur affichée, changements perdus.
-    private func persist(into t: Transaction) {
+    /// Enregistre les changements en cours dans `t` (opération que l'on quitte). Renvoie le message d'erreur éventuel (changements perdus).
+    private func persist(into t: Transaction) -> String? {
         do {
             let draft = try entry.draft(account: account, context: context)
             try TransactionStore.update(t, with: draft, context: context, allowReconciledPeer: unlocked)
             onSaved(t.uid)
+            return nil
         } catch {
-            self.error = "Modifications non enregistrées : \(error.localizedDescription)"
+            return "Modifications de « \(t.payee) » non enregistrées : \(error.localizedDescription)"
         }
     }
 

@@ -9,7 +9,8 @@ struct PayeeField: View {
     @Query(sort: \Payee.name) private var payees: [Payee]
     @Environment(\.theme) private var theme
     @State private var showSuggestions = false
-    @State private var highlighted = 0
+    @State private var highlighted = -1
+    @State private var suppressNextChange = false
     @FocusState private var focused: Bool
 
     private var suggestions: [String] {
@@ -20,14 +21,15 @@ struct PayeeField: View {
         ThemedField(placeholder: "Bénéficiaire", text: $text)
             .focused($focused)
             .onChange(of: text) {
-                highlighted = 0
+                highlighted = -1
+                if suppressNextChange { suppressNextChange = false; return }
                 showSuggestions = focused && !suggestions.isEmpty
             }
             .onChange(of: focused) { if !focused { showSuggestions = false } }
             .onKeyPress(.downArrow) { move(1) }
             .onKeyPress(.upArrow) { move(-1) }
-            .onKeyPress(.return) { accept() }
-            .onKeyPress(.tab) { accept() }
+            .onKeyPress(.return) { accept(requireHighlight: true) }
+            .onKeyPress(.tab) { accept(requireHighlight: false) }
             .onKeyPress(.escape) {
                 guard showSuggestions else { return .ignored }
                 showSuggestions = false
@@ -54,7 +56,6 @@ struct PayeeField: View {
             .shadow(radius: 4)
             .fixedSize(horizontal: false, vertical: true)
             .alignmentGuide(.top) { $0[.bottom] }
-            .zIndex(10)
         }
     }
 
@@ -62,18 +63,21 @@ struct PayeeField: View {
         guard showSuggestions else { return .ignored }
         let count = min(suggestions.count, 8)
         guard count > 0 else { return .ignored }
-        highlighted = (highlighted + delta + count) % count
+        highlighted = highlighted < 0 ? (delta > 0 ? 0 : count - 1) : (highlighted + delta + count) % count
         return .handled
     }
 
-    private func accept() -> KeyPress.Result {
+    /// Entrée n'accepte que si une suggestion est surlignée ; Tab prend la surlignée, sinon la première.
+    private func accept(requireHighlight: Bool) -> KeyPress.Result {
         let items = Array(suggestions.prefix(8))
-        guard showSuggestions, highlighted < items.count else { return .ignored }
-        choose(items[highlighted])
+        guard showSuggestions, !items.isEmpty else { return .ignored }
+        if requireHighlight && highlighted < 0 { return .ignored }
+        choose(items[highlighted >= 0 && highlighted < items.count ? highlighted : 0])
         return .handled
     }
 
     private func choose(_ name: String) {
+        if name != text { suppressNextChange = true }
         text = name
         showSuggestions = false
         if let p = payees.first(where: { $0.name == name }) { onChoose(p) }

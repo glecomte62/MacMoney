@@ -69,7 +69,8 @@ struct RegisterTable: View {
             Text(none ? "·" : r.status.mark)
                 .font(theme.font(12, weight: .bold))
                 .foregroundStyle(color)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)
