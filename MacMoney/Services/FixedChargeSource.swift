@@ -1,0 +1,88 @@
+import Foundation
+import SwiftData
+
+/// Charges fixes : du modèle vers le calcul, et enregistrement des saisies.
+@MainActor
+enum FixedChargeSource {
+    struct Result {
+        var year: Int
+        var charges: [FixedCharge]
+        var grid: [FixedCharges.Key: FixedCharges.Cell]
+        var summaries: [FixedCharges.MonthSummary]
+        var account: Account?
+        var monthlyDeposit: Int
+        var movements: [String: Transaction]
+    }
+
+    static func charges(_ context: ModelContext) throws -> [FixedCharge] {
+        try context.fetch(FetchDescriptor<FixedCharge>()).sorted { ($0.kind == .monthly ? 0 : 1, $0.order, $0.name) < ($1.kind == .monthly ? 0 : 1, $1.order, $1.name) }
+    }
+
+    static func setup(year: Int, context: ModelContext, create: Bool = false) throws -> FixedChargeYear? {
+        if let y = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == year })).first { return y }
+        guard create else { return nil }
+        let y = FixedChargeYear(year: year)
+        // Compte des frais fixes : celui de l'année précédente, sinon un compte dont le nom contient « frais fixes ».
+        let previous = year - 1
+        if let p = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == previous })).first {
+            y.accountKey = p.accountKey
+        } else if let a = try context.fetch(FetchDescriptor<Account>()).first(where: { CategoryPath.key($0.name).contains("frais fixes") }) {
+            y.accountKey = a.key
+        }
+        context.insert(y)
+        return y
+    }
+
+    static func movements(_ account: Account, year: Int) -> [FixedCharges.Movement] {
+        let start = Day.make(year, 1, 1), end = Day.make(year + 1, 1, 1)
+        return account.transactions.filter { !$0.isPlanned && $0.date >= start && $0.date < end }.map { t in
+            let cat = t.splits.count == 1 ? t.splits.first?.category.map { CategoryPath.normalizedKey($0.path) } : nil
+            return FixedCharges.Movement(id: t.uid.uuidString, date: t.date, amountCents: t.amountCents, payee: t.payee,
+                                         memo: t.memo, categoryKey: cat)
+        }
+    }
+
+    static func compute(year: Int, context: ModelContext, today: Date = Date()) throws -> Result {
+        let charges = try charges(context)
+        let setup = try setup(year: year, context: context)
+        let account = setup.flatMap { s in s.accountKey.isEmpty ? nil : try? context.fetch(FetchDescriptor<Account>()).first { $0.key == s.accountKey } }
+        var overrides: [FixedCharges.Key: FixedCharges.Override] = [:]
+        for c in charges {
+            for m in c.months where m.year == year {
+                overrides[.init(charge: c.uid.uuidString, month: m.month)] = .init(actualCents: m.actualCents, notDue: m.notDue)
+            }
+        }
+        let data = charges.map(\.data)
+        let moves = account.map { movements($0, year: year) } ?? []
+        let grid = FixedCharges.grid(data, movements: moves, overrides: overrides, year: year, today: today)
+        var starts: [Int: Int] = [:]
+        if let account {
+            let now = ReportMonth(containing: today)
+            for month in 1...12 where ReportMonth(year: year, month: month) <= now {
+                starts[month] = ReportSource.balance(account, before: Day.make(year, month, 1))
+            }
+        }
+        let summaries = FixedCharges.summaries(data, grid: grid, year: year, opening: setup?.openingCents ?? 0,
+                                               deposits: setup?.deposits ?? [:], startBalances: starts, today: today)
+        let byID = Dictionary((account?.transactions ?? []).map { ($0.uid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+        return Result(year: year, charges: charges, grid: grid, summaries: summaries, account: account,
+                      monthlyDeposit: FixedCharges.monthlyDeposit(data), movements: byID)
+    }
+
+    /// Montant saisi (nil = retour au rapprochement automatique) ou « non due ».
+    static func setOverride(_ c: FixedCharge, year: Int, month: Int, actualCents: Int?, notDue: Bool, context: ModelContext) throws {
+        let existing = c.months.first { $0.year == year && $0.month == month }
+        if actualCents == nil && !notDue {
+            if let existing { context.delete(existing) }
+        } else {
+            let m = existing ?? {
+                let n = FixedChargeMonth(charge: c, year: year, month: month)
+                context.insert(n)
+                return n
+            }()
+            m.actualCents = notDue ? nil : actualCents
+            m.notDue = notDue
+        }
+        try context.save()
+    }
+}

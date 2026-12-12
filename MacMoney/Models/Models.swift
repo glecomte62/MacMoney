@@ -490,10 +490,92 @@ enum PendingOrigin: String { case file, bank }
     }
 }
 
+/// Charge fixe (remplace la feuille FFMO) : mensuelle ou annuelle (un ou plusieurs mois de paiement).
+@Model final class FixedCharge {
+    var uid: UUID = UUID()
+    var name: String = ""
+    var kindRaw: String = FixedChargeKind.monthly.rawValue
+    /// Mensuelle : montant prévu (positif).
+    var amountCents: Int = 0
+    /// Annuelle : « mois:centimes » séparés par « ; » (ex. « 3:12000;9:12000 »).
+    var monthAmountsRaw: String = ""
+    /// Texte cherché dans bénéficiaire + mémo des opérations du compte des frais fixes.
+    var matchText: String = ""
+    var category: Category?
+    var dueDay: Int?
+    var active: Bool = true
+    var order: Int = 0
+    var sourceID: String?
+    @Relationship(deleteRule: .cascade, inverse: \FixedChargeMonth.charge) var months: [FixedChargeMonth] = []
+
+    init(name: String, kind: FixedChargeKind) {
+        self.name = name
+        self.kindRaw = kind.rawValue
+        self.matchText = name
+    }
+
+    var kind: FixedChargeKind {
+        get { FixedChargeKind(rawValue: kindRaw) ?? .monthly }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    var monthAmounts: [Int: Int] {
+        get { FixedCharge.decode(monthAmountsRaw) }
+        set { monthAmountsRaw = newValue.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ";") }
+    }
+
+    static func decode(_ raw: String) -> [Int: Int] {
+        var out: [Int: Int] = [:]
+        for part in raw.split(separator: ";") {
+            let kv = part.split(separator: ":")
+            if kv.count == 2, let m = Int(kv[0]), let v = Int(kv[1]), (1...12).contains(m) { out[m] = v }
+        }
+        return out
+    }
+
+    var data: FixedCharges.Charge {
+        FixedCharges.Charge(id: uid.uuidString, name: name, kind: kind, amountCents: amountCents, monthAmounts: monthAmounts,
+                            matchText: matchText, categoryKey: category.map { CategoryPath.normalizedKey($0.path) },
+                            dueDay: dueDay, active: active)
+    }
+}
+
+/// Montant saisi (ou importé de FFMO) pour une charge et un mois, ou « non due » forcé.
+@Model final class FixedChargeMonth {
+    var charge: FixedCharge?
+    var year: Int = 0
+    var month: Int = 0
+    var actualCents: Int?
+    var notDue: Bool = false
+
+    init(charge: FixedCharge?, year: Int, month: Int) {
+        self.charge = charge
+        self.year = year
+        self.month = month
+    }
+}
+
+/// Réglages d'une année : solde du compte au 1er janvier, versements de chaque mois, compte des frais fixes.
+@Model final class FixedChargeYear {
+    var year: Int = 0
+    var openingCents: Int = 0
+    /// Versements « mois:centimes » ; mois absent = montant à verser calculé.
+    var depositsRaw: String = ""
+    /// Clé du compte des frais fixes ; vide = aucun (pas de rapprochement).
+    var accountKey: String = ""
+
+    init(year: Int) { self.year = year }
+
+    var deposits: [Int: Int] {
+        get { FixedCharge.decode(depositsRaw) }
+        set { depositsRaw = newValue.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ";") }
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
         LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
-        ScheduledTransaction.self, ScheduledSplit.self,
+        ScheduledTransaction.self, ScheduledSplit.self, FixedCharge.self, FixedChargeMonth.self, FixedChargeYear.self,
     ]
 }
