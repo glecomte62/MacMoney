@@ -13,6 +13,24 @@ struct RegisterEntry: Equatable {
     var method: String = ""
     /// Mémo de l'unique ventilation (conservé à la modification).
     var splitMemo: String = ""
+    /// État de l'opération d'origine (renseigné par `from`) : tant que le texte n'est pas modifié, on réutilise
+    /// les objets exacts au lieu de les retrouver par leur nom.
+    var origin: Origin? = nil
+
+    struct Origin: Equatable {
+        var categoryText: String
+        var category: Category?
+        var transfer: Account?
+        var debitText: String
+        var creditText: String
+        var amountCents: Int
+        static func == (l: Origin, r: Origin) -> Bool {
+            l.categoryText == r.categoryText && l.debitText == r.debitText && l.creditText == r.creditText
+                && l.amountCents == r.amountCents
+                && l.category?.persistentModelID == r.category?.persistentModelID
+                && l.transfer?.persistentModelID == r.transfer?.persistentModelID
+        }
+    }
 
     enum EntryError: Error, Equatable, LocalizedError {
         case missingAmount, zeroAmount, bothAmounts, invalidAmount, unknownAccount, transferToSelf
@@ -43,16 +61,28 @@ struct RegisterEntry: Equatable {
     func draft(account: Account, context: ModelContext) throws -> TransactionDraft {
         let d = debit.trimmingCharacters(in: .whitespaces)
         let c = credit.trimmingCharacters(in: .whitespaces)
-        if d.isEmpty && c.isEmpty { throw EntryError.missingAmount }
-        if !d.isEmpty && !c.isEmpty { throw EntryError.bothAmounts }
-        guard let value = Money.parse(d.isEmpty ? c : d) else { throw EntryError.invalidAmount }
-        if value == 0 { throw EntryError.zeroAmount }
-        let amount = d.isEmpty ? value : -value
+        let amount: Int
+        if let o = origin, debit == o.debitText, credit == o.creditText {
+            amount = o.amountCents
+        } else {
+            if d.isEmpty && c.isEmpty { throw EntryError.missingAmount }
+            if !d.isEmpty && !c.isEmpty { throw EntryError.bothAmounts }
+            guard let value = Money.parse(d.isEmpty ? c : d) else { throw EntryError.invalidAmount }
+            if value == 0 { throw EntryError.zeroAmount }
+            amount = d.isEmpty ? value : -value
+        }
 
         var transfer: Account?
         var category: Category?
         var pending: String?
-        if let name = Self.transferName(self.category) {
+        if let o = origin, self.category == o.categoryText {
+            if let other = o.transfer {
+                guard other.persistentModelID != account.persistentModelID else { throw EntryError.transferToSelf }
+                transfer = other
+            } else {
+                category = o.category
+            }
+        } else if let name = Self.transferName(self.category) {
             let key = CategoryPath.key(name)
             guard let other = try context.fetch(FetchDescriptor<Account>()).first(where: { CategoryPath.key($0.name) == key })
             else { throw EntryError.unknownAccount }
@@ -75,18 +105,24 @@ struct RegisterEntry: Equatable {
         let splits = t.orderedSplits
         guard splits.count == 1, let split = splits.first else { return nil }
         let peer = try? TransactionStore.peer(of: t, context: context)
-        let category: String
+        let categoryText: String
+        var transfer: Account?
         if let other = peer?.account {
-            category = "[\(other.name)]"
+            categoryText = "[\(other.name)]"
+            transfer = other
         } else if split.transferAccount != nil {
             return nil
         } else {
-            category = split.category?.path ?? ""
+            categoryText = split.category?.path ?? ""
         }
-        let amount = t.amountCents
-        return RegisterEntry(date: t.date, number: t.number, payee: t.payee, category: category, memo: t.memo,
-                             debit: amount < 0 ? Money.format(-amount) : "",
-                             credit: amount > 0 ? Money.format(amount) : "",
-                             status: t.status, method: t.method, splitMemo: split.memo)
+        let amount = split.amountCents
+        let debitText = amount < 0 ? Money.format(-amount) : ""
+        let creditText = amount > 0 ? Money.format(amount) : ""
+        var entry = RegisterEntry(date: t.date, number: t.number, payee: t.payee, category: categoryText, memo: t.memo,
+                                  debit: debitText, credit: creditText,
+                                  status: t.status, method: t.method, splitMemo: split.memo)
+        entry.origin = Origin(categoryText: categoryText, category: transfer == nil ? split.category : nil,
+                              transfer: transfer, debitText: debitText, creditText: creditText, amountCents: amount)
+        return entry
     }
 }

@@ -109,4 +109,50 @@ final class RegisterEntryTests: XCTestCase {
         t.setSplits([(-100, nil, ""), (-200, nil, "")])
         XCTAssertNil(RegisterEntry.from(t, context: ctx))
     }
+
+    func testUneditedTransferKeepsExactPeerAccountWithHomonyms() throws {
+        let second = Account(name: "epargne fictive", kind: .savings); ctx.insert(second)
+        let draft = TransactionDraft(date: Day.make(2026, 12, 4), payee: "Virement", number: "", method: "", memo: "",
+                                     status: .none, splits: [.init(amountCents: -5_000, category: nil, memo: "")],
+                                     transferAccount: second)
+        let t = try TransactionStore.create(draft, in: main, context: ctx)
+        let e = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        let d = try e.draft(account: main, context: ctx)
+        XCTAssertEqual(d.transferAccount?.persistentModelID, second.persistentModelID)
+    }
+
+    func testUneditedCategoryWithSeparatorCharactersKeepsCategory() throws {
+        let cat = MacMoney.Category(name: "Auto: Entretien fictif"); ctx.insert(cat)
+        let t = Transaction(account: main, date: Day.make(2026, 12, 4), payee: "Garage fictif"); ctx.insert(t)
+        t.setSplits([(-4_000, cat, "")])
+        try ctx.save()
+        let e = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        let d = try e.draft(account: main, context: ctx)
+        XCTAssertEqual(d.splits.first?.category?.persistentModelID, cat.persistentModelID)
+        XCTAssertNil(d.pendingCategoryPath)
+    }
+
+    func testUneditedZeroAmountCanBeResaved() throws {
+        let cat = MacMoney.Category(name: "Divers fictif"); ctx.insert(cat)
+        let t = Transaction(account: main, date: Day.make(2026, 12, 4), payee: "Zéro fictif"); ctx.insert(t)
+        t.setSplits([(0, cat, "")])
+        try ctx.save()
+        let e = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        XCTAssertEqual(try e.draft(account: main, context: ctx).amountCents, 0)
+    }
+
+    func testEditedCategoryTextStillResolvesByText() throws {
+        let cat = MacMoney.Category(name: "Alimentation"); ctx.insert(cat)
+        let other = MacMoney.Category(name: "Loisirs"); ctx.insert(other)
+        let t = Transaction(account: main, date: Day.make(2026, 12, 4), payee: "Épicerie fictive"); ctx.insert(t)
+        t.setSplits([(-100, cat, "")])
+        try ctx.save()
+        var e = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        e.category = "Loisirs"
+        XCTAssertEqual(try e.draft(account: main, context: ctx).splits.first?.category?.persistentModelID,
+                       other.persistentModelID)
+        e.category = "[Épargne fictive]"
+        XCTAssertEqual(try e.draft(account: main, context: ctx).transferAccount?.persistentModelID,
+                       savings.persistentModelID)
+    }
 }
