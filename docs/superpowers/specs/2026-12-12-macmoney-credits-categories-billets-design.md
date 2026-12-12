@@ -113,7 +113,10 @@ registre, testé pour les deux cas.
 - **Comptes Espèces** : icône billet, en-tête illustré du registre, **comptage du portefeuille**
   facultatif (nombre de billets et pièces par valeur → total et écart avec le solde ; contrôle seul,
   aucune opération créée ; comptage mémorisé avec sa date).
-- **Icône de l'application** : registre relié cuir avec un billet qui dépasse.
+- **Icône de l'application** (demande du 2026-12-12 : « très belle », **pièces et billets**) : billets
+  originaux et pièces (dorées / argentées) mis en scène, par exemple une liasse et une pile de pièces
+  devant ou sur le registre relié cuir ; soignée à toutes les tailles (16 à 1024 px, lisible en petit).
+  Avant de dessiner : deux ou trois propositions montrées, l'utilisateur choisit.
 - Tests : rendu dans les six thèmes, paliers de la liasse, calcul du comptage.
 
 ## Règles constantes
