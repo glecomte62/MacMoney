@@ -39,7 +39,7 @@ struct HomeView: View {
                         Button { onOpenAccount(a.key) } label: {
                             HStack(spacing: 8) {
                                 Circle().fill(a.displayColorHex.color).frame(width: 10, height: 10)
-                                Image(systemName: a.displaySymbol).frame(width: 18)
+                                AccountIconView(account: a, size: 18)
                                 Text(a.name)
                                 Spacer()
                                 Text(Money.format(b, currency: true)).monospacedDigit()

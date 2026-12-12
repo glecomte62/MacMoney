@@ -18,16 +18,11 @@ struct AccountEditorSheet: View {
     @State private var warning = ""
     @State private var colorHex: UInt32?
     @State private var symbolName: String?
+    @State private var iconImageData: Data?
     @State private var confirmDelete = false
     @State private var deleteMessage = ""
     @State private var error: String?
     @State private var editingLoanTerms = false
-
-    static let symbols = [
-        "building.columns.fill", "banknote.fill", "creditcard.fill", "house.fill", "dollarsign.circle.fill",
-        "chart.line.uptrend.xyaxis", "folder.fill", "car.fill", "airplane", "cart.fill", "gift.fill",
-        "heart.fill", "graduationcap.fill", "briefcase.fill", "eurosign.circle.fill", "wallet.bifold.fill",
-    ]
 
     /// Calculé une seule fois, à l'appui sur « Supprimer… » (pas à chaque rendu).
     private func makeDeleteMessage() -> String {
@@ -63,19 +58,6 @@ struct AccountEditorSheet: View {
                         ForEach(AccountPalette.defaults, id: \.self) { swatch($0) }
                     }
                 }
-                GridRow {
-                    Text("Icône")
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(26), spacing: 4), count: 8), alignment: .leading, spacing: 4) {
-                        ForEach(Self.symbols, id: \.self) { s in
-                            Button { symbolName = s == kind.symbol ? nil : s } label: {
-                                Image(systemName: s).frame(width: 24, height: 22)
-                                    .background(RoundedRectangle(cornerRadius: 4)
-                                        .fill((symbolName ?? kind.symbol) == s ? theme.accent.color.opacity(0.3) : .clear))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
                 GridRow { Text("Solde initial"); ThemedField(placeholder: "0,00", text: $opening, alignment: .trailing).frame(width: 140) }
                 GridRow { Text("Seuil d'alerte"); ThemedField(placeholder: "aucun", text: $warning, alignment: .trailing).frame(width: 140) }
                 if kind == .loan, let account {
@@ -92,6 +74,8 @@ struct AccountEditorSheet: View {
                 GridRow { Text(""); Toggle("Caché", isOn: $hidden) }
                 GridRow { Text(""); Toggle("Inclus dans le total", isOn: $includedInTotal) }
             }
+            Text("Icône").font(theme.font(12, weight: .semibold))
+            AccountIconPicker(accountName: name, kind: kind, symbolName: $symbolName, imageData: $iconImageData)
             if let error { Text(error).foregroundStyle(p.debit.color) }
             HStack {
                 if account != nil {
@@ -128,7 +112,7 @@ struct AccountEditorSheet: View {
         }
         .font(theme.bodyFont)
         .foregroundStyle(p.registerText.color)
-        .padding(16).frame(width: 520)
+        .padding(16).frame(width: 600)
         .themedSurface(.inspector)
         .sheet(isPresented: $editingLoanTerms) { if let account { LoanTermsSheet(account: account) } }
         .onAppear {
@@ -136,7 +120,7 @@ struct AccountEditorSheet: View {
             name = a.name; kind = a.kind; group = a.group; hidden = a.hidden
             includedInTotal = a.includedInTotal; opening = Money.format(a.openingBalanceCents); number = a.number
             warning = a.warningBalanceCents.map { Money.format($0) } ?? ""
-            colorHex = a.colorHex.flatMap(Hex.parse); symbolName = a.symbolName
+            colorHex = a.colorHex.flatMap(Hex.parse); symbolName = a.symbolName; iconImageData = a.iconImageData
         }
     }
 
@@ -176,6 +160,7 @@ struct AccountEditorSheet: View {
         a.number = number
         a.colorHex = colorHex.map(Hex.format)
         a.symbolName = symbolName
+        a.iconImageData = iconImageData
         do { try context.save(); dismiss() }
         catch { context.rollback(); self.error = error.localizedDescription }
     }

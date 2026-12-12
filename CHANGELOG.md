@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.5 — décembre 2026 — Icônes et logos des comptes
+
+- **logo de la banque** comme icône de compte : choisi dans une liste de banques belges, françaises et en
+  ligne (proposée d'après le nom du compte) ou d'après l'adresse du site ; cherché directement sur le site
+  de la banque, sans service tiers ;
+- ou **une image à soi** (« Image… ») ; ou un symbole parmi plus de 200, avec recherche en français ;
+- clic droit sur un compte › **Changer l'icône…** ; l'icône apparaît dans la barre latérale et l'accueil.
+
 ## 2.4.2 — décembre 2026
 
 - écran Catégories : bouton **Reprendre les catégories d'iCompta…** (même reprise que dans Importer ;

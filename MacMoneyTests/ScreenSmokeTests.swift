@@ -217,4 +217,18 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ StatementImportSheet(fileURL: url, onDone: { _ in }) }, size: CGSize(width: 820, height: 680))
         renderInEveryTheme({ ImportView(storeURL: URL(fileURLWithPath: "/dev/null")) })
     }
+
+    func testAccountIconsRender() throws {
+        let a = firstAccount
+        renderInEveryTheme({ AccountIconSheet(account: a) }, size: CGSize(width: 620, height: 420))
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        a.iconImageData = AccountIcon.thumbnail(from: rep.representation(using: .png, properties: [:])!)
+        try container.mainContext.save()
+        renderInEveryTheme({ AccountIconView(account: a, size: 18) }, size: CGSize(width: 24, height: 24))
+        renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
+                           size: CGSize(width: 260, height: 600))
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
+        renderInEveryTheme({ AccountEditorSheet(account: a) }, size: CGSize(width: 620, height: 820))
+    }
 }

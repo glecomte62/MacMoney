@@ -13,6 +13,7 @@ struct SidebarView: View {
     @State private var renaming: AccountGroup?
     @State private var newName = ""
     @State private var error: String?
+    @State private var iconAccount: Account?
 
     var body: some View {
         let p = theme.palette
@@ -28,6 +29,7 @@ struct SidebarView: View {
             .padding(8)
         }
         .background(theme.sidebarGradient)
+        .sheet(item: $iconAccount) { AccountIconSheet(account: $0) }
         .contextMenu {
             Button("Nouveau compte…", action: onNewAccount)
             Button("Nouveau groupe") { addGroup() }
@@ -96,7 +98,7 @@ struct SidebarView: View {
         return Button { destination = .account(a.key) } label: {
             HStack(spacing: 7) {
                 Circle().fill(a.displayColorHex.color).frame(width: 9, height: 9)
-                Image(systemName: a.displaySymbol).frame(width: 16)
+                AccountIconView(account: a, size: 16)
                 Text(a.name).lineLimit(1).italic(a.hidden)
                 Spacer(minLength: 4)
                 if a.pendingCount > 0 {
@@ -121,6 +123,7 @@ struct SidebarView: View {
         .dropDestination(for: String.self) { keys, _ in drop(keys, before: a, into: group) }
         .contextMenu {
             Button("Modifier…") { onEditAccount(a) }
+            Button("Changer l'icône…") { iconAccount = a }
             Button(a.hidden ? "Afficher" : "Cacher") { a.hidden.toggle(); save() }
             if group != nil {
                 Button("Retirer du groupe") { _ = drop([a.key], before: nil, into: nil) }

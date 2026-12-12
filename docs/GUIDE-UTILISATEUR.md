@@ -42,6 +42,17 @@ Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez v
   (« avant-suppression-compte ») est faite d'abord : si elle échoue, rien n'est supprimé.
 - Un compte caché n'apparaît pas, sauf si « Afficher les comptes cachés » est coché dans les Réglages.
 
+### Icône d'un compte
+
+Clic droit sur un compte › **Changer l'icône…** (ou dans « Modifier… ») :
+- **Banque** : choisissez votre banque dans la liste (Belgique, France, en ligne), ou tapez l'adresse de son
+  site (ex. `kbc.be`) puis **Chercher le logo** : Mac Money télécharge le logo depuis le site de la banque
+  elle-même (seule connexion faite, à votre demande). Le site est proposé d'après le nom du compte.
+  Certaines banques ne publient pas de logo sur leur site (Belfius, par exemple) : utilisez alors « Image… ».
+- **Image…** : une image de votre Mac (PNG, JPEG, PDF…), réduite et gardée dans la base.
+- **Symbole** : cliquez un symbole, ou cherchez-en un (« voiture », « maison »…). « Symbole du type »
+  revient au symbole par défaut du type de compte.
+
 ### Accueil
 
 Soldes du jour des comptes visibles et total des comptes « inclus dans le total ». Cliquez sur un compte

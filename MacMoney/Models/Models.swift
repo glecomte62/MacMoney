@@ -105,6 +105,8 @@ enum CategoryKind: String, Codable { case expense, income }
     var colorHex: String?
     /// Symbole SF choisi ; nil = symbole du type de compte.
     var symbolName: String?
+    /// Image choisie (logo de la banque…), vignette PNG ; prioritaire sur le symbole.
+    var iconImageData: Data?
     @Relationship(deleteRule: .cascade, inverse: \Transaction.account) var transactions: [Transaction] = []
     /// Ventilations d'autres comptes dont ce compte est l'autre côté du virement.
     @Relationship(deleteRule: .nullify, inverse: \Split.transferAccount) var incomingTransferSplits: [Split] = []
@@ -131,6 +133,8 @@ enum CategoryKind: String, Codable { case expense, income }
     }
 
     var displaySymbol: String { symbolName ?? kind.symbol }
+
+    var hasIconImage: Bool { iconImageData != nil }
 
     var displayColorHex: UInt32 {
         colorHex.flatMap(Hex.parse) ?? AccountPalette.defaults[abs(order) % AccountPalette.defaults.count]

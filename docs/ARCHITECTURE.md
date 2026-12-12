@@ -27,6 +27,8 @@ MacMoney/
     CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
     SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
     CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    AccountIcon.swift           icône d'un compte : vignette d'image, choix de symboles
+    BankLogo.swift              logo cherché sur le site de la banque, annuaire des banques
     CSVText.swift               lecture CSV (encodage, séparateur, guillemets)
     StatementProfile.swift      colonnes d'un relevé, lignes lues
     ImportPipeline.swift        chaîne d'import : empreintes, doublons, rapprochement, règles

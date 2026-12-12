@@ -44,6 +44,8 @@ est gardé ; seule l'interface est refaite.
   lancement, si `Documents/COMPTES/Comptes95/` existe et `MacMoney/` non : sauvegarde de l'ancienne
   base puis déplacement ; l'ancien dossier n'est jamais supprimé automatiquement.
 - Aucun réseau sauf la synchronisation bancaire (Enable Banking), sans serveur intermédiaire.
+  Exception demandée le 2026-12-12 : logo d'une banque, téléchargé depuis le site de la banque elle-même,
+  seulement quand l'utilisateur clique « Chercher le logo ».
 
 ## Ce qui est gardé, remplacé, ajouté
 
