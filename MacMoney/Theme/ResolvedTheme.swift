@@ -29,12 +29,13 @@ struct ResolvedTheme: Equatable {
     var textScale: Double = 1
     var density: Density = .normal
     var alternatingRows: Bool = true
+    var isDark: Bool = false
 
     static func make(_ id: ThemeID, dark: Bool, accent: UInt32? = nil, textScale: Double = 1,
                      density: Density = .normal, alternatingRows: Bool = true) -> ResolvedTheme {
         let palette = id.palette(dark: dark)
         return ResolvedTheme(id: id, palette: palette, style: id.style, accent: accent ?? palette.accent,
-                             textScale: textScale, density: density, alternatingRows: alternatingRows)
+                             textScale: textScale, density: density, alternatingRows: alternatingRows, isDark: dark)
     }
 
     static let fallback = make(.ledger, dark: false)

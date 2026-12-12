@@ -24,6 +24,16 @@ final class BanknotesTests: XCTestCase {
         }
     }
 
+    func testInkStandsOutFromPale() {
+        func luminance(_ c: UInt32) -> Int { Int((c >> 16) & 0xFF) + Int((c >> 8) & 0xFF) + Int(c & 0xFF) }
+        for v in Banknotes.values {
+            for dark in [false, true] {
+                let c = Banknotes.colors(v, dark: dark)
+                XCTAssertGreaterThan(abs(luminance(c.ink) - luminance(c.pale)), 250, "\(v) sombre=\(dark)")
+            }
+        }
+    }
+
     func testSerial() {
         XCTAssertTrue(Banknotes.serial(50).hasPrefix("MM 0050 "))
         XCTAssertEqual(Banknotes.serial(50), Banknotes.serial(50))

@@ -140,4 +140,14 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ CategoryEditorSheet(category: energie, parent: nil) }, size: CGSize(width: 520, height: 560))
         renderInEveryTheme({ CategoryDeleteSheet(category: maison) }, size: CGSize(width: 480, height: 260))
     }
+
+    func testBanknotesRender() {
+        for v in Banknotes.values {
+            renderInEveryTheme({ BanknoteView(value: v, width: 230) }, size: CGSize(width: 240, height: 120))
+        }
+        for tier in 0...5 {
+            renderInEveryTheme({ BanknoteStackView(tier: tier, width: 160) }, size: CGSize(width: 220, height: 130))
+        }
+        renderInEveryTheme({ CrumpledBanknoteView(width: 160) }, size: CGSize(width: 200, height: 130))
+    }
 }

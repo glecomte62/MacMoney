@@ -44,12 +44,14 @@ enum Banknotes {
         var main: UInt32
         /// Fond du billet.
         var pale: UInt32
+        /// Textes posés sur le fond pâle (plus clair que l'aplat en apparence sombre).
+        var ink: UInt32
     }
 
     static func colors(_ value: Int, dark: Bool) -> Colors {
         let main = mainColor(value)
-        if dark { return Colors(main: mix(main, 0xFFFFFF, 0.18), pale: mix(main, 0x1C1C1E, 0.72)) }
-        return Colors(main: main, pale: mix(main, 0xFFFFFF, 0.88))
+        if dark { return Colors(main: mix(main, 0xFFFFFF, 0.18), pale: mix(main, 0x1C1C1E, 0.72), ink: mix(main, 0xFFFFFF, 0.55)) }
+        return Colors(main: main, pale: mix(main, 0xFFFFFF, 0.88), ink: main)
     }
 
     /// « MM 0050 3950 » : stable pour une valeur donnée.

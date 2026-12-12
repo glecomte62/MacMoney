@@ -47,4 +47,9 @@ final class ThemeTests: XCTestCase {
         XCTAssertTrue(ThemeID.ledger.style.paperMargin)
         XCTAssertFalse(ThemeID.modern.style.relief)
     }
+
+    func testIsDark() {
+        XCTAssertTrue(ResolvedTheme.make(.ledger, dark: true).isDark)
+        XCTAssertFalse(ResolvedTheme.make(.aqua, dark: false).isDark)
+    }
 }
