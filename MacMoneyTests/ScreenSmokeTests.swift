@@ -78,4 +78,12 @@ final class ScreenSmokeTests: XCTestCase {
         prefs.inspectorVisible = false
         renderInEveryTheme({ AccountDetailView(account: account, commands: commands) })
     }
+
+    func testHomeEditorAndImportRender() {
+        let account = firstAccount
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
+        renderInEveryTheme({ AccountEditorSheet(account: account) }, size: CGSize(width: 520, height: 560))
+        renderInEveryTheme({ AccountEditorSheet(account: nil) }, size: CGSize(width: 520, height: 560))
+        renderInEveryTheme({ ImportView(storeURL: URL(fileURLWithPath: "/dev/null")) })
+    }
 }

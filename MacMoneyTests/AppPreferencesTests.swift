@@ -78,6 +78,19 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertEqual(q.columnCustomization(forAccount: "compte-b-fictif"), TableColumnCustomization<RegisterRowData>())
     }
 
+    func testRemoveColumnCustomization() {
+        let p = AppPreferences(defaults: defaults)
+        var c = TableColumnCustomization<RegisterRowData>()
+        c[visibility: "memo"] = .hidden
+        p.setColumnCustomization(c, forAccount: "compte-a-fictif")
+        p.setColumnCustomization(c, forAccount: "compte-b-fictif")
+        p.removeColumnCustomization(forAccount: "compte-a-fictif")
+
+        XCTAssertNil(defaults.data(forKey: "columns.compte-a-fictif"))
+        XCTAssertEqual(p.columnCustomization(forAccount: "compte-a-fictif"), TableColumnCustomization<RegisterRowData>())
+        XCTAssertEqual(p.columnCustomization(forAccount: "compte-b-fictif")[visibility: "memo"], .hidden)
+    }
+
     func testResolvedThemeUsesAccentOverride() {
         let p = AppPreferences(defaults: defaults)
         p.theme = .modern

@@ -98,6 +98,10 @@ final class AppPreferences {
         if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: Key.columns(key)) }
     }
 
+    func removeColumnCustomization(forAccount key: String) {
+        defaults.removeObject(forKey: Key.columns(key))
+    }
+
     func resolvedTheme(dark: Bool) -> ResolvedTheme {
         .make(theme, dark: dark, accent: accents[theme], textScale: textScale, density: density, alternatingRows: alternatingRows)
     }

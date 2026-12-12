@@ -52,10 +52,10 @@ struct MainView: View {
             }
             Group {
                 switch Screen(rawValue: screen) ?? .home {
-                case .home: HomeView(onOpenAccount: { selectedAccount = $0; screen = Screen.register.rawValue }).id(dataVersion)
+                case .home: HomeView(onOpenAccount: { _ in screen = Screen.register.rawValue }).id(dataVersion)
                 case .register: RegisterContainer(selectedAccount: $selectedAccount).id(dataVersion)
                 case .importer: ImportView(storeURL: storeURL, onDataReplaced: { selectedAccount = nil; dataVersion += 1 })
-                case .accounts: AccountsView().id(dataVersion)
+                case .accounts: Color.clear
                 default: Color.clear
                 }
             }
