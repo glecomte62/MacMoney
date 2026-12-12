@@ -1,0 +1,118 @@
+import SwiftData
+import SwiftUI
+
+struct AccountDetailView: View {
+    var account: Account
+    var commands: RegisterCommands
+    @Environment(\.modelContext) private var context
+    @Environment(\.theme) private var theme
+    @Environment(AppPreferences.self) private var prefs
+    @State private var model = RegisterModel()
+    @State private var selection: UUID?
+    @State private var sortOrder = [KeyPathComparator(\RegisterRowData.order)]
+    @State private var search = ""
+    @State private var customization = TableColumnCustomization<RegisterRowData>()
+    @State private var editingSplits: Transaction?
+    @State private var reconciling = false
+    @State private var pendingDelete: UUID?
+    @State private var reconciledAlert = false
+    @State private var errorMessage: String?
+    @State private var dragStart: Double?
+    @State private var cursorPushed = false
+
+    private var visibleRows: [RegisterRowData] {
+        RegisterModel.filter(model.rows, query: search).sorted(using: sortOrder)
+    }
+
+    var body: some View {
+        let s = model.summary
+        VStack(spacing: 0) {
+            RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
+                          onToggleCleared: toggle, onDelete: askDelete)
+            if prefs.inspectorVisible {
+                resizeHandle
+                TransactionInspector(account: account, transaction: selection.flatMap { model.byID[$0] },
+                                     revision: model.revision,
+                                     onSaved: { _ in reload() },
+                                     onEditSplits: { editingSplits = $0 })
+                    .frame(height: prefs.inspectorHeight)
+            }
+            ThemedStatusBar(cells: [
+                "Pointé : \(Money.format(s.cleared, currency: true))",
+                "\(s.unclearedCount) à pointer",
+                "Aujourd'hui : \(Money.format(s.today, currency: true))",
+                "Solde final : \(Money.format(s.final, currency: true))",
+            ], trailing: AnyView(HStack {
+                Button(prefs.inspectorVisible ? "Masquer la fiche" : "Afficher la fiche") { prefs.inspectorVisible.toggle() }
+                    .buttonStyle(ThemedButtonStyle())
+                Button("Rapprocher…") { reconciling = true }.buttonStyle(ThemedButtonStyle())
+            }))
+        }
+        .navigationTitle(account.name)
+        .searchable(text: $search, placement: .toolbar, prompt: "Rechercher dans le compte")
+        .onAppear {
+            customization = prefs.columnCustomization(forAccount: account.key)
+            reload()
+        }
+        .onChange(of: customization) { prefs.setColumnCustomization(customization, forAccount: account.key) }
+        .onChange(of: account.transactions.count) { reload() }
+        .onChange(of: commands.newTransaction) { selection = nil; prefs.inspectorVisible = true }
+        .onChange(of: commands.toggleCleared) { if let id = selection { toggle(id) } }
+        .onChange(of: commands.reconcile) { reconciling = true }
+        .sheet(item: $editingSplits, onDismiss: reload) { SplitEditorSheet(transaction: $0) }
+        .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
+        .confirmationDialog("Supprimer cette opération ?",
+                            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("Supprimer", role: .destructive) { if let id = pendingDelete { delete(id) }; pendingDelete = nil }
+            Button("Annuler", role: .cancel) { pendingDelete = nil }
+        } message: { Text("Cette action est définitive.") }
+        .alert("Opération rapprochée", isPresented: $reconciledAlert) {
+            Button("OK") {}
+        } message: { Text("Cette opération est rapprochée : cochez « Modifier quand même » dans la fiche, puis « Ventiler… » pour la supprimer.") }
+        .alert("Erreur", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK") {}
+        } message: { Text(errorMessage ?? "") }
+    }
+
+    /// Poignée de redimensionnement de la fiche ; la hauteur est mémorisée dans les préférences.
+    private var resizeHandle: some View {
+        Rectangle()
+            .fill(theme.palette.fieldBorder.color.opacity(0.6))
+            .frame(height: 5)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside, !cursorPushed { NSCursor.resizeUpDown.push(); cursorPushed = true }
+                else if !inside, cursorPushed { NSCursor.pop(); cursorPushed = false }
+            }
+            .gesture(DragGesture(coordinateSpace: .global)
+                .onChanged { v in
+                    let start = dragStart ?? prefs.inspectorHeight
+                    dragStart = start
+                    prefs.inspectorHeight = AppPreferences.clampedInspectorHeight(start - v.translation.height)
+                }
+                .onEnded { _ in dragStart = nil })
+    }
+
+    private func reload() { model.reload(account: account, context: context) }
+
+    private func toggle(_ id: UUID) {
+        guard let t = model.byID[id] else { return }
+        TransactionStore.toggleCleared(t)
+        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+        reload()
+    }
+
+    private func askDelete(_ id: UUID) {
+        guard let t = model.byID[id] else { return }
+        if t.status == .reconciled { reconciledAlert = true } else { pendingDelete = id }
+    }
+
+    private func delete(_ id: UUID) {
+        guard let t = model.byID[id] else { return }
+        do {
+            try TransactionStore.delete(t, context: context)
+            if selection == id { selection = nil }
+            reload()
+        } catch { errorMessage = error.localizedDescription }
+    }
+}

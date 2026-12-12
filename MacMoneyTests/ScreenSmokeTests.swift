@@ -70,4 +70,12 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ SplitEditorSheet(transaction: t) }, size: CGSize(width: 640, height: 420))
         renderInEveryTheme({ ReconcileSheet(account: account, clearedCents: 0) }, size: CGSize(width: 440, height: 240))
     }
+
+    func testAccountDetailRenders() {
+        let account = firstAccount
+        let commands = RegisterCommands()
+        renderInEveryTheme({ AccountDetailView(account: account, commands: commands) })
+        prefs.inspectorVisible = false
+        renderInEveryTheme({ AccountDetailView(account: account, commands: commands) })
+    }
 }
