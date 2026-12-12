@@ -9,6 +9,7 @@ texte réglables. Colonnes du registre personnalisables par compte (clic droit s
 barre d'outils personnalisable (clic droit sur la barre).
 Comptes de crédit : tableau d'amortissement (taux fixe, assurance), solde égal au capital restant dû.
 Catégories avec icônes (déduites du nom ou choisies) et couleurs, écran Catégories.
+Billets originaux sur l'accueil et dans les comptes Espèces (comptage du portefeuille).
 
 Au premier lancement, la base de Comptes 95 (`Documents/COMPTES/Comptes95/Comptes95.store`) est
 copiée vers `Documents/COMPTES/MacMoney/MacMoney.store` ; l'ancien dossier n'est jamais supprimé.

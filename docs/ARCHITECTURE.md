@@ -15,7 +15,7 @@ SwiftUI + SwiftData, Swift 5 (mode de langage), macOS 27. Projet généré par X
 
 ```
 project.yml                     XcodeGen
-scripts/                        test.sh, build.sh, install.sh, make-dmg.sh, LISEZ-MOI.txt
+scripts/                        test.sh, build.sh, install.sh, make-dmg.sh, make-icon.sh, LISEZ-MOI.txt
 MacMoney/
   MacMoneyApp.swift             point d'entrée, RootView (préparation / reprise, sauvegarde du jour,
                                 ouverture de la base, écran d'erreur avec « Créer une base vide »)
@@ -27,6 +27,8 @@ MacMoney/
     CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
     SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
     CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    Banknotes.swift             billets : valeurs, couleurs, paliers de la liasse
+    WalletCount.swift           comptage des espèces : coupures, total, encodage
     Amortization.swift          tableau d'amortissement d'un prêt ; LoanExport, LoanTermsForm, AccountBalance
     PayeeCompleter.swift        suggestions de bénéficiaires
     RegisterEntry.swift         fiche -> brouillon d'opération ; rebase : report d'une saisie sur l'état relu
@@ -60,6 +62,8 @@ MacMoney/
     Settings/AppearanceSettingsView.swift  Réglages (⌘,)
     Loans/                      conditions du prêt, onglet Amortissement
     Categories/                 écran Catégories, feuilles d'édition et de suppression, CategoryIconView
+    Banknotes/                  billet, liasse, billet froissé, états vides, en-tête et comptage Espèces
+    AppIcon/                    dessin de l'icône et export PNG (scripts/make-icon.sh)
 MacMoneyTests/                 un fichier de tests par unité ; IComptaFixture fabrique un faux .cdb
 ```
 

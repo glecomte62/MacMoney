@@ -47,6 +47,10 @@ Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez v
 Soldes du jour des comptes visibles et total des comptes « inclus dans le total ». Cliquez sur un compte
 pour ouvrir son registre.
 
+En tête, une liasse de billets dont l'épaisseur suit le total (cinq paliers : moins de 1 000 €, 5 000 €,
+20 000 €, 100 000 €, au-delà) ; si le total est négatif, un billet froissé « à découvert ». Sans aucun
+compte, l'accueil indique comment en créer un.
+
 ## Le registre d'un compte
 
 Tableau des opérations avec solde courant. La barre d'état indique le solde pointé, le nombre d'opérations
@@ -123,6 +127,15 @@ estompées. « Exporter en CSV… » (lisible dans Numbers ou Excel) et « Impri
 **moins le capital restant dû** à la date du jour, et la barre d'état du registre l'affiche. Les
 opérations du compte de prêt n'entrent plus dans ce solde. Les prélèvements se saisissent comme avant
 dans le compte courant. « Supprimer les conditions… » rend au compte le solde de ses opérations.
+
+## Comptes Espèces
+
+Un compte de type **Espèces** affiche en haut de son registre un en-tête illustré avec le dernier
+comptage. **Compter le portefeuille…** ouvre la liste des billets (500 € à 5 €) et des pièces (2 € à
+1 centime) : indiquez le nombre de chacun ; le total compté, le solde du compte et l'écart s'affichent.
+« Enregistrer le comptage » le mémorise avec sa date (le comptage suivant repart de celui-ci). C'est un
+contrôle : aucune opération n'est créée ; s'il y a un écart, saisissez vous-même l'opération qui
+l'explique.
 
 ## Catégories
 

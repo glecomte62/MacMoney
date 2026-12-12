@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.3 — décembre 2026 — Billets et nouvelle icône
+
+- nouvelle icône : un registre relié cuir, un billet glissé dedans et une pile de pièces d'or ;
+- série de billets originaux « Mac Money » (5 à 500 unités), teintés selon le thème ;
+- accueil : une liasse dont l'épaisseur suit le total des comptes (billet froissé « à découvert »
+  si le total est négatif) ;
+- registre sans opération et accueil sans compte illustrés ;
+- comptes Espèces : symbole billet, en-tête illustré, **comptage du portefeuille** (billets et
+  pièces → total et écart avec le solde, mémorisé avec sa date ; aucune opération créée).
+
 ## 2.2 — décembre 2026 — Catégories et icônes
 
 - chaque catégorie a une icône, déduite de son nom (environ 150 mots-clés français) ou choisie parmi
