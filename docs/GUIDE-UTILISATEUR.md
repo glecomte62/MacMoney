@@ -166,6 +166,33 @@ taille du texte, lignes alternées, soldes dans la barre latérale, comptes cach
 ajouter, retirer ou déplacer les boutons (Nouvelle opération, Pointer, Rapprocher, Importer, Nouveau
 compte…). Les raccourcis du menu « Opérations » restent actifs même si un bouton est retiré.
 
+## Relevés bancaires et boîte « À valider »
+
+**Importer › Choisir un relevé…** ouvre un fichier CSV exporté depuis votre banque. Choisissez le
+compte ; les colonnes (date, montant ou débit / crédit, bénéficiaire, communication, référence) sont
+devinées : corrigez-les si l'aperçu est faux. Elles sont retenues pour ce compte. « Mettre dans
+« À valider » » range les lignes en tête du registre du compte (une sauvegarde de la base est faite
+avant) ; le nombre de lignes en attente s'affiche dans la barre latérale.
+
+Pour chaque ligne :
+- **Valider** : elle entre au registre, pointée, avec le bénéficiaire et la catégorie affichés
+  (modifiables ; « [Compte] » pour un virement) ;
+- **Rapprocher** (si une opération non pointée, saisie à la main, a le même montant à 5 jours près) :
+  cette opération est pointée, aucune n'est créée ;
+- **Ignorer** : la ligne disparaît et ne reviendra pas aux imports suivants.
+
+« Tout valider » traite les lignes sans alerte. « Doublon probable » signale une opération déjà au
+registre (même montant, dates proches, bénéficiaire ressemblant). Réimporter un relevé qui chevauche
+le précédent n'ajoute que les nouvelles lignes.
+
+### Règles
+
+L'écran **Règles** liste les règles d'import : si le libellé ou la communication contient le motif
+(sans tenir compte des majuscules ni des accents), le bénéficiaire est renommé et la catégorie
+proposée. La première règle active dans l'ordre l'emporte (flèches pour réordonner). Sans règle, la
+dernière catégorie utilisée pour ce bénéficiaire est proposée. Clic droit sur une ligne « À valider »
+› « Créer une règle… » ; une règle enregistrée s'applique aussitôt aux lignes en attente.
+
 ## Importer iCompta
 
 Écran **Importer** (barre d'outils) : par défaut `Documents/COMPTES/2023.cdb` ; « Choisir… » pour un autre

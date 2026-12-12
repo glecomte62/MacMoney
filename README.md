@@ -10,6 +10,7 @@ barre d'outils personnalisable (clic droit sur la barre).
 Comptes de crédit : tableau d'amortissement (taux fixe, assurance), solde égal au capital restant dû.
 Catégories avec icônes (déduites du nom ou choisies) et couleurs, écran Catégories.
 Billets originaux sur l'accueil et dans les comptes Espèces (comptage du portefeuille).
+Import de relevés CSV dans une boîte « À valider » par compte, règles d'import.
 
 Au premier lancement, la base de Comptes 95 (`Documents/COMPTES/Comptes95/Comptes95.store`) est
 copiée vers `Documents/COMPTES/MacMoney/MacMoney.store` ; l'ancien dossier n'est jamais supprimé.

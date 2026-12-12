@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 2.4 — décembre 2026 — Relevés et boîte « À valider »
+
+- **import de relevés CSV** (Importer › Choisir un relevé…) : colonnes devinées d'après les titres
+  (français, néerlandais, anglais) ou les valeurs, modifiables, mémorisées par compte ; aperçu avant
+  import ; sauvegarde automatique de la base avant chaque import ;
+- **boîte « À valider »** en tête du registre, avec un badge dans la barre latérale : Valider (entre
+  au registre, pointée), Rapprocher (pointe l'opération déjà saisie), Ignorer (mémorisé), Tout valider ;
+  bénéficiaire et catégorie modifiables avant validation ;
+- lignes déjà importées reconnues (réimporter un relevé qui chevauche le précédent n'ajoute rien),
+  doublons probables signalés ;
+- **règles d'import** (écran Règles) : renommer le bénéficiaire et proposer une catégorie selon le
+  libellé ; création depuis une ligne « À valider » (clic droit).
+
 ## 2.3 — décembre 2026 — Billets et nouvelle icône
 
 - nouvelle icône : un registre relié cuir, un billet glissé dedans et une pile de pièces d'or ;

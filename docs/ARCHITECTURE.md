@@ -27,6 +27,9 @@ MacMoney/
     CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
     SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
     CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    CSVText.swift               lecture CSV (encodage, séparateur, guillemets)
+    StatementProfile.swift      colonnes d'un relevé, lignes lues
+    ImportPipeline.swift        chaîne d'import : empreintes, doublons, rapprochement, règles
     Banknotes.swift             billets : valeurs, couleurs, paliers de la liasse
     WalletCount.swift           comptage des espèces : coupures, total, encodage
     Amortization.swift          tableau d'amortissement d'un prêt ; LoanExport, LoanTermsForm, AccountBalance
@@ -46,6 +49,7 @@ MacMoney/
     TransactionStore.swift      création / modification / suppression, virements, brouillons ; live : relecture
                                 d'une opération encore existante
     AccountStore.swift          clés de comptes, suppression de compte
+    ImportInbox.swift           boîte « À valider » : mettre en attente, valider, rapprocher, ignorer
     CategoryStore.swift         catégories : créer, renommer, déplacer, compter, supprimer avec remplacement
   Import/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
@@ -62,6 +66,8 @@ MacMoney/
     Settings/AppearanceSettingsView.swift  Réglages (⌘,)
     Loans/                      conditions du prêt, onglet Amortissement
     Categories/                 écran Catégories, feuilles d'édition et de suppression, CategoryIconView
+    Inbox/                      section « À valider » du registre, import de relevé
+    Rules/                      écran Règles et éditeur
     Banknotes/                  billet, liasse, billet froissé, états vides, en-tête et comptage Espèces
     AppIcon/                    dessin de l'icône et export PNG (scripts/make-icon.sh)
 MacMoneyTests/                 un fichier de tests par unité ; IComptaFixture fabrique un faux .cdb
