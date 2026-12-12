@@ -178,6 +178,10 @@ enum CategoryKind: String, Codable { case expense, income }
     var kindRaw: String = CategoryKind.expense.rawValue
     var order: Int = 0
     var sourceID: String?
+    /// Symbole SF choisi ; nil = déduit du nom (voir `displaySymbol`).
+    var symbolName: String?
+    /// Couleur « RRGGBB » choisie ; nil = celle du parent, sinon couleur secondaire du thème.
+    var colorHex: String?
     @Relationship(deleteRule: .cascade, inverse: \Category.parent) var children: [Category] = []
 
     var kind: CategoryKind {
@@ -192,6 +196,32 @@ enum CategoryKind: String, Codable { case expense, income }
         var guardCount = 0
         while let current = p, guardCount < 20 { names.insert(current.name, at: 0); p = current.parent; guardCount += 1 }
         return names.joined(separator: " › ")
+    }
+
+    /// Choix de l'utilisateur, sinon déduite du nom ; sinon même règle sur le parent ; sinon étiquette neutre.
+    var displaySymbol: String {
+        var current: Category? = self
+        var guardCount = 0
+        while let c = current, guardCount < 20 {
+            if let s = c.symbolName ?? CategoryIcons.symbol(forName: c.name) { return s }
+            current = c.parent
+            guardCount += 1
+        }
+        return CategoryIcons.neutral
+    }
+
+    var isSymbolAutomatic: Bool { symbolName == nil }
+
+    /// Couleur choisie (valide) de la catégorie ou du plus proche parent ; nil sinon.
+    var displayColorHex: UInt32? {
+        var current: Category? = self
+        var guardCount = 0
+        while let c = current, guardCount < 20 {
+            if let hex = c.colorHex.flatMap(Hex.parse) { return hex }
+            current = c.parent
+            guardCount += 1
+        }
+        return nil
     }
 
     init(name: String, parent: Category? = nil, kind: CategoryKind = .expense) {
