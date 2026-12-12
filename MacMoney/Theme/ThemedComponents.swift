@@ -38,7 +38,7 @@ struct ThemedField: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        TextField(placeholder, text: $text)
+        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(theme.palette.registerSecondaryText.color))
             .textFieldStyle(.plain)
             .font(theme.bodyFont)
             .foregroundStyle(theme.palette.registerText.color)

@@ -101,7 +101,7 @@ struct SidebarView: View {
                 Spacer(minLength: 4)
                 if prefs.showSidebarBalances {
                     Text(Money.format(balance)).monospacedDigit()
-                        .foregroundStyle(balance < 0 ? p.debit.color : (selected ? p.sidebarSelectionText : p.sidebarSecondaryText).color)
+                        .foregroundStyle((selected ? p.sidebarSelectionText : (balance < 0 ? p.sidebarNegative : p.sidebarSecondaryText)).color)
                 }
             }
             .font(theme.font(12, weight: selected ? .semibold : .regular))

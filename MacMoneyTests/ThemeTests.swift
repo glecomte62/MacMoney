@@ -24,6 +24,8 @@ final class ThemeTests: XCTestCase {
                 check(p.sidebarText, p.sidebarBottom, 4.5, "barre latérale bas")
                 check(p.sidebarSecondaryText, p.sidebarBottom, 3, "soldes barre latérale")
                 check(p.sidebarSecondaryText, p.sidebarTop, 3, "soldes barre latérale haut")
+                check(p.sidebarNegative, p.sidebarTop, 3, "solde négatif barre latérale haut")
+                check(p.sidebarNegative, p.sidebarBottom, 3, "solde négatif barre latérale bas")
                 check(p.sidebarSelectionText, p.sidebarSelection, 4.5, "sélection barre latérale")
                 check(p.buttonText, p.buttonBottom, 4.5, "bouton")
                 check(p.prominentText, p.prominentBottom, 4.5, "bouton principal")

@@ -26,7 +26,7 @@ extension ThemePalette {
     static let ledgerLight = ThemePalette(
         windowBackground: 0xF3EBD8, toolbarTop: 0x7C5434, toolbarBottom: 0x5B3A20, toolbarIsDark: true,
         sidebarTop: 0x2F4D6B, sidebarBottom: 0x243C55, sidebarText: 0xEAF2FB, sidebarSecondaryText: 0xA9BDD3,
-        sidebarSelection: 0x3E6488, sidebarSelectionText: 0xEAF2FB, sidebarMark: 0xFFCC33,
+        sidebarSelection: 0x3E6488, sidebarSelectionText: 0xEAF2FB, sidebarMark: 0xFFCC33, sidebarNegative: 0xFF9A8F,
         paper: 0xFFFDF6, paperAlt: 0xF7F0DE, paperLine: 0xE8DFC8, paperMargin: 0xE38B8B,
         registerText: 0x2B2B2B, registerSecondaryText: 0x6B5D48,
         inspectorTop: 0xEFE4CC, inspectorBottom: 0xE4D5B4, fieldBackground: 0xFFFDF6, fieldBorder: 0xA88A62,
@@ -39,7 +39,7 @@ extension ThemePalette {
     static let ledgerDark = ThemePalette(
         windowBackground: 0x1E1812, toolbarTop: 0x4A3220, toolbarBottom: 0x2E1E12, toolbarIsDark: true,
         sidebarTop: 0x16263A, sidebarBottom: 0x0F1B2A, sidebarText: 0xE3ECF6, sidebarSecondaryText: 0x8FA5BE,
-        sidebarSelection: 0x29405C, sidebarSelectionText: 0xE3ECF6, sidebarMark: 0xF2B705,
+        sidebarSelection: 0x29405C, sidebarSelectionText: 0xE3ECF6, sidebarMark: 0xF2B705, sidebarNegative: 0xFF8A80,
         paper: 0x2A2219, paperAlt: 0x312819, paperLine: 0x40352A, paperMargin: 0x8E3B3B,
         registerText: 0xEDE3D0, registerSecondaryText: 0xB4A58C,
         inspectorTop: 0x3A2F22, inspectorBottom: 0x30271C, fieldBackground: 0x221B14, fieldBorder: 0x6E5A40,
@@ -52,7 +52,7 @@ extension ThemePalette {
     static let aquaLight = ThemePalette(
         windowBackground: 0xECECEC, toolbarTop: 0xF6F6F6, toolbarBottom: 0xCFCFCF, toolbarIsDark: false,
         sidebarTop: 0xDFE7F1, sidebarBottom: 0xCBD7E6, sidebarText: 0x1D2733, sidebarSecondaryText: 0x5A6B80,
-        sidebarSelection: 0x2F74D6, sidebarSelectionText: 0xFFFFFF, sidebarMark: 0x2F74D6,
+        sidebarSelection: 0x2F74D6, sidebarSelectionText: 0xFFFFFF, sidebarMark: 0x2F74D6, sidebarNegative: 0xA8251A,
         paper: 0xFBFDFF, paperAlt: 0xEDF3FC, paperLine: 0xE1E8F2, paperMargin: 0xE1E8F2,
         registerText: 0x222222, registerSecondaryText: 0x666666,
         inspectorTop: 0xF2F2F2, inspectorBottom: 0xDEDEDE, fieldBackground: 0xFFFFFF, fieldBorder: 0x999999,
@@ -64,7 +64,7 @@ extension ThemePalette {
     static let aquaDark = ThemePalette(
         windowBackground: 0x2B2B2B, toolbarTop: 0x4A4A4A, toolbarBottom: 0x2E2E2E, toolbarIsDark: true,
         sidebarTop: 0x2A3340, sidebarBottom: 0x222A35, sidebarText: 0xE6ECF3, sidebarSecondaryText: 0x96A3B3,
-        sidebarSelection: 0x2F74D6, sidebarSelectionText: 0xFFFFFF, sidebarMark: 0x5EA0F5,
+        sidebarSelection: 0x2F74D6, sidebarSelectionText: 0xFFFFFF, sidebarMark: 0x5EA0F5, sidebarNegative: 0xFF7B6E,
         paper: 0x1F1F1F, paperAlt: 0x26303C, paperLine: 0x333333, paperMargin: 0x333333,
         registerText: 0xE8E8E8, registerSecondaryText: 0xA0A0A0,
         inspectorTop: 0x3A3A3A, inspectorBottom: 0x2F2F2F, fieldBackground: 0x1A1A1A, fieldBorder: 0x5A5A5A,
@@ -77,7 +77,7 @@ extension ThemePalette {
     static let modernLight = ThemePalette(
         windowBackground: 0xFFFFFF, toolbarTop: 0xFAFAFA, toolbarBottom: 0xFAFAFA, toolbarIsDark: false,
         sidebarTop: 0xF2F2F5, sidebarBottom: 0xF2F2F5, sidebarText: 0x1D1D1F, sidebarSecondaryText: 0x6E6E73,
-        sidebarSelection: 0xDCE9FF, sidebarSelectionText: 0x0A5BD8, sidebarMark: 0x0A84FF,
+        sidebarSelection: 0xDCE9FF, sidebarSelectionText: 0x0A5BD8, sidebarMark: 0x0A84FF, sidebarNegative: 0xC0302A,
         paper: 0xFFFFFF, paperAlt: 0xF5F5F7, paperLine: 0xEFEFEF, paperMargin: 0xEFEFEF,
         registerText: 0x1D1D1F, registerSecondaryText: 0x6E6E73,
         inspectorTop: 0xFAFAFA, inspectorBottom: 0xFAFAFA, fieldBackground: 0xFFFFFF, fieldBorder: 0xD8D8D8,
@@ -89,7 +89,7 @@ extension ThemePalette {
     static let modernDark = ThemePalette(
         windowBackground: 0x1E1E1E, toolbarTop: 0x2A2A2A, toolbarBottom: 0x2A2A2A, toolbarIsDark: true,
         sidebarTop: 0x252527, sidebarBottom: 0x252527, sidebarText: 0xF2F2F7, sidebarSecondaryText: 0x98989D,
-        sidebarSelection: 0x0A3A70, sidebarSelectionText: 0xFFFFFF, sidebarMark: 0x0A84FF,
+        sidebarSelection: 0x0A3A70, sidebarSelectionText: 0xFFFFFF, sidebarMark: 0x0A84FF, sidebarNegative: 0xFF6961,
         paper: 0x1E1E1E, paperAlt: 0x262628, paperLine: 0x2F2F31, paperMargin: 0x2F2F31,
         registerText: 0xF2F2F7, registerSecondaryText: 0x98989D,
         inspectorTop: 0x2A2A2A, inspectorBottom: 0x2A2A2A, fieldBackground: 0x1A1A1A, fieldBorder: 0x3A3A3C,

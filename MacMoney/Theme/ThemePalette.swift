@@ -27,6 +27,7 @@ struct ThemePalette: Equatable {
     var sidebarSelectionText: UInt32
     /// Liseré du compte sélectionné.
     var sidebarMark: UInt32
+    var sidebarNegative: UInt32
     var paper: UInt32
     var paperAlt: UInt32
     var paperLine: UInt32
