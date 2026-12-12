@@ -1,0 +1,119 @@
+import Foundation
+
+/// Chaîne d'import commune (relevés et banque) : lignes déjà connues, rapprochement proposé, doublons
+/// probables, règles. Fonctions pures, sans base de données.
+enum ImportPipeline {
+    /// Opération du registre, vue par la chaîne.
+    struct Existing: Equatable {
+        var uid: UUID
+        var date: Date
+        var amountCents: Int
+        var payee: String
+        var sourceID: String?
+        /// Non pointée (ni pointée ni rapprochée).
+        var isUncleared: Bool
+    }
+
+    struct RuleData: Equatable {
+        var pattern: String
+        var renameTo: String
+        var categoryText: String
+    }
+
+    struct Proposal: Equatable {
+        var line: ImportLine
+        var fingerprint: String
+        var payee: String
+        var categoryText: String
+        var duplicateUID: UUID?
+        var matchUID: UUID?
+    }
+
+    struct Result: Equatable {
+        var proposals: [Proposal]
+        var alreadyKnown: Int
+    }
+
+    /// Sans casse ni accents ; ponctuation remplacée par des espaces.
+    static func normalize(_ s: String) -> String {
+        let folded = s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
+        let cleaned = String(folded.map { $0.isLetter || $0.isNumber ? $0 : " " })
+        return cleaned.split(separator: " ").joined(separator: " ")
+    }
+
+    static func fingerprints(_ lines: [ImportLine]) -> [String] {
+        var seen: [String: Int] = [:]
+        return lines.map { l in
+            if let ref = l.reference?.trimmingCharacters(in: .whitespaces), !ref.isEmpty { return "ref:" + ref }
+            let c = Day.calendar.dateComponents([.year, .month, .day], from: l.date)
+            let base = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!) + "|\(l.amountCents)|" + normalize(l.payee)
+            seen[base, default: 0] += 1
+            return base + "#\(seen[base]!)"
+        }
+    }
+
+    /// Mots trop courants en tête des libellés bancaires pour identifier un bénéficiaire.
+    private static let genericWords: Set<String> = [
+        "paiement", "virement", "achat", "retrait", "domiciliation", "carte", "bancontact", "maestro", "visa", "mastercard",
+        "payment", "betaling", "overschrijving", "aankoop", "par", "de", "du", "la", "le", "en", "sepa", "europeen",
+    ]
+
+    static func payeesClose(_ a: String, _ b: String) -> Bool {
+        let x = normalize(a), y = normalize(b)
+        guard !x.isEmpty, !y.isEmpty else { return false }
+        if x == y { return true }
+        func significant(_ s: String) -> [String] {
+            s.split(separator: " ").map(String.init).filter { $0.count >= 3 && !genericWords.contains($0) && !$0.allSatisfy(\.isNumber) }
+        }
+        let sx = significant(x), sy = significant(y)
+        guard let fx = sx.first, let fy = sy.first else { return false }
+        if fx == fy { return true }
+        let short = sx.count <= sy.count ? sx : sy, long = sx.count <= sy.count ? sy : sx
+        return !short.isEmpty && short.allSatisfy(long.contains)
+    }
+
+    static func applyRules(_ line: ImportLine, rules: [RuleData], lastCategory: (String) -> String?) -> (payee: String, categoryText: String) {
+        let text = normalize(line.payee + " " + line.memo)
+        for rule in rules {
+            let pattern = normalize(rule.pattern)
+            guard !pattern.isEmpty, text.contains(pattern) else { continue }
+            let rename = rule.renameTo.trimmingCharacters(in: .whitespaces)
+            let payee = rename.isEmpty ? line.payee : rename
+            let category = rule.categoryText.trimmingCharacters(in: .whitespaces)
+            return (payee, category.isEmpty ? (lastCategory(payee) ?? "") : category)
+        }
+        return (line.payee, lastCategory(line.payee) ?? "")
+    }
+
+    private static func days(_ a: Date, _ b: Date) -> Int {
+        abs(Day.calendar.dateComponents([.day], from: Day.normalize(a), to: Day.normalize(b)).day ?? .max)
+    }
+
+    static func run(_ lines: [ImportLine], existing: [Existing], knownFingerprints: Set<String>, rules: [RuleData],
+                    lastCategory: (String) -> String?) -> Result {
+        let knownSources = Set(existing.compactMap(\.sourceID))
+        var usedMatch = Set<UUID>(), usedDuplicate = Set<UUID>()
+        var proposals: [Proposal] = []
+        var alreadyKnown = 0
+        for (line, fp) in zip(lines, fingerprints(lines)) {
+            if knownFingerprints.contains(fp) || knownSources.contains(fp) { alreadyKnown += 1; continue }
+            let (payee, category) = applyRules(line, rules: rules, lastCategory: lastCategory)
+            let match = existing
+                .filter { $0.isUncleared && $0.sourceID == nil && $0.amountCents == line.amountCents
+                    && days($0.date, line.date) <= 5 && !usedMatch.contains($0.uid) }
+                .min { days($0.date, line.date) < days($1.date, line.date) }
+            var duplicate: Existing?
+            if match == nil {
+                duplicate = existing
+                    .filter { $0.amountCents == line.amountCents && days($0.date, line.date) <= 2 && !usedDuplicate.contains($0.uid)
+                        && (payeesClose($0.payee, line.payee) || payeesClose($0.payee, payee)) }
+                    .min { days($0.date, line.date) < days($1.date, line.date) }
+            }
+            if let match { usedMatch.insert(match.uid) }
+            if let duplicate { usedDuplicate.insert(duplicate.uid) }
+            proposals.append(Proposal(line: line, fingerprint: fp, payee: payee, categoryText: category,
+                                      duplicateUID: duplicate?.uid, matchUID: match?.uid))
+        }
+        return Result(proposals: proposals, alreadyKnown: alreadyKnown)
+    }
+}

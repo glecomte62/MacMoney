@@ -1,0 +1,86 @@
+import XCTest
+@testable import MacMoney
+
+final class ImportPipelineTests: XCTestCase {
+    typealias P = ImportPipeline
+
+    func line(_ d: Int, _ amount: Int, _ payee: String, ref: String? = nil, memo: String = "") -> ImportLine {
+        ImportLine(date: Day.make(2026, 12, d), amountCents: amount, payee: payee, memo: memo, reference: ref)
+    }
+
+    func run(_ lines: [ImportLine], existing: [P.Existing] = [], known: Set<String> = [], rules: [P.RuleData] = [],
+             last: @escaping (String) -> String? = { _ in nil }) -> P.Result {
+        P.run(lines, existing: existing, knownFingerprints: known, rules: rules, lastCategory: last)
+    }
+
+    func testFingerprints() {
+        let fps = P.fingerprints([line(5, -640, "Boulangerie Fictive"), line(5, -640, "BOULANGERIE fictive"), line(6, 100, "X", ref: "R1")])
+        XCTAssertEqual(fps, ["2026-12-05|-640|boulangerie fictive#1", "2026-12-05|-640|boulangerie fictive#2", "ref:R1"])
+    }
+
+    func testKnownLinesAreDropped() {
+        let existing = [P.Existing(uid: UUID(), date: Day.make(2026, 12, 1), amountCents: 5, payee: "a", sourceID: "ref:R1", isUncleared: false)]
+        let r = run([line(6, 100, "X", ref: "R1"), line(7, 200, "Y", ref: "R2"), line(8, 300, "Z")], existing: existing, known: ["ref:R2"])
+        XCTAssertEqual(r.alreadyKnown, 2)
+        XCTAssertEqual(r.proposals.map(\.line.payee), ["Z"])
+        XCTAssertEqual(r.proposals.first?.fingerprint, "2026-12-08|300|z#1")
+    }
+
+    func testMatchManualEntry() {
+        let manual = UUID(), cleared = UUID()
+        let existing = [
+            P.Existing(uid: cleared, date: Day.make(2026, 12, 4), amountCents: -640, payee: "Autre", sourceID: nil, isUncleared: false),
+            P.Existing(uid: manual, date: Day.make(2026, 12, 1), amountCents: -640, payee: "Pain", sourceID: nil, isUncleared: true),
+        ]
+        let r = run([line(5, -640, "BOULANGERIE"), line(5, -640, "BOULANGERIE")], existing: existing)
+        XCTAssertEqual(r.proposals[0].matchUID, manual)
+        XCTAssertNil(r.proposals[0].duplicateUID)
+        XCTAssertNil(r.proposals[1].matchUID, "une saisie ne sert qu'une fois")
+        XCTAssertNil(r.proposals[1].duplicateUID, "bénéficiaires différents : pas un doublon")
+    }
+
+    func testMatchWindowAndImportedEntriesExcluded() {
+        let manual = UUID(), imported = UUID()
+        let existing = [P.Existing(uid: manual, date: Day.make(2026, 12, 1), amountCents: -640, payee: "Pain", sourceID: nil, isUncleared: true)]
+        XCTAssertNil(run([line(7, -640, "B")], existing: existing).proposals[0].matchUID)
+        XCTAssertEqual(run([line(6, -640, "B")], existing: existing).proposals[0].matchUID, manual)
+        let fromBank = [P.Existing(uid: imported, date: Day.make(2026, 12, 5), amountCents: -640, payee: "B", sourceID: "ref:X", isUncleared: true)]
+        let r = run([line(5, -640, "B")], existing: fromBank)
+        XCTAssertNil(r.proposals[0].matchUID, "une opération déjà importée n'est pas proposée au rapprochement")
+        XCTAssertEqual(r.proposals[0].duplicateUID, imported)
+    }
+
+    func testProbableDuplicate() {
+        let old = UUID()
+        let existing = [P.Existing(uid: old, date: Day.make(2026, 12, 4), amountCents: -2_000, payee: "Station Fictive Lille", sourceID: "ref:OLD", isUncleared: false)]
+        let r = run([line(6, -2_000, "STATION FICTIVE"), line(9, -2_000, "STATION FICTIVE")], existing: existing)
+        XCTAssertEqual(r.proposals[0].duplicateUID, old)
+        XCTAssertNil(r.proposals[1].duplicateUID)
+    }
+
+    func testPayeesClose() {
+        XCTAssertTrue(P.payeesClose("Station Fictive Lille", "STATION FICTIVE"))
+        XCTAssertTrue(P.payeesClose("Delhaize Fictif", "DELHAIZE 123 BRUXELLES"))
+        XCTAssertTrue(P.payeesClose("PAIEMENT CARTE DELHAIZE", "Delhaize"))
+        XCTAssertFalse(P.payeesClose("PAIEMENT CARTE X", "PAIEMENT CARTE Y"))
+        XCTAssertFalse(P.payeesClose("Pain", "Boulangerie"))
+        XCTAssertFalse(P.payeesClose("", "Boulangerie"))
+    }
+
+    func testRules() {
+        let rules = [P.RuleData(pattern: "delhaize", renameTo: "Delhaize", categoryText: "Alimentation"),
+                     P.RuleData(pattern: "carte", renameTo: "", categoryText: "Divers")]
+        let r = run([line(5, -1_000, "PAIEMENT CARTE DELHAIZE 123"), line(5, -50, "PAIEMENT CARTE X"), line(5, -70, "Boulangerie fictive")],
+                    rules: rules, last: { $0 == "Boulangerie fictive" ? "Alimentation › Pain" : nil })
+        XCTAssertEqual(r.proposals.map(\.payee), ["Delhaize", "PAIEMENT CARTE X", "Boulangerie fictive"])
+        XCTAssertEqual(r.proposals.map(\.categoryText), ["Alimentation", "Divers", "Alimentation › Pain"])
+    }
+
+    func testRuleMatchesMemoAndFallsBackToPayeeMemory() {
+        let rules = [P.RuleData(pattern: "loyer", renameTo: "Propriétaire fictif", categoryText: "")]
+        let r = run([line(1, -80_000, "VIREMENT", memo: "Loyer décembre")], rules: rules,
+                    last: { $0 == "Propriétaire fictif" ? "Logement" : nil })
+        XCTAssertEqual(r.proposals[0].payee, "Propriétaire fictif")
+        XCTAssertEqual(r.proposals[0].categoryText, "Logement")
+    }
+}
