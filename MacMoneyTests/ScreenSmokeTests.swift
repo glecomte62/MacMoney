@@ -208,4 +208,13 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
                            size: CGSize(width: 260, height: 600))
     }
+
+    func testStatementImportRenders() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("releve-fictif-\(UUID().uuidString).csv")
+        try "Date;Libellé;Montant\n05/12/2026;Boulangerie fictive;-6,40\n06/12/2026;Employeur fictif;1.500,00\n"
+            .write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+        renderInEveryTheme({ StatementImportSheet(fileURL: url, onDone: { _ in }) }, size: CGSize(width: 820, height: 680))
+        renderInEveryTheme({ ImportView(storeURL: URL(fileURLWithPath: "/dev/null")) })
+    }
 }

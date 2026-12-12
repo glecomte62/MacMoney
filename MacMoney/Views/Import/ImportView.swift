@@ -15,10 +15,20 @@ struct ImportView: View {
     @State private var running = false
     @State private var progress = ""
     @State private var confirmReplace = false
+    @State private var statementURL: URL?
+    @State private var statementResult: String?
 
     var body: some View {
         let p = theme.palette
         VStack(alignment: .leading, spacing: 12) {
+            ThemedTitle(text: "Importer un relevé bancaire")
+            Text("Fichier CSV exporté depuis le site ou l'application de votre banque. Les lignes vont dans « À valider » du compte choisi ; les lignes déjà importées sont reconnues.")
+            HStack {
+                Button("Choisir un relevé…", action: chooseStatement).buttonStyle(ThemedButtonStyle(prominent: true))
+                    .disabled(running || accounts.isEmpty)
+                if let statementResult { Text(statementResult).foregroundStyle(p.credit.color) }
+            }
+            Divider().padding(.vertical, 6)
             ThemedTitle(text: "Reprendre les données d'iCompta")
             Text("Le fichier est copié puis lu ; l'original n'est jamais modifié. Une sauvegarde de la base est faite avant l'import.")
             HStack {
@@ -49,6 +59,16 @@ struct ImportView: View {
         .confirmationDialog("Effacer toutes les données de Mac Money et réimporter iCompta ?", isPresented: $confirmReplace) {
             Button("Tout remplacer", role: .destructive) { start(replace: true) }
         }
+        .sheet(item: Binding(get: { statementURL.map(IdentifiedURL.init) }, set: { statementURL = $0?.url })) {
+            StatementImportSheet(fileURL: $0.url, onDone: { statementResult = $0 })
+        }
+    }
+
+    private func chooseStatement() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText, .plainText, .init(filenameExtension: "csv") ?? .data]
+        panel.allowsOtherFileTypes = true
+        if panel.runModal() == .OK, let url = panel.url { statementResult = nil; statementURL = url }
     }
 
     private func choose() {
@@ -143,4 +163,9 @@ private struct ReportTable: View {
             .frame(maxHeight: 420)
         }
     }
+}
+
+private struct IdentifiedURL: Identifiable {
+    var url: URL
+    var id: String { url.path }
 }
