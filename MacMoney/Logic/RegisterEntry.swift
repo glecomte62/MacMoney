@@ -98,6 +98,36 @@ struct RegisterEntry: Equatable {
                                 transferAccount: transfer, pendingCategoryPath: pending)
     }
 
+    /// Reporte les modifications en cours (`edited` par rapport à `original`) sur l'état actuel de l'opération
+    /// (`fresh`, relu après un changement fait ailleurs : pointage, rapprochement, ventilations).
+    /// Seuls les champs modifiés dans la fiche sont repris ; les autres gardent leur valeur actuelle, et l'origine
+    /// est celle de `fresh` (point de départ du résultat). Débit et crédit vont ensemble. nil si l'opération n'est plus simple (`fresh` nil) :
+    /// les modifications ne peuvent pas être reportées.
+    static func rebase(edited: RegisterEntry, original: RegisterEntry, fresh: RegisterEntry?) -> RegisterEntry? {
+        guard var r = fresh else { return nil }
+        if Day.normalize(edited.date) != Day.normalize(original.date) { r.date = edited.date }
+        if edited.number != original.number { r.number = edited.number }
+        if edited.payee != original.payee { r.payee = edited.payee }
+        if edited.category != original.category { r.category = edited.category }
+        if edited.memo != original.memo { r.memo = edited.memo }
+        if edited.debit != original.debit || edited.credit != original.credit {
+            r.debit = edited.debit
+            r.credit = edited.credit
+        }
+        if edited.status != original.status { r.status = edited.status }
+        if edited.method != original.method { r.method = edited.method }
+        if edited.splitMemo != original.splitMemo { r.splitMemo = edited.splitMemo }
+        return r
+    }
+
+    /// Vrai si la saisie diffère de `original` (le jour seul compte pour la date).
+    func differs(from original: RegisterEntry) -> Bool {
+        var a = self, b = original
+        a.date = Day.normalize(a.date)
+        b.date = Day.normalize(b.date)
+        return a != b
+    }
+
     /// Saisie équivalente à une opération simple ; nil si elle est ventilée ou si c'est un virement non lié
     /// (ces cas se modifient dans la feuille des ventilations).
     @MainActor

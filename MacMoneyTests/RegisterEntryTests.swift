@@ -155,4 +155,109 @@ final class RegisterEntryTests: XCTestCase {
         XCTAssertEqual(try e.draft(account: main, context: ctx).transferAccount?.persistentModelID,
                        savings.persistentModelID)
     }
+
+    // MARK: - rebase : changements faits ailleurs pendant que la fiche est modifiée
+
+    func simpleTransaction(status: TransactionStatus = .none) throws -> Transaction {
+        let food = MacMoney.Category(name: "Alimentation"); ctx.insert(food)
+        let t = Transaction(account: main, date: Day.make(2026, 12, 4), payee: "Épicerie fictive"); ctx.insert(t)
+        t.setSplits([(-1_250, food, "pain")])
+        t.memo = "samedi"; t.status = status
+        try ctx.save()
+        return t
+    }
+
+    func testRebaseKeepsFreshStatusWhenOnlyMemoEdited() throws {
+        let t = try simpleTransaction()
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        var edited = original
+        edited.memo = "dimanche"
+        t.status = .cleared
+        let fresh = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        let r = try XCTUnwrap(RegisterEntry.rebase(edited: edited, original: original, fresh: fresh))
+        XCTAssertEqual(r.status, .cleared)
+        XCTAssertEqual(r.memo, "dimanche")
+        XCTAssertEqual(r.origin, fresh.origin)
+    }
+
+    func testRebaseTakesEditedFieldsAndKeepsOtherFreshFields() throws {
+        let t = try simpleTransaction()
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        var edited = original
+        edited.memo = "dimanche"
+        edited.status = .cleared
+        t.payee = "Épicerie renommée"; t.number = "77"
+        let fresh = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        let r = try XCTUnwrap(RegisterEntry.rebase(edited: edited, original: original, fresh: fresh))
+        XCTAssertEqual(r.memo, "dimanche")
+        XCTAssertEqual(r.status, .cleared)
+        XCTAssertEqual(r.payee, "Épicerie renommée")
+        XCTAssertEqual(r.number, "77")
+    }
+
+    func testRebaseIgnoresTimeOfDayInDate() throws {
+        let t = try simpleTransaction()
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        var edited = original
+        edited.date = original.date.addingTimeInterval(3_600)         // même jour, autre heure : pas une modification
+        t.date = Day.make(2026, 12, 6)
+        let fresh = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        let r = try XCTUnwrap(RegisterEntry.rebase(edited: edited, original: original, fresh: fresh))
+        XCTAssertEqual(r.date, Day.make(2026, 12, 6))
+    }
+
+    func testRebaseReturnsNilWhenFreshIsNil() throws {
+        let t = try simpleTransaction()
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        var edited = original
+        edited.memo = "dimanche"
+        XCTAssertNil(RegisterEntry.rebase(edited: edited, original: original, fresh: nil))
+    }
+
+    func testRebaseTakesDebitAndCreditAsAPair() throws {
+        let t = try simpleTransaction()
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))   // débit 12,50
+        var edited = original
+        edited.debit = ""
+        edited.credit = "3,00"                                         // passe au crédit
+        t.setSplits([(-2_000, t.orderedSplits.first?.category, "pain")])  // montant changé ailleurs
+        let fresh = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        let r = try XCTUnwrap(RegisterEntry.rebase(edited: edited, original: original, fresh: fresh))
+        XCTAssertEqual(r.debit, "")
+        XCTAssertEqual(r.credit, "3,00")
+        XCTAssertEqual(try r.draft(account: main, context: ctx).amountCents, 300)
+
+        var onlyMemo = original
+        onlyMemo.memo = "x"
+        let r2 = try XCTUnwrap(RegisterEntry.rebase(edited: onlyMemo, original: original, fresh: fresh))
+        XCTAssertEqual(r2.debit, "20,00")
+        XCTAssertEqual(try r2.draft(account: main, context: ctx).amountCents, -2_000)
+    }
+
+    func testRebasedSaveKeepsReconciliationMadeElsewhere() throws {
+        let t = try simpleTransaction(status: .cleared)
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        var edited = original
+        edited.memo = "modifié dans la fiche"
+        t.status = .reconciled                                         // rapprochement terminé pendant l'édition
+        try ctx.save()
+
+        let fresh = RegisterEntry.from(t, context: ctx)
+        let r = try XCTUnwrap(RegisterEntry.rebase(edited: edited, original: original, fresh: fresh))
+        try TransactionStore.update(t, with: try r.draft(account: main, context: ctx), context: ctx)
+        XCTAssertEqual(t.status, .reconciled)
+        XCTAssertEqual(t.memo, "modifié dans la fiche")
+        XCTAssertEqual(t.orderedSplits.first?.amountCents, -1_250)
+        XCTAssertEqual(t.orderedSplits.first?.category?.name, "Alimentation")
+    }
+
+    func testDiffersIgnoresTimeOfDay() throws {
+        let t = try simpleTransaction()
+        let original = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        var e = original
+        e.date = Calendar.current.startOfDay(for: original.date)       // même jour resélectionné
+        XCTAssertFalse(e.differs(from: original))
+        e.date = Day.make(2026, 12, 5)
+        XCTAssertTrue(e.differs(from: original))
+    }
 }

@@ -18,11 +18,11 @@ struct AccountDetailView: View {
     @State private var reconciledAlert = false
     @State private var errorMessage: String?
     @State private var dragStart: Double?
+    /// Hauteur pendant le glissement ; écrite dans les préférences seulement à la fin.
+    @State private var dragHeight: Double?
     @State private var cursorPushed = false
-
-    private var visibleRows: [RegisterRowData] {
-        RegisterModel.filter(model.rows, query: search).sorted(using: sortOrder)
-    }
+    /// Lignes filtrées et triées, recalculées seulement quand les données, la recherche ou le tri changent.
+    @State private var visibleRows: [RegisterRowData] = []
 
     var body: some View {
         let s = model.summary
@@ -34,8 +34,9 @@ struct AccountDetailView: View {
                 TransactionInspector(account: account, transaction: selection.flatMap { model.byID[$0] },
                                      revision: model.revision,
                                      onSaved: { _ in reload() },
-                                     onEditSplits: { editingSplits = $0 })
-                    .frame(height: prefs.inspectorHeight)
+                                     onEditSplits: { editingSplits = $0 },
+                                     onError: { errorMessage = $0 })
+                    .frame(height: dragHeight ?? prefs.inspectorHeight)
             }
             ThemedStatusBar(cells: [
                 "Pointé : \(Money.format(s.cleared, currency: true))",
@@ -54,6 +55,8 @@ struct AccountDetailView: View {
             customization = prefs.columnCustomization(forAccount: account.key)
             reload()
         }
+        .onChange(of: search) { updateVisibleRows() }
+        .onChange(of: sortOrder) { updateVisibleRows() }
         .onChange(of: customization) { prefs.setColumnCustomization(customization, forAccount: account.key) }
         .onChange(of: account.transactions.count) { reload() }
         .onChange(of: commands.newTransaction) { selection = nil; prefs.inspectorVisible = true }
@@ -84,16 +87,28 @@ struct AccountDetailView: View {
                 if inside, !cursorPushed { NSCursor.resizeUpDown.push(); cursorPushed = true }
                 else if !inside, cursorPushed { NSCursor.pop(); cursorPushed = false }
             }
+            .onDisappear { if cursorPushed { NSCursor.pop(); cursorPushed = false } }
             .gesture(DragGesture(coordinateSpace: .global)
                 .onChanged { v in
                     let start = dragStart ?? prefs.inspectorHeight
                     dragStart = start
-                    prefs.inspectorHeight = AppPreferences.clampedInspectorHeight(start - v.translation.height)
+                    dragHeight = AppPreferences.clampedInspectorHeight(start - v.translation.height)
                 }
-                .onEnded { _ in dragStart = nil })
+                .onEnded { _ in
+                    if let h = dragHeight { prefs.inspectorHeight = h }
+                    dragStart = nil
+                    dragHeight = nil
+                })
     }
 
-    private func reload() { model.reload(account: account, context: context) }
+    private func reload() {
+        model.reload(account: account, context: context)
+        updateVisibleRows()
+    }
+
+    private func updateVisibleRows() {
+        visibleRows = RegisterModel.filter(model.rows, query: search).sorted(using: sortOrder)
+    }
 
     private func toggle(_ id: UUID) {
         guard let t = model.byID[id] else { return }

@@ -67,13 +67,27 @@ struct PayeeField: View {
         return .handled
     }
 
-    /// Entrée n'accepte que si une suggestion est surlignée ; Tab prend la surlignée, sinon la première.
+    /// Entrée n'accepte que si une suggestion est surlignée ; Tab prend la surlignée, sinon le bénéficiaire existant
+    /// saisi exactement (sans tenir compte des majuscules ni des accents), sinon la première suggestion.
     private func accept(requireHighlight: Bool) -> KeyPress.Result {
         let items = Array(suggestions.prefix(8))
         guard showSuggestions, !items.isEmpty else { return .ignored }
         if requireHighlight && highlighted < 0 { return .ignored }
+        if !requireHighlight && highlighted < 0, let exact = exactPayee {
+            // Garde le texte saisi ; reprend la dernière catégorie du bénéficiaire (onChoose déplace le focus).
+            showSuggestions = false
+            onChoose(exact)
+            return .handled
+        }
         choose(items[highlighted >= 0 && highlighted < items.count ? highlighted : 0])
         return .handled
+    }
+
+    /// Bénéficiaire existant correspondant exactement au texte saisi.
+    private var exactPayee: Payee? {
+        let key = CategoryPath.key(text.trimmingCharacters(in: .whitespaces))
+        guard !key.isEmpty else { return nil }
+        return payees.first { CategoryPath.key($0.name) == key }
     }
 
     private func choose(_ name: String) {

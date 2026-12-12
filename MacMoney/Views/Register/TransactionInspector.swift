@@ -2,14 +2,18 @@ import SwiftData
 import SwiftUI
 
 /// Fiche du bas : modifie l'opération sélectionnée ou, sans sélection, saisit une nouvelle opération.
-/// Enregistrement par Entrée / « Enregistrer », et automatiquement quand on passe à une autre opération.
+/// Enregistrement par Entrée / « Enregistrer », et automatiquement quand on passe à une autre opération
+/// ou que la fiche est masquée (jamais pour une nouvelle opération).
 struct TransactionInspector: View {
     var account: Account
     var transaction: Transaction?
-    /// Révision du registre : une opération modifiée ailleurs (pointage) est relue si la fiche n'a pas de changement en cours.
+    /// Révision du registre : une opération modifiée ailleurs (pointage, ventilations, rapprochement) est relue ;
+    /// si la fiche est modifiée, la saisie est reportée sur l'état relu (`RegisterEntry.rebase`).
     var revision: Int
     var onSaved: (UUID) -> Void
     var onEditSplits: (Transaction) -> Void
+    /// Erreur à signaler quand la fiche n'est plus affichée pour la montrer (fiche masquée en cours de modification).
+    var onError: (String) -> Void = { _ in }
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @State private var entry = RegisterEntry.empty()
@@ -24,7 +28,31 @@ struct TransactionInspector: View {
     enum Field: Hashable { case debit }
 
     private var locked: Bool { wasReconciled && !unlocked }
-    private var dirty: Bool { loaded != nil && original != nil && original != entry }
+    private var dirty: Bool {
+        guard loaded != nil, let original else { return false }
+        return entry.differs(from: original)
+    }
+
+    /// Résultat d'un enregistrement dans l'opération chargée.
+    private enum Outcome {
+        case saved
+        /// Saisie refusée (montant illisible…) : la fiche garde la saisie pour correction.
+        case failed(String)
+        /// Opération changée ailleurs de façon incompatible : la saisie est abandonnée.
+        case dropped(String)
+        /// Rien à enregistrer (opération supprimée).
+        case skipped
+
+        var message: String? {
+            switch self {
+            case .failed(let m), .dropped(let m): m
+            case .saved, .skipped: nil
+            }
+        }
+    }
+
+    /// Opération encore présente dans la base (pas supprimée entre-temps).
+    private static func isAlive(_ t: Transaction) -> Bool { t.modelContext != nil && !t.isDeleted }
 
     var body: some View {
         let p = theme.palette
@@ -34,7 +62,7 @@ struct TransactionInspector: View {
                 if dirty { Text("modifiée").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color) }
                 Spacer()
                 if wasReconciled {
-                    Toggle("Modifier quand même", isOn: $unlocked).font(theme.font(11))
+                    Toggle("Modifier quand même", isOn: unlockBinding).font(theme.font(11))
                         .help("Cette opération est rapprochée : la modifier peut fausser le rapprochement.")
                 }
             }
@@ -46,11 +74,62 @@ struct TransactionInspector: View {
         .themedSurface(.inspector)
         .onAppear { load(transaction) }
         .onChange(of: transaction?.uid) { _, _ in
-            let failure = (dirty ? loaded : nil).flatMap { persist(into: $0) }
+            let failure = autosave()
             load(transaction)
             error = failure
         }
-        .onChange(of: revision) { if !dirty { load(transaction) } }
+        .onChange(of: revision) { refresh() }
+        .onDisappear { if let failure = autosave() { onError(failure) } }
+    }
+
+    /// Reverrouiller une opération rapprochée abandonne les modifications en cours.
+    private var unlockBinding: Binding<Bool> {
+        Binding(get: { unlocked }, set: { value in
+            unlocked = value
+            if !value, let t = loaded {
+                if Self.isAlive(t) { load(t) } else { load(nil) }
+            }
+        })
+    }
+
+    /// Enregistrement automatique en quittant l'opération (autre sélection, fiche masquée). Jamais pour une
+    /// nouvelle opération, ni pour une opération verrouillée ou supprimée. Renvoie le message à afficher.
+    private func autosave() -> String? {
+        guard dirty, !locked, let t = loaded, Self.isAlive(t) else { return nil }
+        return persist(into: t).message
+    }
+
+    /// Le registre a été rechargé (pointage, ventilations, rapprochement…) : relit l'opération et, si la fiche est
+    /// modifiée, reporte la saisie sur l'état actuel au lieu de l'écraser plus tard.
+    private func refresh() {
+        // Nouvelle opération en cours de saisie : rien à relire, la saisie est conservée.
+        if loaded == nil && transaction == nil { return }
+        guard dirty, let t = loaded, let base = original, Self.isAlive(t) else {
+            // Simple relecture : le message affiché (ex. échec d'un enregistrement automatique) est conservé.
+            let kept = error
+            load(transaction)
+            error = kept
+            return
+        }
+        if t.status == .reconciled && !wasReconciled {
+            let name = t.payee
+            load(t)
+            error = "« \(name) » a été rapprochée ailleurs : modifications abandonnées."
+            return
+        }
+        let fresh = RegisterEntry.from(t, context: context)
+        guard fresh != base else { return }
+        guard let fresh, let rebased = RegisterEntry.rebase(edited: entry, original: base, fresh: fresh) else {
+            let name = t.payee
+            load(t)
+            error = "« \(name) » a été ventilée ailleurs : modifications abandonnées."
+            return
+        }
+        entry = rebased
+        original = fresh
+        let reconciled = t.status == .reconciled
+        if reconciled != wasReconciled { unlocked = false }
+        wasReconciled = reconciled
     }
 
     private var title: String {
@@ -99,11 +178,11 @@ struct TransactionInspector: View {
                 Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                 HStack {
                     if let t = loaded {
-                        Button("Ventiler…") { onEditSplits(t) }.buttonStyle(ThemedButtonStyle())
+                        Button("Ventiler…") { if !dirty || save() { onEditSplits(t) } }.buttonStyle(ThemedButtonStyle())
                     }
                     Spacer()
                     if dirty { Button("Annuler les modifications") { load(loaded) }.buttonStyle(ThemedButtonStyle()) }
-                    Button("Enregistrer", action: save)
+                    Button("Enregistrer") { save() }
                         .buttonStyle(ThemedButtonStyle(prominent: true))
                         .keyboardShortcut(.defaultAction)
                 }
@@ -159,34 +238,63 @@ struct TransactionInspector: View {
         }
     }
 
-    /// Enregistre les changements en cours dans `t` (opération que l'on quitte). Renvoie le message d'erreur éventuel (changements perdus).
-    private func persist(into t: Transaction) -> String? {
+    /// Enregistre la saisie dans `t`. Si l'opération a changé depuis son chargement, la saisie est d'abord reportée
+    /// sur son état actuel : on n'écrit jamais de champs périmés.
+    private func persist(into t: Transaction) -> Outcome {
+        guard Self.isAlive(t), let base = original else { return .skipped }
+        let name = t.payee
+        if t.status == .reconciled && !wasReconciled {
+            return .dropped("« \(name) » a été rapprochée ailleurs : modifications abandonnées.")
+        }
+        var toSave = entry
+        let fresh = RegisterEntry.from(t, context: context)
+        if fresh != base {
+            guard let rebased = RegisterEntry.rebase(edited: entry, original: base, fresh: fresh) else {
+                return .dropped("« \(name) » a été ventilée ailleurs : modifications abandonnées.")
+            }
+            toSave = rebased
+        }
         do {
-            let draft = try entry.draft(account: account, context: context)
+            let draft = try toSave.draft(account: t.account ?? account, context: context)
             try TransactionStore.update(t, with: draft, context: context, allowReconciledPeer: unlocked)
             onSaved(t.uid)
-            return nil
+            return .saved
         } catch {
-            return "Modifications de « \(t.payee) » non enregistrées : \(error.localizedDescription)"
+            return .failed("Modifications de « \(name) » non enregistrées : \(error.localizedDescription)")
         }
     }
 
-    private func save() {
+    /// « Enregistrer » / Entrée. Renvoie vrai si l'enregistrement a réussi.
+    @discardableResult
+    private func save() -> Bool {
+        if let t = loaded {
+            guard !locked else { return false }
+            switch persist(into: t) {
+            case .saved:
+                load(t)
+                return true
+            case .skipped:
+                load(nil)
+                return false
+            case .failed(let m):
+                error = m
+                return false
+            case .dropped(let m):
+                load(t)
+                error = m
+                return false
+            }
+        }
         do {
             let draft = try entry.draft(account: account, context: context)
-            if let t = loaded {
-                try TransactionStore.update(t, with: draft, context: context, allowReconciledPeer: unlocked)
-                original = entry
-                error = nil
-                onSaved(t.uid)
-            } else {
-                let t = try TransactionStore.create(draft, in: account, context: context)
-                entry = RegisterEntry.empty(date: entry.date)
-                error = nil
-                onSaved(t.uid)
-            }
+            let t = try TransactionStore.create(draft, in: account, context: context)
+            entry = RegisterEntry.empty(date: entry.date)
+            error = nil
+            onSaved(t.uid)
+            return true
         } catch {
             self.error = error.localizedDescription
+            return false
         }
     }
 }
