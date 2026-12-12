@@ -48,7 +48,12 @@ MacMoney/
   Models/Models.swift           AccountGroup, Account, Transaction, Split, Category, Payee
   Preferences/AppPreferences.swift  thème, apparence, densité, colonnes par compte, fiche, groupes repliés
   Theme/                        palettes (Livre coloré, Aqua, macOS), contraste, composants thémés
+  Bank/
+    JWT.swift                   jeton RS256 (clé PKCS#1/PKCS#8) ; clé dans le Trousseau
+    EnableBankingClient.swift   API Enable Banking (transport injectable)
+    BankStatement.swift         opérations bancaires → lignes d'import
   Services/
+    BankSync.swift              liaisons, autorisations, synchronisation vers « À valider »
     FixedChargeSource.swift     charges fixes : modèle → calcul, saisies
     ScheduleEngine.swift        échéances : opérations prévues, saisir, sauter, valider
     ReportSource.swift          rapports : ventilations hors virements, soldes, patrimoine
@@ -67,6 +72,7 @@ MacMoney/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
+    Bank/                       fenêtre Banques, configuration, relier un compte, retour macmoney://
     FixedCharges/               écran Charges fixes, fiche d'une charge, case du mois
     Schedules/                  écran Échéances et fiche d'une échéance
     Reports/                    écran Rapports, graphiques partagés, rapport mensuel PDF

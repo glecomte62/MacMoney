@@ -42,6 +42,26 @@ Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez v
   (« avant-suppression-compte ») est faite d'abord : si elle échoue, rien n'est supprimé.
 - Un compte caché n'apparaît pas, sauf si « Afficher les comptes cachés » est coché dans les Réglages.
 
+### Synchronisation bancaire (Enable Banking)
+
+Bouton **Banques** de la barre d'outils. Enable Banking relie Mac Money à votre banque (DSP2), gratuitement pour
+vos propres comptes.
+1. **Configuration** (une fois) : sur le portail Enable Banking, créez une application **Production**, clé
+   **générée par le navigateur** (fichier `<identifiant>.pem` téléchargé), adresse de retour
+   `macmoney://enablebanking` (bouton « Copier »). Si le portail la refuse, enregistrez une adresse https
+   (ex. `https://localhost/macmoney`) et mettez la même dans Mac Money. « Choisir la clé… » : la clé va dans le
+   Trousseau du Mac (jamais dans les données ni les sauvegardes de Mac Money) ; le fichier peut ensuite être
+   supprimé. Activez l'application sur le portail avec « Activate by linking accounts » (vos comptes KBC,
+   Crelan…), puis « Vérifier la configuration ».
+2. **Relier un compte…** : choisissez la banque, la page de la banque s'ouvre dans le navigateur ; après votre
+   accord, Mac Money reprend la main (ou collez l'adresse affichée par le navigateur). Associez chaque compte
+   bancaire à un compte Mac Money.
+3. **Synchroniser maintenant** : les nouvelles opérations arrivent dans « À valider » de chaque compte (90 jours
+   la première fois). Le solde de la banque est affiché à côté de celui de Mac Money (rouge s'ils diffèrent).
+
+L'autorisation de la banque dure jusqu'à 180 jours : Mac Money prévient 14 jours avant ; « Reconnecter… » la
+renouvelle. Les banques limitent souvent la consultation à quelques fois par jour.
+
 ### Charges fixes
 
 Barre latérale › **Charges fixes** : remplace la feuille FFMO.

@@ -57,6 +57,7 @@ struct MainWindow: View {
     @State private var dataVersion = 0
     @State private var editingAccount: Account?
     @State private var creatingAccount = false
+    @State private var showingBanks = false
     @State private var columns = NavigationSplitViewVisibility.all
 
     private var showsAccount: Bool { if case .account = destination { true } else { false } }
@@ -95,9 +96,8 @@ struct MainWindow: View {
                 Button { destination = .importer } label: { Label("Importer", systemImage: "tray.and.arrow.down.fill") }
             }
             ToolbarItem(id: "banques", placement: .primaryAction) {
-                Button {} label: { Label("Synchroniser les banques", systemImage: "arrow.triangle.2.circlepath") }
-                    .disabled(true)
-                    .help("Synchronisation bancaire : arrive à l'étape 2")
+                Button { showingBanks = true } label: { Label("Banques", systemImage: "arrow.triangle.2.circlepath") }
+                    .help("Synchroniser les comptes bancaires (Enable Banking)")
             }
             ToolbarItem(id: "compte", placement: .primaryAction, showsByDefault: false) {
                 Button { creatingAccount = true } label: { Label("Nouveau compte", systemImage: "folder.badge.plus") }
@@ -116,6 +116,9 @@ struct MainWindow: View {
         }
         .sheet(item: $editingAccount) { AccountEditorSheet(account: $0) }
         .sheet(isPresented: $creatingAccount) { AccountEditorSheet(account: nil) }
+        .sheet(isPresented: $showingBanks) { BanksSheet() }
+        // Retour de l'autorisation bancaire (macmoney://enablebanking?code=…) : ouvre « Banques » si besoin.
+        .onOpenURL { url in BankCallback.shared.url = url; showingBanks = true }
         // Menu « Opérations » : disponible seulement quand un compte est affiché.
         .focusedSceneValue(\.registerCommands, showsAccount ? commands : nil)
         // Le gestionnaire d'annulation peut ne pas être encore fourni à la première apparition : réessayé à chaque changement.
@@ -131,7 +134,7 @@ struct MainWindow: View {
     @ViewBuilder private var detail: some View {
         switch destination {
         case .home:
-            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled }, onOpenFixedCharges: { destination = .fixedCharges })
+            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled }, onOpenFixedCharges: { destination = .fixedCharges }, onOpenBanks: { showingBanks = true })
         case .account(let key):
             // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
             if let a = accounts.first(where: { !$0.isDeleted && $0.key == key }) {

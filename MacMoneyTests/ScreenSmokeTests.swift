@@ -258,4 +258,20 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ FixedChargeCellEditor(charge: c, year: 2026, month: 2, cell: nil, movement: nil) }, size: CGSize(width: 420, height: 220))
         renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
     }
+
+    func testBanksRender() throws {
+        let ctx = container.mainContext
+        let a = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Account>()).first)
+        let ok = BankLink(account: a, aspspName: "KBC", country: "BE", sessionID: "S", accountUID: "U1")
+        ok.label = "Compte fictif · BE00 0000 0000 0000"
+        ok.lastSync = Day.make(2026, 12, 10); ok.validUntil = Day.make(2027, 6, 1); ok.bankBalanceCents = 12_345
+        let ko = BankLink(account: a, aspspName: "Crelan", country: "BE", sessionID: "S2", accountUID: "U2")
+        ko.needsReconnect = true; ko.lastError = "L'autorisation de la banque a expiré : reconnectez le compte."
+        ctx.insert(ok); ctx.insert(ko)
+        try ctx.save()
+        renderInEveryTheme({ BanksSheet(assumeConfigured: true) }, size: CGSize(width: 720, height: 420))
+        renderInEveryTheme({ BanksSheet(assumeConfigured: false) }, size: CGSize(width: 720, height: 620))
+        renderInEveryTheme({ BankConnectSheet(reconnecting: nil, onLinked: { _ in }) }, size: CGSize(width: 620, height: 420))
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
+    }
 }

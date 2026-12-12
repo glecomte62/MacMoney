@@ -6,6 +6,8 @@ struct HomeView: View {
     var onOpenAccount: (String) -> Void
     var onOpenSchedules: () -> Void = {}
     var onOpenFixedCharges: () -> Void = {}
+    var onOpenBanks: () -> Void = {}
+    @Query(sort: \BankLink.createdAt) private var bankLinks: [BankLink]
     @Environment(\.modelContext) private var context
     @Query private var fixedCharges: [FixedCharge]
     @Query private var fixedChargeMonths: [FixedChargeMonth]
@@ -79,6 +81,9 @@ struct HomeView: View {
                     .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
                 UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
                     .frame(maxWidth: 560)
+                if !bankLinks.isEmpty {
+                    BanksHomeCard(links: bankLinks, onOpen: onOpenBanks).frame(maxWidth: 560)
+                }
                 if !fixedCharges.isEmpty, let r = try? FixedChargeSource.compute(year: Calendar.current.component(.year, from: Date()), context: context) {
                     FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges).frame(maxWidth: 560)
                 }
@@ -191,6 +196,38 @@ struct FixedChargesHomeCard: View {
                         Text("Payé \(Money.format(s.paid, currency: true))").monospacedDigit()
                         Text("sur \(Money.format(s.toPay, currency: true))").monospacedDigit().foregroundStyle(p.registerSecondaryText.color)
                     }
+                    Image(systemName: "chevron.right").foregroundStyle(p.registerSecondaryText.color)
+                }
+                .font(theme.font(12)).foregroundStyle(p.registerText.color)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Accueil : comptes reliés à leur banque, dernière synchronisation et autorisations à renouveler.
+struct BanksHomeCard: View {
+    var links: [BankLink]
+    var onOpen: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let expired = links.filter { BankSync.consent($0) == .expired }.count
+        let soon = links.filter { if case .expiresSoon = BankSync.consent($0) { true } else { false } }.count
+        let last = links.compactMap(\.lastSync).max()
+        Button(action: onOpen) {
+            ReportCard(title: "Banques") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(links.count) compte(s) relié(s)" + (last.map { " · synchronisé le \(Day.format($0))" } ?? " · jamais synchronisé"))
+                        if expired > 0 {
+                            Text("\(expired) autorisation(s) expirée(s) : reconnectez").foregroundStyle(p.debit.color)
+                        } else if soon > 0 {
+                            Text("\(soon) autorisation(s) à renouveler bientôt").foregroundStyle(Color(red: 0.80, green: 0.55, blue: 0.05))
+                        }
+                    }
+                    Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(p.registerSecondaryText.color)
                 }
                 .font(theme.font(12)).foregroundStyle(p.registerText.color)

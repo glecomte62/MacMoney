@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.8"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "2.9"
+    CURRENT_PROJECT_VERSION: "14"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""
@@ -23,6 +23,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: fr.glecomte.MacMoney
         PRODUCT_NAME: MacMoney
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: MacMoney/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: "Mac Money 2026"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.finance
         INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Guillaume LECOMTE"

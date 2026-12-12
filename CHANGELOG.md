@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 2.9 — décembre 2026 — Synchronisation bancaire (Enable Banking)
+
+- bouton **Banques** de la barre d'outils : assistant de configuration (application Enable Banking, clé privée
+  rangée dans le Trousseau, adresse de retour `macmoney://enablebanking`, vérification) ;
+- **Relier un compte…** : choix de la banque (Belgique), autorisation dans le navigateur, retour automatique ou
+  adresse collée, association des comptes bancaires aux comptes Mac Money (IBAN reconnu si le numéro est saisi) ;
+- **Synchroniser maintenant** : opérations comptabilisées des 90 derniers jours la première fois, puis depuis la
+  dernière synchronisation, envoyées dans « À valider » (doublons, règles, rapprochement) ; solde de la banque
+  comparé à celui de Mac Money ; sauvegarde avant ;
+- autorisation : date de fin affichée, alerte 14 jours avant, « Reconnecter… » ; « Délier… » retire
+  l'autorisation ; accueil : cadre « Banques ».
+
 ## 2.8 — décembre 2026 — Charges fixes (remplace FFMO)
 
 - écran **Charges fixes** : charges mensuelles et annuelles (un ou plusieurs mois de paiement), **montant à
