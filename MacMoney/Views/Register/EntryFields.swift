@@ -55,7 +55,7 @@ struct PayeeField: View {
             .overlay(Rectangle().strokeBorder(theme.palette.fieldBorder.color))
             .shadow(radius: 4)
             .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.top) { $0[.bottom] }
+            .modifier(AboveField())
         }
     }
 
@@ -105,6 +105,8 @@ struct CategoryField: View {
     @Query(sort: \Category.name) private var categories: [Category]
     @Query(sort: \Account.name) private var accounts: [Account]
     @Environment(\.theme) private var theme
+    /// Tests de rendu : affiche la liste sans focus.
+    var previewSuggestions = false
     @State private var showSuggestions = false
     @State private var highlighted = -1
     @State private var suppressNextChange = false
@@ -190,7 +192,7 @@ struct CategoryField: View {
     }
 
     @ViewBuilder private var list: some View {
-        if showSuggestions {
+        if showSuggestions || (previewSuggestions && !suggestions.isEmpty) {
             let items = Array(suggestions.prefix(8))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, path in
@@ -214,7 +216,7 @@ struct CategoryField: View {
             .overlay(Rectangle().strokeBorder(theme.palette.fieldBorder.color))
             .shadow(radius: 4)
             .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.top) { $0[.bottom] }
+            .modifier(AboveField())
         }
     }
 
@@ -268,5 +270,23 @@ struct CategoryMenuLabel: View {
         guard let image = base.withSymbolConfiguration(config) else { return nil }
         image.isTemplate = colorHex == nil
         return image
+    }
+}
+
+/// Place une liste de suggestions juste au-dessus du champ qui la porte (overlay aligné en haut) : sa hauteur est
+/// mesurée puis la liste est remontée d'autant. Au-dessus, elle recouvre les lignes précédentes de la fiche, dessinées
+/// avant elle (vers le bas, les champs suivants passeraient par-dessus).
+struct AboveField: ViewModifier {
+    @State private var height: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { height = g.size.height }
+                    .onChange(of: g.size.height) { height = g.size.height }
+            })
+            .offset(y: -height - 2)
+            .opacity(height == 0 ? 0 : 1)
     }
 }

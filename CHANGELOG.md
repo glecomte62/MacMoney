@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.5.2 — décembre 2026
+
+- suggestions des champs Catégorie et Bénéficiaire : la liste s'ouvre bien au-dessus du champ, sans être
+  recouverte par les champs suivants.
+
 ## 2.5.1 — décembre 2026
 
 - saisie d'une opération : le champ Catégorie **propose les catégories pendant la frappe** (sans casse ni
