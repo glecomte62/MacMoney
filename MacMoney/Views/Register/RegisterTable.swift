@@ -1,0 +1,90 @@
+import SwiftUI
+
+/// Registre : colonnes affichables, déplaçables et redimensionnables (clic droit sur l'en-tête),
+/// réglages mémorisés par compte via `customization`.
+struct RegisterTable: View {
+    var rows: [RegisterRowData]
+    @Binding var selection: UUID?
+    @Binding var sortOrder: [KeyPathComparator<RegisterRowData>]
+    @Binding var customization: TableColumnCustomization<RegisterRowData>
+    var onToggleCleared: (UUID) -> Void
+    var onDelete: (UUID) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $customization) {
+            Group {
+                TableColumn("Date", value: \.date) { text(Day.format($0.date), $0) }
+                    .width(min: 56, ideal: 66, max: 90).customizationID("date")
+                TableColumn("Valeur") { text($0.valueDate.map(Day.format) ?? "", $0) }
+                    .width(min: 56, ideal: 66, max: 90).customizationID("valueDate").defaultVisibility(.hidden)
+                TableColumn("N°", value: \.number) { text($0.number, $0) }
+                    .width(min: 30, ideal: 60, max: 120).customizationID("number")
+                TableColumn("Bénéficiaire", value: \.payee) { text($0.payee, $0) }
+                    .width(min: 120, ideal: 220).customizationID("payee")
+                TableColumn("Catégorie", value: \.category) { text($0.category, $0, color: theme.palette.registerSecondaryText) }
+                    .width(min: 100, ideal: 190).customizationID("category")
+            }
+            Group {
+                TableColumn("Mémo", value: \.memo) { text($0.memo, $0, color: theme.palette.registerSecondaryText) }
+                    .width(min: 60, ideal: 160).customizationID("memo")
+                TableColumn("Débit", value: \.amountCents) { r in
+                    amount(r.amountCents < 0 ? Money.format(-r.amountCents) : "", theme.palette.debit, r)
+                }
+                .width(min: 60, ideal: 84, max: 120).customizationID("debit")
+                TableColumn("Crédit", value: \.amountCents) { r in
+                    amount(r.amountCents > 0 ? Money.format(r.amountCents) : "", theme.palette.credit, r)
+                }
+                .width(min: 60, ideal: 84, max: 120).customizationID("credit")
+                TableColumn("Montant", value: \.amountCents) { r in
+                    amount(Money.format(r.amountCents), r.amountCents < 0 ? theme.palette.debit : theme.palette.credit, r)
+                }
+                .width(min: 60, ideal: 90, max: 130).customizationID("amount").defaultVisibility(.hidden)
+                TableColumn("✓") { r in statusButton(r) }
+                .width(26).customizationID("status")
+                TableColumn("Solde", value: \.balanceCents) { r in
+                    amount(Money.format(r.balanceCents), r.balanceCents < 0 ? theme.palette.debit : theme.palette.registerText, r)
+                }
+                .width(min: 70, ideal: 96, max: 130).customizationID("balance")
+            }
+        }
+        .font(theme.bodyFont)
+        .alternatingRowBackgrounds(theme.alternatingRows ? .enabled : .disabled)
+        .scrollContentBackground(.hidden)
+        .background(PaperBackground())
+        .contextMenu(forSelectionType: UUID.self) { ids in
+            if let id = ids.first {
+                Button("Pointer / dépointer") { onToggleCleared(id) }
+                Divider()
+                Button("Supprimer…", role: .destructive) { onDelete(id) }
+            }
+        }
+    }
+
+    private func statusButton(_ r: RegisterRowData) -> some View {
+        let none = r.status == .none
+        let color: Color = (none ? theme.palette.registerSecondaryText : theme.palette.credit).color
+        let help: String = r.status == .reconciled ? "Rapprochée" : (r.status == .cleared ? "Pointée : cliquer pour dépointer" : "Cliquer pour pointer")
+        return Button { onToggleCleared(r.id) } label: {
+            Text(none ? "·" : r.status.mark)
+                .font(theme.font(12, weight: .bold))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private func text(_ s: String, _ r: RegisterRowData, color: UInt32? = nil) -> some View {
+        Text(s).lineLimit(1)
+            .foregroundStyle((color ?? theme.palette.registerText).color.opacity(r.isPlanned ? 0.55 : 1))
+            .padding(.vertical, theme.rowPadding)
+    }
+
+    private func amount(_ s: String, _ color: UInt32, _ r: RegisterRowData) -> some View {
+        Text(s).monospacedDigit().lineLimit(1)
+            .foregroundStyle(color.color.opacity(r.isPlanned ? 0.55 : 1))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.vertical, theme.rowPadding)
+    }
+}

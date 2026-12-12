@@ -42,4 +42,21 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
                            size: CGSize(width: 260, height: 600))
     }
+
+    func testRegisterTableAndFieldsRender() {
+        let model = RegisterModel()
+        model.reload(account: firstAccount, context: container.mainContext)
+        let rows = model.rows
+        let account = firstAccount
+        renderInEveryTheme({
+            VStack {
+                RegisterTable(rows: rows, selection: .constant(nil), sortOrder: .constant([KeyPathComparator(\RegisterRowData.order)]),
+                              customization: .constant(TableColumnCustomization()), onToggleCleared: { _ in }, onDelete: { _ in })
+                HStack {
+                    PayeeField(text: .constant("Boul"), onChoose: { _ in })
+                    CategoryField(text: .constant("Alimentation"), excluding: account)
+                }
+            }
+        })
+    }
 }
