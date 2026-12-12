@@ -28,4 +28,10 @@ final class CategoryPathTests: XCTestCase {
         _ = try CategoryPath.resolve("Loisirs › Cinéma", in: ctx, create: true)
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<MacMoney.Category>()), 4)
     }
+
+    func testNormalizedKey() {
+        XCTAssertEqual(CategoryPath.normalizedKey("Maison › Énergie"), CategoryPath.normalizedKey("maison:energie"))
+        XCTAssertEqual(CategoryPath.normalizedKey(" Maison :  Énergie "), CategoryPath.normalizedKey("MAISON › ÉNERGIE"))
+        XCTAssertNotEqual(CategoryPath.normalizedKey("Maison"), CategoryPath.normalizedKey("Maison › Énergie"))
+    }
 }

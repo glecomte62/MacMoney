@@ -14,6 +14,11 @@ enum CategoryPath {
             .filter { !$0.isEmpty }
     }
 
+    /// Clé de comparaison d'un chemin, quelle que soit la façon de l'écrire (« › » ou « : », casse, accents).
+    static func normalizedKey(_ path: String) -> String {
+        components(path).map(key).joined(separator: "›")
+    }
+
     /// Trouve la catégorie du chemin (insensible à la casse et aux accents) ; la crée si demandé.
     @MainActor
     static func resolve(_ path: String, in context: ModelContext, create: Bool) throws -> Category? {
