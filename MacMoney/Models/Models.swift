@@ -127,6 +127,11 @@ enum CategoryKind: String, Codable { case expense, income }
 
     var pendingCount: Int { pendingTransactions.filter { $0.state == .pending }.count }
 
+    /// Échéances du compte ; supprimées avec lui.
+    @Relationship(deleteRule: .cascade, inverse: \ScheduledTransaction.account) var schedules: [ScheduledTransaction] = []
+    /// Ventilations d'échéances d'autres comptes qui virent vers celui-ci.
+    @Relationship(deleteRule: .nullify, inverse: \ScheduledSplit.transferAccount) var incomingScheduledSplits: [ScheduledSplit] = []
+
     var kind: AccountKind {
         get { AccountKind(rawValue: kindRaw) ?? .other }
         set { kindRaw = newValue.rawValue }
@@ -417,9 +422,78 @@ enum PendingOrigin: String { case file, bank }
     }
 }
 
+/// Échéance : opération récurrente qui crée ses opérations prévues à l'avance.
+@Model final class ScheduledTransaction {
+    var uid: UUID = UUID()
+    var account: Account?
+    var payee: String = ""
+    var memo: String = ""
+    var number: String = ""
+    var method: String = ""
+    var firstDate: Date = Date(timeIntervalSince1970: 0)
+    var unitRaw: String = RecurrenceUnit.month.rawValue
+    /// Tous les `every` unités ; 0 = une seule fois.
+    var every: Int = 1
+    /// Nombre total d'occurrences ; nil = sans fin.
+    var count: Int?
+    /// Rang de la prochaine occurrence à créer.
+    var nextIndex: Int = 0
+    var sourceID: String?
+    @Relationship(deleteRule: .cascade, inverse: \ScheduledSplit.schedule) var splits: [ScheduledSplit] = []
+
+    init(account: Account?, payee: String, firstDate: Date) {
+        self.account = account
+        self.payee = payee
+        self.firstDate = Day.normalize(firstDate)
+    }
+
+    var unit: RecurrenceUnit {
+        get { RecurrenceUnit(rawValue: unitRaw) ?? .month }
+        set { unitRaw = newValue.rawValue }
+    }
+
+    var recurrence: Recurrence { Recurrence(first: firstDate, unit: unit, every: every, count: count) }
+    var orderedSplits: [ScheduledSplit] { splits.sorted { $0.order < $1.order } }
+    var amountCents: Int { splits.reduce(0) { $0 + $1.amountCents } }
+    var isFinished: Bool { recurrence.isFinished(next: nextIndex) }
+    /// Compte en face si l'échéance est un virement.
+    var transferAccount: Account? { splits.lazy.compactMap(\.transferAccount).first }
+
+    /// Remplace les ventilations (l'échéance doit être dans un contexte).
+    func setSplits(_ parts: [(amountCents: Int, category: Category?, transfer: Account?, memo: String)]) {
+        let context = modelContext
+        for x in splits { context?.delete(x) }
+        splits = []
+        for (i, p) in parts.enumerated() {
+            let x = ScheduledSplit(amountCents: p.amountCents, category: p.transfer == nil ? p.category : nil, memo: p.memo, order: i)
+            context?.insert(x)
+            x.transferAccount = p.transfer
+            x.schedule = self
+            splits.append(x)
+        }
+    }
+}
+
+@Model final class ScheduledSplit {
+    var amountCents: Int
+    var category: Category?
+    var transferAccount: Account?
+    var memo: String
+    var order: Int
+    var schedule: ScheduledTransaction?
+
+    init(amountCents: Int, category: Category?, memo: String, order: Int) {
+        self.amountCents = amountCents
+        self.category = category
+        self.memo = memo
+        self.order = order
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
         LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
+        ScheduledTransaction.self, ScheduledSplit.self,
     ]
 }

@@ -85,6 +85,43 @@ enum TransactionStore {
         }
     }
 
+typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Account?, memo: String)
+
+    /// Opération créée par une échéance (prévue ou réelle), éventuellement ventilée ; la première ventilation vers
+    /// un autre compte crée l'opération en face (même état prévu).
+    static func createGenerated(date: Date, payee: String, memo: String, number: String, method: String,
+                                parts: [GeneratedPart], in account: Account, planned: Bool, sourceID: String?,
+                                context: ModelContext) throws -> Transaction {
+        do {
+            let day = Day.normalize(date)
+            let t = Transaction(account: account, date: day, payee: payee)
+            context.insert(t)
+            t.sortIndex = try nextSortIndex(account: account, date: day, excluding: t.uid, context: context)
+            t.memo = memo; t.number = number; t.method = method
+            t.isPlanned = planned
+            t.sourceID = sourceID
+            t.setSplits(parts.map { ($0.amountCents, $0.transfer == nil ? $0.category : nil, $0.memo) })
+            for (split, part) in zip(t.orderedSplits, parts) { split.transferAccount = part.transfer }
+            if let other = parts.lazy.compactMap(\.transfer).first, other.persistentModelID != account.persistentModelID {
+                let amount = parts.filter { $0.transfer?.persistentModelID == other.persistentModelID }.reduce(0) { $0 + $1.amountCents }
+                let group = UUID()
+                t.transferGroupID = group
+                let peer = Transaction(account: other, date: day, payee: payee)
+                context.insert(peer)
+                peer.sortIndex = try nextSortIndex(account: other, date: day, excluding: peer.uid, context: context)
+                peer.transferGroupID = group
+                peer.memo = memo; peer.method = method
+                peer.isPlanned = planned
+                peer.setSplits([(-amount, nil, "")])
+            }
+            try context.save()
+            return t
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     static func update(_ t: Transaction, with original: TransactionDraft, context: ModelContext,
                        allowReconciledPeer: Bool = false) throws {
         if let account = t.account { try validate(original, account: account) }
