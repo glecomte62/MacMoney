@@ -11,6 +11,7 @@ struct MacMoneyApp: App {
             if Self.isRunningTests { Text("Tests") } else { RootView().themed(prefs) }
         }
         .defaultSize(width: 1280, height: 820)
+        .commands { RegisterMenuCommands() }
         Settings {
             AppearanceSettingsView().themed(prefs)
         }

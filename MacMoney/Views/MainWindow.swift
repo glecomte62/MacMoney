@@ -75,13 +75,12 @@ struct MainWindow: View {
                     .help("Afficher ou masquer la barre latérale")
             }
             ToolbarItem(id: "nouvelle", placement: .primaryAction) {
+                // Raccourcis portés par le menu « Opérations » : ils restent actifs si le bouton est retiré.
                 Button { commands.newTransaction += 1 } label: { Label("Nouvelle opération", systemImage: "plus.circle.fill") }
-                    .keyboardShortcut("n", modifiers: .command)
                     .disabled(!showsAccount)
             }
             ToolbarItem(id: "pointer", placement: .primaryAction) {
                 Button { commands.toggleCleared += 1 } label: { Label("Pointer", systemImage: "checkmark.circle") }
-                    .keyboardShortcut("k", modifiers: .command)
                     .disabled(!showsAccount)
             }
             ToolbarItem(id: "rapprocher", placement: .primaryAction) {
@@ -113,9 +112,12 @@ struct MainWindow: View {
         }
         .sheet(item: $editingAccount) { AccountEditorSheet(account: $0) }
         .sheet(isPresented: $creatingAccount) { AccountEditorSheet(account: nil) }
-        .onAppear { context.undoManager = undoManager }
+        // Menu « Opérations » : disponible seulement quand un compte est affiché.
+        .focusedSceneValue(\.registerCommands, showsAccount ? commands : nil)
+        // Le gestionnaire d'annulation peut ne pas être encore fourni à la première apparition : réessayé à chaque changement.
+        .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { context.undoManager = undoManager }
         // Compte affiché supprimé : retour à l'accueil plutôt qu'un écran sur un objet disparu.
-        .onChange(of: accounts.map(\.key)) { _, keys in
+        .onChange(of: accounts.filter { !$0.isDeleted }.map(\.key)) { _, keys in
             if case .account(let key) = destination, !keys.contains(key) { destination = .home }
         }
     }
@@ -126,7 +128,7 @@ struct MainWindow: View {
             HomeView(onOpenAccount: { destination = .account($0) })
         case .account(let key):
             // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
-            if let a = accounts.first(where: { $0.key == key && !$0.isDeleted }) {
+            if let a = accounts.first(where: { !$0.isDeleted && $0.key == key }) {
                 AccountDetailView(account: a, commands: commands).id(a.key)
             } else {
                 ContentUnavailableView("Compte introuvable", systemImage: "questionmark.folder")
