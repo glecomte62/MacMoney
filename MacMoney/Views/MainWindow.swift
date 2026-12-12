@@ -53,18 +53,27 @@ struct MainWindow: View {
     @State private var dataVersion = 0
     @State private var editingAccount: Account?
     @State private var creatingAccount = false
+    @State private var columns = NavigationSplitViewVisibility.all
 
     private var showsAccount: Bool { if case .account = destination { true } else { false } }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             SidebarView(destination: $destination, onEditAccount: { editingAccount = $0 }, onNewAccount: { creatingAccount = true })
                 .id(dataVersion)
                 .navigationSplitViewColumnWidth(min: 210, ideal: 260, max: 380)
+                // Bouton système remplacé (ci-dessous) : le sien garde un fond clair illisible sur une barre sombre.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             detail.id(dataVersion)
         }
         .toolbar(id: "main") {
+            ToolbarItem(id: "colonne", placement: .navigation) {
+                Button {
+                    withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+                } label: { Label("Afficher ou masquer la barre latérale", systemImage: "sidebar.left") }
+                    .help("Afficher ou masquer la barre latérale")
+            }
             ToolbarItem(id: "nouvelle", placement: .primaryAction) {
                 Button { commands.newTransaction += 1 } label: { Label("Nouvelle opération", systemImage: "plus.circle.fill") }
                     .keyboardShortcut("n", modifiers: .command)
@@ -94,6 +103,7 @@ struct MainWindow: View {
         .toolbarBackground(theme.toolbarGradient, for: .windowToolbar)
         .toolbarBackground(.visible, for: .windowToolbar)
         .toolbarColorScheme(theme.palette.toolbarIsDark ? .dark : .light, for: .windowToolbar)
+        .background(TitlebarAppearance(dark: theme.palette.toolbarIsDark))
         .safeAreaInset(edge: .top, spacing: 0) {
             if let backupWarning {
                 Text(backupWarning).font(theme.font(11)).foregroundStyle(theme.palette.debit.color)
@@ -126,6 +136,27 @@ struct MainWindow: View {
         default:
             ContentUnavailableView(destination.title, systemImage: destination.symbol,
                                    description: Text("Arrive dans une prochaine étape."))
+        }
+    }
+}
+
+/// Sur macOS, `toolbarColorScheme` est sans effet : le titre et les boutons « verre » de la barre d'outils suivent
+/// l'apparence de la fenêtre (titre sombre, verre pâle sur la barre brune du Livre coloré). On donne donc à la seule
+/// barre de titre (qui contient la barre d'outils) l'apparence claire ou sombre qui contraste avec le dégradé du
+/// thème ; le contenu de la fenêtre garde l'apparence de l'application. Réappliqué à chaque changement de thème.
+private struct TitlebarAppearance: NSViewRepresentable {
+    var dark: Bool
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        let dark = dark
+        // La fenêtre n'est connue qu'une fois la vue installée.
+        DispatchQueue.main.async {
+            guard let titlebar = view.window?.standardWindowButton(.closeButton)?.superview else { return }
+            let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            titlebar.appearance = appearance
+            titlebar.superview?.appearance = appearance
         }
     }
 }
