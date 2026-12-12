@@ -1,6 +1,6 @@
 import SwiftData
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 @MainActor
 final class AccountStoreTests: XCTestCase {

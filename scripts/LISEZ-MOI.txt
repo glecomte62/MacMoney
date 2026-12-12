@@ -1,6 +1,8 @@
-Comptes 95 — comptes personnels
+Mac Money 2026 — comptes personnels
 Créé par Guillaume LECOMTE
 
-Installation : glisser Comptes95 dans le dossier Applications.
+Installation : glisser MacMoney dans le dossier Applications.
 Premier lancement : clic droit sur l'app > Ouvrir (app non signée).
-Les données sont dans Documents/COMPTES/Comptes95 (iCloud Drive).
+Les données sont dans Documents/COMPTES/MacMoney (iCloud Drive).
+Au premier lancement, la base de Comptes 95 (Documents/COMPTES/Comptes95) est copiée ;
+l'ancien dossier n'est jamais supprimé.

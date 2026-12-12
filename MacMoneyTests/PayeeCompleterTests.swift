@@ -1,5 +1,5 @@
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 final class PayeeCompleterTests: XCTestCase {
     let names: [(String, Int)] = [("Supermarché du coin", 40), ("Superette", 3), ("Garage Martin", 5),

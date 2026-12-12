@@ -1,8 +1,8 @@
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 final class SmokeTests: XCTestCase {
     func testRunsUnderTests() {
-        XCTAssertTrue(Comptes95App.isRunningTests)
+        XCTAssertTrue(MacMoneyApp.isRunningTests)
     }
 }

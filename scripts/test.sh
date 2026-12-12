@@ -3,9 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 xcodegen generate --quiet
 xcodebuild test \
-  -project Comptes95.xcodeproj \
-  -scheme Comptes95 \
+  -project MacMoney.xcodeproj \
+  -scheme MacMoney \
   -destination 'platform=macOS' \
-  -derivedDataPath "$HOME/Library/Developer/Xcode/DerivedData/Comptes95-cli" \
+  -derivedDataPath "$HOME/Library/Developer/Xcode/DerivedData/MacMoney-cli" \
   -quiet "$@"
 echo "TESTS OK"

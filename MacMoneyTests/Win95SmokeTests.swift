@@ -1,6 +1,6 @@
 import SwiftUI
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 @MainActor
 final class Win95SmokeTests: XCTestCase {

@@ -1,7 +1,7 @@
 import SQLite3
 import SwiftData
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 final class BackupTests: XCTestCase {
     var dir: URL!

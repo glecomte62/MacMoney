@@ -2,11 +2,11 @@ import SwiftData
 import SwiftUI
 
 @main
-struct Comptes95App: App {
+struct MacMoneyApp: App {
     static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     var body: some Scene {
-        Window("Comptes 95", id: "main") {
+        Window("Mac Money 2026", id: "main") {
             if Self.isRunningTests { Text("Tests") } else { RootView() }
         }
         .defaultSize(width: 1280, height: 820)

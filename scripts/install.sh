@@ -1,11 +1,11 @@
 #!/bin/zsh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-osascript -e 'quit app "Comptes95"' 2>/dev/null || true
+osascript -e 'quit app "MacMoney"' 2>/dev/null || true
 CONFIGURATION=Release scripts/build.sh
-APP="$HOME/Library/Developer/Xcode/DerivedData/Comptes95-cli/Build/Products/Release/Comptes95.app"
-rm -rf "/Applications/Comptes95.app"
+APP="$HOME/Library/Developer/Xcode/DerivedData/MacMoney-cli/Build/Products/Release/MacMoney.app"
+rm -rf "/Applications/MacMoney.app"
 cp -R "$APP" "/Applications/"
-touch "/Applications/Comptes95.app"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Comptes95.app" || true
-echo "Installé : /Applications/Comptes95.app"
+touch "/Applications/MacMoney.app"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/MacMoney.app" || true
+echo "Installé : /Applications/MacMoney.app"

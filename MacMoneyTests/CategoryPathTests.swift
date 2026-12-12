@@ -1,6 +1,6 @@
 import SwiftData
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 @MainActor
 final class CategoryPathTests: XCTestCase {
@@ -23,9 +23,9 @@ final class CategoryPathTests: XCTestCase {
         XCTAssertNil(try CategoryPath.resolve("Loisirs", in: ctx, create: false))
         let created = try XCTUnwrap(CategoryPath.resolve("Loisirs › Cinéma", in: ctx, create: true))
         XCTAssertEqual(created.path, "Loisirs › Cinéma")
-        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Comptes95.Category>()), 4)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<MacMoney.Category>()), 4)
         // pas de doublon au second appel
         _ = try CategoryPath.resolve("Loisirs › Cinéma", in: ctx, create: true)
-        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Comptes95.Category>()), 4)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<MacMoney.Category>()), 4)
     }
 }

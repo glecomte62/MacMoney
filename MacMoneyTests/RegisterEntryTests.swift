@@ -1,6 +1,6 @@
 import SwiftData
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 @MainActor
 final class RegisterEntryTests: XCTestCase {
@@ -27,7 +27,7 @@ final class RegisterEntryTests: XCTestCase {
         XCTAssertEqual(d.amountCents, -8420)
         XCTAssertNil(d.splits.first?.category)                       // pas encore créée
         XCTAssertEqual(d.pendingCategoryPath, "Alimentation")
-        XCTAssertTrue(try ctx.fetch(FetchDescriptor<Comptes95.Category>()).isEmpty)
+        XCTAssertTrue(try ctx.fetch(FetchDescriptor<MacMoney.Category>()).isEmpty)
         let t = try TransactionStore.create(d, in: main, context: ctx)
         XCTAssertEqual(t.orderedSplits.first?.category?.name, "Alimentation")   // créée à l'enregistrement
         XCTAssertNil(d.transferAccount)

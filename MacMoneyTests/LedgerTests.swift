@@ -1,5 +1,5 @@
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 final class LedgerTests: XCTestCase {
     typealias E = Ledger.Entry

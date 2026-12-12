@@ -1,13 +1,13 @@
 import SwiftData
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 @MainActor
 final class TransactionStoreTests: XCTestCase {
     var ctx: ModelContext!
     var main: Account!
     var savings: Account!
-    var food: Comptes95.Category!
+    var food: MacMoney.Category!
 
     override func setUp() async throws {
         let container = try ModelContainer(for: Schema(SchemaModels.all),
@@ -15,11 +15,11 @@ final class TransactionStoreTests: XCTestCase {
         ctx = ModelContext(container)
         main = Account(name: "Courant fictif", kind: .checking); ctx.insert(main)
         savings = Account(name: "Épargne fictive", kind: .savings); ctx.insert(savings)
-        food = Comptes95.Category(name: "Alimentation"); ctx.insert(food)
+        food = MacMoney.Category(name: "Alimentation"); ctx.insert(food)
         try ctx.save()
     }
 
-    func draft(_ amount: Int, category: Comptes95.Category? = nil, transferTo: Account? = nil) -> TransactionDraft {
+    func draft(_ amount: Int, category: MacMoney.Category? = nil, transferTo: Account? = nil) -> TransactionDraft {
         TransactionDraft(date: Day.make(2026, 12, 2), payee: "Supermarché", number: "", method: "CB", memo: "",
                          status: .none, splits: [.init(amountCents: amount, category: category, memo: "")],
                          transferAccount: transferTo)

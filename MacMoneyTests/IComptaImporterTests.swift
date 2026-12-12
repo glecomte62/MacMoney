@@ -1,6 +1,6 @@
 import SwiftData
 import XCTest
-@testable import Comptes95
+@testable import MacMoney
 
 @MainActor
 final class IComptaImporterTests: XCTestCase {
@@ -52,9 +52,9 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertEqual(accounts[0].number, "BE00 0000 0000 0000")
         XCTAssertTrue(accounts[2].hidden)
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 7)
-        let energy = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Comptes95.Category>()).first { $0.name == "Énergie" })
+        let energy = try XCTUnwrap(try ctx.fetch(FetchDescriptor<MacMoney.Category>()).first { $0.name == "Énergie" })
         XCTAssertEqual(energy.path, "Maison › Énergie")
-        XCTAssertEqual(try ctx.fetch(FetchDescriptor<Comptes95.Category>()).first { $0.name == "Revenus" }?.kind, .income)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<MacMoney.Category>()).first { $0.name == "Revenus" }?.kind, .income)
     }
 
     func testAmountsStatusesAndSplits() throws {
@@ -352,7 +352,7 @@ final class IComptaImporterTests: XCTestCase {
     }
 
     func testNotEmptyWhenOnlyCategoriesOrPayeesExist() throws {
-        ctx.insert(Comptes95.Category(name: "Seule", kind: .expense))
+        ctx.insert(MacMoney.Category(name: "Seule", kind: .expense))
         try ctx.save()
         XCTAssertThrowsError(try importNow()) { XCTAssertEqual($0 as? IComptaImporter.ImportError, .notEmpty) }
 
@@ -366,12 +366,12 @@ final class IComptaImporterTests: XCTestCase {
 
     func testReplaceRemovesOldCategoriesAndPayees() throws {
         _ = try importNow()
-        ctx.insert(Comptes95.Category(name: "Orpheline", kind: .expense))
+        ctx.insert(MacMoney.Category(name: "Orpheline", kind: .expense))
         ctx.insert(Payee(name: "Orphelin"))
         try ctx.save()
         let r = try importNow(replace: true)
         XCTAssertTrue(r.isConsistent)
-        let cats = try ctx.fetch(FetchDescriptor<Comptes95.Category>())
+        let cats = try ctx.fetch(FetchDescriptor<MacMoney.Category>())
         XCTAssertFalse(cats.contains { $0.name == "Orpheline" })
         XCTAssertEqual(cats.count, 4)
         let payees = try ctx.fetch(FetchDescriptor<Payee>())
