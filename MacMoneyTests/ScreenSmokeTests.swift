@@ -92,4 +92,16 @@ final class ScreenSmokeTests: XCTestCase {
                            size: CGSize(width: 1280, height: 800))
         renderInEveryTheme({ AppearanceSettingsView() }, size: CGSize(width: 520, height: 420))
     }
+
+    func testLoanTermsSheetRenders() {
+        let ctx = container.mainContext
+        let loan = Account(name: "Prêt fictif", kind: .loan, order: 2); ctx.insert(loan)
+        try! ctx.save()
+        renderInEveryTheme({ LoanTermsSheet(account: loan) }, size: CGSize(width: 520, height: 520))
+        ctx.insert(LoanTerms(account: loan, parameters: LoanParameters(
+            principalCents: 300_000, annualRateMillis: 12_000, months: 3, firstDueDate: Day.make(2027, 1, 15),
+            offerPaymentCents: 102_007)))
+        try! ctx.save()
+        renderInEveryTheme({ LoanTermsSheet(account: loan) }, size: CGSize(width: 520, height: 520))
+    }
 }
