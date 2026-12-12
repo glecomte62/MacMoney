@@ -9,6 +9,10 @@ struct RegisterEntry: Equatable {
     var memo: String
     var debit: String
     var credit: String
+    var status: TransactionStatus = .none
+    var method: String = ""
+    /// Mémo de l'unique ventilation (conservé à la modification).
+    var splitMemo: String = ""
 
     enum EntryError: Error, Equatable, LocalizedError {
         case missingAmount, zeroAmount, bothAmounts, invalidAmount, unknownAccount, transferToSelf
@@ -59,8 +63,30 @@ struct RegisterEntry: Equatable {
             if category == nil, !CategoryPath.components(self.category).isEmpty { pending = self.category }
         }
         return TransactionDraft(date: date, payee: payee.trimmingCharacters(in: .whitespaces), number: number,
-                                method: "", memo: memo, status: .none,
-                                splits: [.init(amountCents: amount, category: category, memo: "")],
+                                method: method, memo: memo, status: status,
+                                splits: [.init(amountCents: amount, category: category, memo: splitMemo)],
                                 transferAccount: transfer, pendingCategoryPath: pending)
+    }
+
+    /// Saisie équivalente à une opération simple ; nil si elle est ventilée ou si c'est un virement non lié
+    /// (ces cas se modifient dans la feuille des ventilations).
+    @MainActor
+    static func from(_ t: Transaction, context: ModelContext) -> RegisterEntry? {
+        let splits = t.orderedSplits
+        guard splits.count == 1, let split = splits.first else { return nil }
+        let peer = try? TransactionStore.peer(of: t, context: context)
+        let category: String
+        if let other = peer?.account {
+            category = "[\(other.name)]"
+        } else if split.transferAccount != nil {
+            return nil
+        } else {
+            category = split.category?.path ?? ""
+        }
+        let amount = t.amountCents
+        return RegisterEntry(date: t.date, number: t.number, payee: t.payee, category: category, memo: t.memo,
+                             debit: amount < 0 ? Money.format(-amount) : "",
+                             credit: amount > 0 ? Money.format(amount) : "",
+                             status: t.status, method: t.method, splitMemo: split.memo)
     }
 }

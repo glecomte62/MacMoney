@@ -70,4 +70,43 @@ final class RegisterEntryTests: XCTestCase {
     func testNegativeDebitBecomesCredit() throws {
         XCTAssertEqual(try entry(debit: "-10").draft(account: main, context: ctx).amountCents, 1000)
     }
+
+    func testEntryFromSimpleTransactionRoundTrips() throws {
+        let food = MacMoney.Category(name: "Alimentation"); ctx.insert(food)
+        let t = Transaction(account: main, date: Day.make(2026, 12, 4), payee: "Épicerie fictive"); ctx.insert(t)
+        t.setSplits([(-1_250, food, "pain")])
+        t.number = "12"; t.method = "Bancontact"; t.memo = "samedi"; t.status = .cleared
+        try ctx.save()
+
+        let e = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        XCTAssertEqual(e.debit, "12,50")
+        XCTAssertEqual(e.credit, "")
+        XCTAssertEqual(e.category, "Alimentation")
+        XCTAssertEqual(e.status, .cleared)
+        XCTAssertEqual(e.splitMemo, "pain")
+
+        let d = try e.draft(account: main, context: ctx)
+        XCTAssertEqual(d.amountCents, -1_250)
+        XCTAssertEqual(d.status, .cleared)
+        XCTAssertEqual(d.method, "Bancontact")
+        XCTAssertEqual(d.memo, "samedi")
+        XCTAssertEqual(d.splits.first?.memo, "pain")
+        XCTAssertEqual(d.splits.first?.category?.name, "Alimentation")
+    }
+
+    func testEntryFromLinkedTransferShowsAccount() throws {
+        let draft = TransactionDraft(date: Day.make(2026, 12, 4), payee: "Virement", number: "", method: "", memo: "",
+                                     status: .none, splits: [.init(amountCents: 5_000, category: nil, memo: "")],
+                                     transferAccount: savings)
+        let t = try TransactionStore.create(draft, in: main, context: ctx)
+        let e = try XCTUnwrap(RegisterEntry.from(t, context: ctx))
+        XCTAssertEqual(e.category, "[Épargne fictive]")
+        XCTAssertEqual(e.credit, "50,00")
+    }
+
+    func testEntryFromSplitTransactionIsNil() throws {
+        let t = Transaction(account: main, date: Day.make(2026, 12, 4), payee: "Ventilée fictive"); ctx.insert(t)
+        t.setSplits([(-100, nil, ""), (-200, nil, "")])
+        XCTAssertNil(RegisterEntry.from(t, context: ctx))
+    }
 }
