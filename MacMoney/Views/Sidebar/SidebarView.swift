@@ -99,6 +99,12 @@ struct SidebarView: View {
                 Image(systemName: a.displaySymbol).frame(width: 16)
                 Text(a.name).lineLimit(1).italic(a.hidden)
                 Spacer(minLength: 4)
+                if a.pendingCount > 0 {
+                    Text("\(a.pendingCount)").font(theme.font(10, weight: .bold)).monospacedDigit()
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(Capsule().fill(theme.accent.color)).foregroundStyle(.white)
+                        .accessibilityLabel("\(a.pendingCount) à valider")
+                }
                 if prefs.showSidebarBalances {
                     Text(Money.format(balance)).monospacedDigit()
                         .foregroundStyle((selected ? p.sidebarSelectionText : (balance < 0 ? p.sidebarNegative : p.sidebarSecondaryText)).color)

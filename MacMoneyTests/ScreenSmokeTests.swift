@@ -190,4 +190,22 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ RuleEditorSheet(rule: nil, prefill: .init(pattern: "boulangerie", renameTo: "", categoryText: "")) },
                            size: CGSize(width: 520, height: 320))
     }
+
+    func testInboxRenders() throws {
+        let ctx = container.mainContext
+        let a = firstAccount
+        let manual = Transaction(account: a, date: Day.make(2026, 12, 9), payee: "Courses fictives"); ctx.insert(manual)
+        manual.setSplits([(-4_200, nil, "")])
+        try ctx.save()
+        _ = try ImportInbox.stage([
+            ImportLine(date: Day.make(2026, 12, 3), amountCents: -640, payee: "BOULANGERIE FICTIVE", memo: "Pain"),
+            ImportLine(date: Day.make(2026, 12, 10), amountCents: -4_200, payee: "SUPERMARCHE FICTIF"),
+            ImportLine(date: Day.make(2026, 12, 11), amountCents: 150_000, payee: "EMPLOYEUR FICTIF", reference: "R9"),
+        ], into: a, origin: .file, context: ctx)
+        XCTAssertEqual(a.pendingCount, 3)
+        renderInEveryTheme({ InboxSection(account: a, onChanged: {}) }, size: CGSize(width: 1000, height: 300))
+        renderInEveryTheme({ AccountDetailView(account: a, commands: RegisterCommands()) })
+        renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
+                           size: CGSize(width: 260, height: 600))
+    }
 }

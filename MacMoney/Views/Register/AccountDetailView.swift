@@ -59,10 +59,11 @@ struct AccountDetailView: View {
     private var registerContent: some View {
         let s = model.summary
         return VStack(spacing: 0) {
+            InboxSection(account: account, onChanged: reload)
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete)
                 .overlay {
-                    if model.rows.isEmpty {
+                    if model.rows.isEmpty && account.pendingCount == 0 {
                         EmptyStateView(title: "Aucune opération",
                                        message: "⌘N (menu « Opérations ») pour saisir la première.",
                                        value: account.kind == .cash ? 5 : 10)
