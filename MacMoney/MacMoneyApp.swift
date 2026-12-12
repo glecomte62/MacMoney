@@ -40,6 +40,8 @@ private struct ThemedRoot: ViewModifier {
 struct RootView: View {
     @State private var container: ModelContainer?
     @State private var error: String?
+    /// La base est absente alors qu'elle ne devrait pas : propose « Créer une base vide » (jamais en silence).
+    @State private var canCreateEmpty = false
     @State private var folder = AppSettings.dataFolder
     @State private var backupWarning: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -56,8 +58,12 @@ struct RootView: View {
                     Text("L'ancienne base de Comptes 95 n'a pas été modifiée.").font(theme.font(11))
                         .foregroundStyle(theme.palette.registerSecondaryText.color)
                     HStack {
+                        if canCreateEmpty {
+                            Button("Créer une base vide") { open(allowEmpty: true) }.buttonStyle(ThemedButtonStyle())
+                                .help("Crée une base Mac Money vide dans ce dossier")
+                        }
                         Button("Choisir un dossier…", action: chooseFolder).buttonStyle(ThemedButtonStyle())
-                        Button("Réessayer", action: open).buttonStyle(ThemedButtonStyle(prominent: true))
+                        Button("Réessayer") { open() }.buttonStyle(ThemedButtonStyle(prominent: true))
                     }
                 }
                 .padding(30)
@@ -76,18 +82,23 @@ struct RootView: View {
         }
     }
 
-    private func open() {
+    private func open(allowEmpty: Bool = false) {
         do {
-            // Reprise de la base Comptes 95 (copie ; l'ancienne reste intacte).
-            _ = try DataMigration.migrateIfNeeded(legacyFolder: AppSettings.legacyFolder, newFolder: folder)
+            // Vérifie la base (iCloud, absence) et fait la reprise unique de Comptes 95 si elle est permise.
+            _ = try DataMigration.prepare(folder: folder, legacyFolder: AppSettings.legacyFolder,
+                                          defaultFolder: AppSettings.defaultFolder, defaults: .standard,
+                                          allowEmpty: allowEmpty)
             // Sauvegarde du jour avant toute ouverture de la base ; un échec n'empêche pas l'ouverture.
             runDailyBackup()
             let opened = try DataLocation.openContainer(folder: folder)
+            DataMigration.markDone(folder: folder, defaults: .standard)
             // Clés stables des comptes (routage, réglages par compte) avant tout affichage.
             try AccountStore.assignMissingKeys(context: opened.mainContext)
             container = opened
             error = nil
+            canCreateEmpty = false
         } catch {
+            if case .storeMissing = error as? DataMigration.MigrationError { canCreateEmpty = true } else { canCreateEmpty = false }
             self.error = error.localizedDescription
         }
     }

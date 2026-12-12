@@ -12,10 +12,12 @@ enum Backup {
         }
     }
 
+    /// `dataFolder` : dossier dont le sous-dossier `Sauvegardes/` reçoit la copie (par défaut, celui de la base).
+    /// La purge n'agit que dans ce sous-dossier, et seulement sur les sauvegardes du même fichier de base.
     @discardableResult
-    static func run(storeURL: URL, reason: String, now: Date = Date(), keep: Int = 30) throws -> URL {
+    static func run(storeURL: URL, reason: String, into dataFolder: URL? = nil, now: Date = Date(), keep: Int = 30) throws -> URL {
         let fm = FileManager.default
-        let root = storeURL.deletingLastPathComponent().appendingPathComponent(folderName, isDirectory: true)
+        let root = (dataFolder ?? storeURL.deletingLastPathComponent()).appendingPathComponent(folderName, isDirectory: true)
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd_HHmmss"
@@ -33,7 +35,7 @@ enum Backup {
             try? fm.removeItem(at: temp)
             throw error
         }
-        try? prune(root: root, keep: keep)
+        try? prune(root: root, storeFileName: storeURL.lastPathComponent, keep: keep)
         return target
     }
 
@@ -77,8 +79,9 @@ enum Backup {
     private static let namePattern = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}_\d{6}-.+$"#)
 
     /// Garde `keep` sauvegardes « jour » et, séparément, les 10 dernières des autres motifs.
-    /// Ignore tout ce qui n'a pas la forme d'une sauvegarde terminée.
-    private static func prune(root: URL, keep: Int, keepOthers: Int = 10) throws {
+    /// Ignore tout ce qui n'a pas la forme d'une sauvegarde terminée, ainsi que les sauvegardes d'un autre fichier
+    /// de base (celles de Comptes 95, ou la copie d'avant reprise, ne sont jamais purgées par Mac Money).
+    private static func prune(root: URL, storeFileName: String, keep: Int, keepOthers: Int = 10) throws {
         let fm = FileManager.default
         // Dossiers .tmp abandonnés (copie interrompue) de plus d'un jour.
         for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? [] where name.hasSuffix(".tmp") {
@@ -89,6 +92,7 @@ enum Backup {
         let names = try fm.contentsOfDirectory(atPath: root.path).filter {
             !$0.hasSuffix(".tmp")
                 && namePattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+                && fm.fileExists(atPath: root.appendingPathComponent($0).appendingPathComponent(storeFileName).path)
         }.sorted()
         let daily = names.filter { $0.hasSuffix("-jour") }
         let others = names.filter { !$0.hasSuffix("-jour") }
