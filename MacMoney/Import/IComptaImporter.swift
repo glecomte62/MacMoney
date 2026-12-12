@@ -220,6 +220,7 @@ enum IComptaImporter {
             let cat = Category(name: c.name, kind: (c.income && !c.expense) ? .income : .expense)
             cat.order = c.index
             cat.sourceID = c.id
+            cat.colorHex = IComptaCategoryImport.hex(fromICompta: c.color)
             work.insert(cat)
             categories[c.id] = cat
         }

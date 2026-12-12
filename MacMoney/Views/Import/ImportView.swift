@@ -17,6 +17,7 @@ struct ImportView: View {
     @State private var confirmReplace = false
     @State private var statementURL: URL?
     @State private var statementResult: String?
+    @State private var categoriesResult: String?
 
     var body: some View {
         let p = theme.palette
@@ -45,6 +46,12 @@ struct ImportView: View {
                     Text("La base contient déjà \(accounts.count) compte(s).").foregroundStyle(p.registerSecondaryText.color)
                 }
             }
+            HStack {
+                Button("Reprendre seulement les catégories", action: importCategories).buttonStyle(ThemedButtonStyle())
+                    .disabled(running)
+                    .help("Ajoute les catégories d'iCompta qui manquent (hiérarchie, type, couleur), sans toucher aux comptes ni aux opérations.")
+                if let categoriesResult { Text(categoriesResult).foregroundStyle(p.credit.color) }
+            }
             if running { Text(progress).font(theme.font(12, weight: .semibold)) }
             if let error { Text(error).foregroundStyle(p.debit.color) }
             if let report { ReportTable(report: report) }
@@ -69,6 +76,21 @@ struct ImportView: View {
         panel.allowedContentTypes = [.commaSeparatedText, .plainText, .init(filenameExtension: "csv") ?? .data]
         panel.allowsOtherFileTypes = true
         if panel.runModal() == .OK, let url = panel.url { statementResult = nil; statementURL = url }
+    }
+
+    private func importCategories() {
+        error = nil
+        categoriesResult = nil
+        do {
+            try context.save()
+            try ImportInbox.backup(context: context, reason: "avant-import-categories-icompta")
+            let r = try IComptaCategoryImport.merge(source: source, context: context)
+            categoriesResult = r.created == 0
+                ? "Toutes les catégories d'iCompta sont déjà là (\(r.alreadyPresent))."
+                : "\(r.created) catégorie(s) ajoutée(s), \(r.alreadyPresent) déjà présente(s)."
+        } catch {
+            self.error = "Catégories non reprises : \(error.localizedDescription)"
+        }
     }
 
     private func choose() {

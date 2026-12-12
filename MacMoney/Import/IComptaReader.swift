@@ -11,7 +11,11 @@ enum IComptaReader {
         /// Ligne de classe ICPerson (titulaire) qui porte des opérations : importée comme compte.
         var isPerson = false
     }
-    struct CategoryRow { var id: String; var parentID: String; var index: Int; var name: String; var expense: Bool; var income: Bool }
+    struct CategoryRow {
+        var id: String; var parentID: String; var index: Int; var name: String; var expense: Bool; var income: Bool
+        /// Couleur iCompta « r g b a » (0 à 1), si la colonne existe.
+        var color: String? = nil
+    }
     struct TransactionRow {
         var id: String; var accountID: String; var date: String; var valueDate: String?; var index: Int
         var name: String; var comment: String?; var amount: String?; var useSumOfSplits: Bool
@@ -77,10 +81,14 @@ enum IComptaReader {
                        includedInTotal: sqlite3_column_type($0, 8) == SQLITE_NULL ? true : int($0, 8) != 0,
                        warningBalance: text($0, 9), isPerson: int($0, 10) != 0)
         }
-        let categories = try rows(db, #"SELECT ID, parent, "index", name, expense, income FROM ICCategory ORDER BY "index""#) {
+        let categoriesWithoutColor = try rows(db, #"SELECT ID, parent, "index", name, expense, income FROM ICCategory ORDER BY "index""#) {
             CategoryRow(id: text($0, 0) ?? "", parentID: text($0, 1) ?? "", index: int($0, 2), name: text($0, 3) ?? "",
                         expense: int($0, 4) != 0, income: int($0, 5) != 0)
         }
+        // Couleurs lues à part : un fichier sans cette colonne reste lisible.
+        let colors = Dictionary((try? rows(db, "SELECT ID, color FROM ICCategory") { (text($0, 0) ?? "", text($0, 1)) }) ?? [],
+                                uniquingKeysWith: { a, _ in a })
+        let categories = categoriesWithoutColor.map { row -> CategoryRow in var r = row; r.color = colors[r.id] ?? nil; return r }
         let transactions = try rows(db, #"SELECT ID, account, date, valueDate, "index", name, comment, amount, useSumOfSplits, type, number, status FROM ICTransaction"#) {
             TransactionRow(id: text($0, 0) ?? "", accountID: text($0, 1) ?? "", date: text($0, 2) ?? "", valueDate: text($0, 3),
                            index: int($0, 4), name: text($0, 5) ?? "", comment: text($0, 6), amount: text($0, 7),

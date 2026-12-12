@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.4.1 — décembre 2026
+
+- Importer : **Reprendre seulement les catégories** d'iCompta (ajoute celles qui manquent, avec hiérarchie,
+  type et couleur, sans toucher aux comptes ni aux opérations ; relançable sans doublons) ;
+- l'import complet reprend aussi les couleurs des catégories.
+
 ## 2.4 — décembre 2026 — Relevés et boîte « À valider »
 
 - **import de relevés CSV** (Importer › Choisir un relevé…) : colonnes devinées d'après les titres

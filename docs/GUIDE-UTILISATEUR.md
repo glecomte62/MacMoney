@@ -206,6 +206,10 @@ fichier `.cdb`.
   iCompta) et OK / ÉCART, plus les avertissements non bloquants.
 - Si la base contient déjà des données, utilisez **Tout remplacer…** (efface les données de Mac Money puis
   réimporte, confirmation demandée).
+- **Reprendre seulement les catégories** ajoute les catégories d'iCompta qui manquent dans Mac Money, avec
+  leur hiérarchie, leur type (dépense / revenu) et leur couleur ; une catégorie de même nom au même niveau
+  est considérée comme déjà présente (sa couleur choisie dans Mac Money est gardée). Comptes et opérations
+  ne sont pas touchés ; une sauvegarde est faite avant. Peut être relancé sans créer de doublons.
 
 ## Sauvegardes
 
