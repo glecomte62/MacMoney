@@ -92,7 +92,7 @@ struct SidebarView: View {
     private func accountRow(_ a: Account, group: AccountGroup?) -> some View {
         let p = theme.palette
         let selected = destination == .account(a.key)
-        let balance = SidebarModel.balance(a)
+        let balance = prefs.showSidebarBalances ? SidebarModel.balance(a) : 0
         return Button { destination = .account(a.key) } label: {
             HStack(spacing: 7) {
                 Circle().fill(a.displayColorHex.color).frame(width: 9, height: 9)
@@ -116,6 +116,9 @@ struct SidebarView: View {
         .contextMenu {
             Button("Modifier…") { onEditAccount(a) }
             Button(a.hidden ? "Afficher" : "Cacher") { a.hidden.toggle(); save() }
+            if group != nil {
+                Button("Retirer du groupe") { _ = drop([a.key], before: nil, into: nil) }
+            }
             Divider()
             Button("Nouveau compte…", action: onNewAccount)
         }
@@ -163,6 +166,7 @@ struct SidebarView: View {
 
     /// Les comptes du groupe deviennent « sans groupe » (règle de suppression nullify).
     private func deleteGroup(_ g: AccountGroup) {
+        prefs.collapsedGroups.remove(g.name)
         context.delete(g)
         save()
     }
