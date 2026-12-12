@@ -106,6 +106,10 @@ registre, testé pour les deux cas.
   `Canvas`/`Shape`), sans image copiée ni reprise des billets en euros : couleur par valeur, rosace,
   valeur, filigrane « MM ». Teinte selon le thème (papier ancien / brillant Aqua / sobre macOS).
   Avant de dessiner : deux ou trois styles montrés dans le navigateur, l'utilisateur choisit.
+  **Choix du 2026-12-12 : style « Moderne »** (aplats de couleur, très grand chiffre, monogramme « MM »
+  dans un carré arrondi, bande irisée). Couleurs par valeur, distinctes de l'euro : 10 violet #5B3F8C,
+  20 vert #3F6B4E, 50 bordeaux #8C2F39, 200 ocre #8A6418 (5, 100, 500 à définir dans la même famille).
+  Planche de propositions : artifact « Mac Money — billets et icône : propositions ».
 - **Accueil** : liasse en en-tête, épaisseur selon le total (5 paliers) ; total négatif → billet
   froissé avec mention discrète « à découvert ».
 - **États vides** (registre sans opération, aucun compte, plus tard « À valider ») : billet illustré
