@@ -1,9 +1,9 @@
-# Guide utilisateur — Comptes 95 1.0
+# Guide utilisateur — Mac Money 2026
 
 ## Premier lancement
 
-Clic droit sur l'app puis « Ouvrir » (app non signée). Comptes 95 crée sa base dans
-`Documents/COMPTES/Comptes95` (iCloud Drive). Si ce dossier ne convient pas, ou si la base ne s'ouvre
+Clic droit sur l'app puis « Ouvrir » (app non signée). Mac Money crée sa base dans
+`Documents/COMPTES/MacMoney` (iCloud Drive). Si une base de Comptes 95 existe, elle y est copiée (l'ancienne est conservée). Si ce dossier ne convient pas, ou si la base ne s'ouvre
 pas, choisissez un autre dossier dans l'écran d'erreur.
 
 Deux façons de commencer :
@@ -88,7 +88,7 @@ même » avant de changer date, statut ou montants, et un clic sur R ne la dépo
   absente ou annulée, virements impliquant une opération ventilée ou en chaîne (non liés), opérations
   dont les ventilations ont été ramenées au montant de l'opération.
 - Si la base contient déjà des données, « Importer » est désactivé : utilisez **Tout remplacer…**, qui
-  efface les données de Comptes 95 puis réimporte (confirmation demandée).
+  efface les données de Mac Money puis réimporte (confirmation demandée).
 
 ## Sauvegardes
 
@@ -102,9 +102,9 @@ Dossier `Sauvegardes/` à côté de la base, un sous-dossier par sauvegarde
 **Restauration manuelle** :
 
 1. Quittez l'app.
-2. Dans le dossier des données, supprimez `Comptes95.store-wal` et `Comptes95.store-shm` (s'ils existent) :
+2. Dans le dossier des données, supprimez `MacMoney.store-wal` et `MacMoney.store-shm` (s'ils existent) :
    ce sont des fichiers de travail de l'ancienne base, qui fausseraient la base restaurée.
-3. Copiez le `Comptes95.store` de la sauvegarde choisie à la place de celui du dossier des données
+3. Copiez le `MacMoney.store` de la sauvegarde choisie à la place de celui du dossier des données
    (conservez l'ancien à part tant que vous n'avez pas vérifié).
 4. Relancez l'app.
 

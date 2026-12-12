@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 2.0 — décembre 2026 — Mac Money 2026
+
+Comptes 95 devient Mac Money 2026 :
+
+- nouvelle fenêtre façon iCompta : barre latérale des comptes (groupes repliables, couleur et icône
+  par compte, soldes, glisser-déposer), registre en tableau, fiche de l'opération en bas ;
+- trois thèmes (Livre coloré, Aqua, macOS), en clair et en sombre, couleur d'accent, densité et
+  taille du texte réglables ;
+- colonnes du registre affichables, déplaçables et mémorisées par compte ; recherche dans le compte ;
+- barre d'outils personnalisable ; annulation (⌘Z) ;
+- menu Opérations : nouvelle opération (⌘N), pointer / dépointer (⌘K), Rapprocher… ;
+- la fiche du bas enregistre toute seule en changeant d'opération, sans écraser les modifications
+  faites ailleurs (ventilation, pointage, rapprochement) ;
+- reprise automatique de la base de Comptes 95 (copie, ancienne base conservée).
+
 ## 1.0 — décembre 2026
 
 Premier socle utilisable au quotidien :

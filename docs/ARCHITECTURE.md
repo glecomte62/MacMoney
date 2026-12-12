@@ -1,4 +1,4 @@
-# Architecture — Comptes 95 1.0
+# Architecture — Mac Money 2026
 
 SwiftUI + SwiftData, Swift 5 (mode de langage), macOS 27. Projet généré par XcodeGen (`project.yml`).
 
@@ -9,15 +9,15 @@ SwiftUI + SwiftData, Swift 5 (mode de langage), macOS 27. Projet généré par X
 - **Logique pure séparée des vues et testée** (`Logic/`) : soldes, complétion, saisie, rapprochement.
 - **Écritures par des services** (`TransactionStore`, `AccountStore`) : les vues ne manipulent pas
   directement les relations ; chaque écriture fait un `save()` ou un `rollback()`.
-- **Composants Windows 95 maison** (`Views/Win95/`), sans dépendance externe.
+- **Thèmes maison** (`Theme/` : palettes testées pour le contraste, injectées par l'environnement SwiftUI), sans dépendance externe.
 
 ## Fichiers
 
 ```
 project.yml                     XcodeGen
 scripts/                        test.sh, build.sh, install.sh, make-dmg.sh, LISEZ-MOI.txt
-Comptes95/
-  Comptes95App.swift            point d'entrée, RootView (sauvegarde du jour, ouverture de la base)
+MacMoney/
+  MacMoneyApp.swift            point d'entrée, RootView (sauvegarde du jour, ouverture de la base)
   AppSettings.swift             dossier des données
   Logic/
     Money.swift                 centimes <-> texte
@@ -36,13 +36,13 @@ Comptes95/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
-    Win95/                      palette, police, relief, boutons, panneaux, barre d'outils, onglets, barre d'état
+    (voir le plan 1 dans docs/superpowers/plans pour le détail : Theme/, Preferences/, Views/Sidebar, Register, Home…)
     MainView.swift              barre d'outils + écran courant
     HomeView.swift              accueil
     Register/                   registre, ligne, ligne de saisie, éditeur, rapprochement
     Accounts/AccountsView.swift comptes et groupes
     Import/ImportView.swift     import et rapport
-Comptes95Tests/                 un fichier de tests par unité ; IComptaFixture fabrique un faux .cdb
+MacMoneyTests/                 un fichier de tests par unité ; IComptaFixture fabrique un faux .cdb
 ```
 
 ## Modèle de données

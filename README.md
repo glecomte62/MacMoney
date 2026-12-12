@@ -1,9 +1,23 @@
-# Comptes 95
+# Mac Money 2026
 
-Application macOS de comptes personnels, au style des anciens logiciels Windows 95 : un registre dense,
-une ligne de saisie en bas, des soldes qui se lisent d'un coup d'œil. Créée par Guillaume LECOMTE.
+Application macOS de comptes personnels, créée par Guillaume LECOMTE.
 
-Fonctions de la version 1.0 : comptes et groupes de comptes, registre avec ligne de saisie et complétion
+Fenêtre organisée comme iCompta : comptes et groupes à gauche, registre au centre, fiche de
+l'opération en bas. Trois thèmes au choix dans les réglages (⌘,) : **Livre coloré** (par défaut),
+**Aqua** et **macOS**, chacun en clair et en sombre, avec couleur d'accent, densité et taille du
+texte réglables. Colonnes du registre personnalisables par compte (clic droit sur l'en-tête),
+barre d'outils personnalisable (clic droit sur la barre).
+
+Au premier lancement, la base de Comptes 95 (`Documents/COMPTES/Comptes95/Comptes95.store`) est
+copiée vers `Documents/COMPTES/MacMoney/MacMoney.store` ; l'ancien dossier n'est jamais supprimé.
+
+## Utilisation
+
+- Menu **Opérations** : nouvelle opération (⌘N), pointer / dépointer (⌘K), Rapprocher…
+- La fiche du bas enregistre automatiquement quand on passe à une autre opération, et n'écrase
+  jamais ce qui a été modifié ailleurs (ventilation, pointage, rapprochement).
+
+Fonctions : comptes et groupes de comptes, registre avec ligne de saisie et complétion
 des bénéficiaires, ventilations, virements entre comptes, pointage, rapprochement bancaire, sauvegardes
 automatiques, reprise des données d'iCompta avec rapport de contrôle.
 
@@ -21,20 +35,20 @@ SwiftUI, SwiftData, SQLite3.
 scripts/install.sh      # compile en Release et copie l'app dans /Applications
 ```
 
-L'app n'est pas signée : au premier lancement, clic droit sur Comptes95 puis « Ouvrir ».
-`scripts/make-dmg.sh` fabrique un installeur `dist/Comptes95-<version>.dmg`.
+L'app n'est pas signée : au premier lancement, clic droit sur MacMoney puis « Ouvrir ».
+`scripts/make-dmg.sh` fabrique un installeur `dist/MacMoney-<version>.dmg`.
 
 ## Emplacement des données
 
-Par défaut : `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/COMPTES/Comptes95/` (iCloud Drive).
-Le dossier contient la base `Comptes95.store` et le dossier `Sauvegardes/`. Si la base ne peut pas être
+Par défaut : `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/COMPTES/MacMoney/` (iCloud Drive).
+Le dossier contient la base `MacMoney.store` et le dossier `Sauvegardes/`. Si la base ne peut pas être
 ouverte, l'app propose de choisir un autre dossier (le choix est mémorisé).
 
 ## Scripts
 
 | Script | Rôle |
 | --- | --- |
-| `scripts/test.sh` | génère le projet, lance les tests, affiche `TESTS OK` ; une classe : `scripts/test.sh -only-testing:Comptes95Tests/<Classe>` |
+| `scripts/test.sh` | génère le projet, lance les tests, affiche `TESTS OK` ; une classe : `scripts/test.sh -only-testing:MacMoneyTests/<Classe>` |
 | `scripts/build.sh` | compile (Debug, ou `CONFIGURATION=Release`) |
 | `scripts/install.sh` | compile en Release et installe dans `/Applications` |
 | `scripts/make-dmg.sh` | fabrique le `.dmg` |
