@@ -127,6 +127,8 @@ enum CategoryKind: String, Codable { case expense, income }
 
     var pendingCount: Int { pendingTransactions.filter { $0.state == .pending }.count }
 
+    /// Liaisons bancaires (Enable Banking) ; supprimées avec le compte.
+    @Relationship(deleteRule: .cascade, inverse: \BankLink.account) var bankLinks: [BankLink] = []
     /// Échéances du compte ; supprimées avec lui.
     @Relationship(deleteRule: .cascade, inverse: \ScheduledTransaction.account) var schedules: [ScheduledTransaction] = []
     /// Ventilations d'échéances d'autres comptes qui virent vers celui-ci.
@@ -572,10 +574,38 @@ enum PendingOrigin: String { case file, bank }
     }
 }
 
+/// Liaison d'un compte Mac Money à un compte bancaire (Enable Banking). Aucun secret ici : la clé privée est
+/// dans le Trousseau.
+@Model final class BankLink {
+    var account: Account?
+    var aspspName: String = ""
+    var country: String = "BE"
+    var sessionID: String = ""
+    var accountUID: String = ""
+    /// Nom et IBAN du compte côté banque.
+    var label: String = ""
+    var validUntil: Date?
+    var lastSync: Date?
+    var lastError: String = ""
+    var needsReconnect: Bool = false
+    var bankBalanceCents: Int?
+    var bankBalanceDate: Date?
+    var createdAt: Date = Date()
+
+    init(account: Account?, aspspName: String, country: String, sessionID: String, accountUID: String) {
+        self.account = account
+        self.aspspName = aspspName
+        self.country = country
+        self.sessionID = sessionID
+        self.accountUID = accountUID
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
         LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
         ScheduledTransaction.self, ScheduledSplit.self, FixedCharge.self, FixedChargeMonth.self, FixedChargeYear.self,
+        BankLink.self,
     ]
 }
