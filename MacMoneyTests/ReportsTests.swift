@@ -78,4 +78,11 @@ final class ReportsTests: XCTestCase {
         XCTAssertEqual(Reports.changeLabel(100, from: 100), "=")
         XCTAssertEqual(Reports.changeLabel(1, from: 0), "—")
     }
+
+    func testCompactAxisLabel() {
+        XCTAssertEqual(Money.compact(850), "850\u{00A0}€")
+        XCTAssertEqual(Money.compact(1_200), "1,2\u{00A0}k€")
+        XCTAssertEqual(Money.compact(15_000), "15\u{00A0}k€")
+        XCTAssertEqual(Money.compact(-3_000), "−3\u{00A0}k€")
+    }
 }

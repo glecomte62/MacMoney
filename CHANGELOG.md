@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.6 — décembre 2026 — Rapports
+
+- écran **Rapports** : période au choix (ce mois-ci, le mois dernier, 3 ou 12 derniers mois, cette année,
+  l'an dernier) ; revenus, dépenses et solde (comparés au mois précédent et à la moyenne sur 12 mois) ;
+  dépenses par catégorie (anneau aux couleurs des catégories, tableau dépliable par sous-catégorie) ;
+  revenus et dépenses par mois ; patrimoine en fin de mois ; plus grosses dépenses ; bénéficiaires
+  principaux ; survol des graphiques pour lire les valeurs ;
+- **Rapport PDF du mois…** : quatre pages A4 au style du thème (en clair), enregistrées dans le dossier
+  `Rapports` à côté des données et ouvertes dans Aperçu ;
+- virements entre vos comptes et opérations prévues exclus ; comptes inclus dans le total seulement.
+
 ## 2.5.2 — décembre 2026
 
 - suggestions des champs Catégorie et Bénéficiaire : la liste s'ouvre bien au-dessus du champ, sans être

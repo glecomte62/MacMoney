@@ -35,7 +35,7 @@ seulement si la sortie contient `TESTS OK`.
 
 ### Task 4 : rapport mensuel PDF
 - `MacMoney/Views/Reports/MonthlyReport.swift` (contenu, trois pages A4, PDF, dossier `Rapports/`, feuille
-  de choix du mois) ; test : PDF de 3 pages A4 dont le texte contient le titre du mois ; contrôle visuel des
+  de choix du mois) ; test : PDF de 4 pages A4 dont le texte contient le titre du mois ; contrôle visuel des
   pages rendues en PNG.
 
 ### Task 5 : documentation, version 2.6, essai, installation si `TESTS OK`.

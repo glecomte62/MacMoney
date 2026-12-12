@@ -27,6 +27,8 @@ MacMoney/
     CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
     SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
     CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    Reports.swift               rapports : mois, périodes, totaux, catégories, plus grosses dépenses
+    CategoryCompleter.swift     suggestions du champ Catégorie
     AccountIcon.swift           icône d'un compte : vignette d'image, choix de symboles
     BankLogo.swift              logo cherché sur le site de la banque, annuaire des banques
     CSVText.swift               lecture CSV (encodage, séparateur, guillemets)
@@ -45,6 +47,7 @@ MacMoney/
   Preferences/AppPreferences.swift  thème, apparence, densité, colonnes par compte, fiche, groupes repliés
   Theme/                        palettes (Livre coloré, Aqua, macOS), contraste, composants thémés
   Services/
+    ReportSource.swift          rapports : ventilations hors virements, soldes, patrimoine
     DataLocation.swift          emplacement et ouverture de la base
     DataMigration.swift         préparation avant ouverture : iCloud évincé, base absente, reprise unique de Comptes 95
     Backup.swift                sauvegardes (API de sauvegarde en ligne de SQLite), purge
@@ -57,6 +60,7 @@ MacMoney/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
+    Reports/                    écran Rapports, graphiques partagés, rapport mensuel PDF
     MainWindow.swift            fenêtre : barre latérale, écran courant, barre d'outils personnalisable
     RegisterCommands.swift      menu « Opérations » (⌘N, ⌘K, Rapprocher…)
     Sidebar/SidebarView.swift   groupes, comptes, glisser-déposer, menus contextuels

@@ -42,6 +42,23 @@ Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez v
   (« avant-suppression-compte ») est faite d'abord : si elle échoue, rien n'est supprimé.
 - Un compte caché n'apparaît pas, sauf si « Afficher les comptes cachés » est coché dans les Réglages.
 
+### Rapports
+
+Barre latérale › **Rapports**. Choisissez la période en haut à droite. Vous y trouvez revenus, dépenses et
+solde (pour un mois : comparés au mois précédent et à la moyenne des 12 mois d'avant), les dépenses par
+catégorie (cliquez une catégorie du tableau pour ses sous-catégories), les revenus et dépenses par mois, le
+patrimoine, les plus grosses dépenses et les bénéficiaires principaux. Survolez un graphique pour lire les
+valeurs.
+
+Un remboursement classé dans une catégorie de dépense réduit cette dépense. Les virements entre vos comptes
+ne sont ni des revenus ni des dépenses : ils sont exclus, comme les opérations prévues et les comptes non
+inclus dans le total.
+
+**Rapport PDF du mois…** : choisissez le mois (le mois dernier par défaut) puis « Créer le PDF ». Le
+fichier « Rapport AAAA-MM.pdf » est enregistré dans le dossier **Rapports** à côté de vos données et
+s'ouvre dans Aperçu (impression : ⌘P). Quatre pages : synthèse et catégories ; détail des catégories ;
+soldes des comptes et patrimoine ; plus grosses dépenses et bénéficiaires.
+
 ### Icône d'un compte
 
 Clic droit sur un compte › **Changer l'icône…** (ou dans « Modifier… ») :

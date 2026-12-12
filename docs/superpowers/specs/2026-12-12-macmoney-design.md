@@ -252,10 +252,9 @@ Données fictives uniquement, générées par les tests ; aucune donnée réelle
      revenus et dépenses par mois sur 12 mois (barres) ; patrimoine sur 12 mois (courbe) ;
    - rapport mensuel PDF **à la demande** (« Rapport PDF du mois… », mois au choix, enregistré dans
      `Rapports/` à côté des données puis ouvert dans Aperçu), **au style du thème** en version claire,
-     A4, trois pages : synthèse du mois (comparée au mois précédent et à la moyenne des 12 mois
-     précédents) et dépenses par catégorie ; détail des catégories, soldes des comptes début / fin de mois
-     et patrimoine sur 12 mois ; plus grosses dépenses, bénéficiaires principaux, revenus et dépenses sur
-     12 mois ;
+     A4, quatre pages : synthèse du mois (comparée au mois précédent et à la moyenne des 12 mois
+     précédents), anneau des catégories, revenus et dépenses sur 12 mois ; détail des catégories ; soldes
+     des comptes début / fin de mois et patrimoine sur 12 mois ; plus grosses dépenses et bénéficiaires ;
    - **virements entre comptes exclus** des revenus et dépenses (liés ou non) ; opérations prévues exclues ;
    - revenu ou dépense selon le type de la catégorie principale (un remboursement réduit la dépense), sans
      catégorie : selon le signe ; comptes « inclus dans le total » seulement.

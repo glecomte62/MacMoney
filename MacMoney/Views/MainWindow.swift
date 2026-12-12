@@ -36,7 +36,7 @@ enum Destination: Hashable {
     /// Écrans construits dans ce plan ; les autres arrivent avec les plans suivants.
     var isAvailable: Bool {
         switch self {
-        case .home, .account, .importer, .categories, .rules: true
+        case .home, .account, .importer, .categories, .rules, .reports: true
         default: false
         }
     }
@@ -148,6 +148,8 @@ struct MainWindow: View {
             CategoriesView()
         case .rules:
             RulesView()
+        case .reports:
+            ReportsView(storeURL: storeURL)
         default:
             ContentUnavailableView(destination.title, systemImage: destination.symbol,
                                    description: Text("Arrive dans une prochaine étape."))

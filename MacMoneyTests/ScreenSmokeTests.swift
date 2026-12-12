@@ -231,4 +231,10 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
         renderInEveryTheme({ AccountEditorSheet(account: a) }, size: CGSize(width: 620, height: 820))
     }
+
+    func testReportsRender() throws {
+        try MonthlyReportTests.fixture(container.mainContext)
+        renderInEveryTheme({ ReportsView(storeURL: nil) }, size: CGSize(width: 1100, height: 1400))
+        renderInEveryTheme({ MonthlyReportSheet(storeURL: nil) }, size: CGSize(width: 480, height: 260))
+    }
 }

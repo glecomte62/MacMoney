@@ -1,0 +1,452 @@
+import Charts
+import SwiftUI
+
+/// Couleur de chaque catégorie principale dans les rapports : la sienne, sinon une teinte fixe attribuée dans
+/// l'ordre des catégories (stable d'une période à l'autre) ; « Autres » et « Sans catégorie » en gris.
+struct ReportColors {
+    static let light: [UInt32] = [0x257DE0, 0xF47230, 0x00B894, 0xF2A600, 0xEE7FAC, 0x008A17, 0x6A4CE2, 0xEC4647]
+    static let dark: [UInt32] = [0x338CED, 0xE76624, 0x00A888, 0xD28E05, 0xE24D8B, 0x0AAC23, 0x9887EF, 0xEB6263]
+    var byName: [String: UInt32] = [:]
+    var gray: UInt32 = 0x9C9C9C
+
+    init(roots: [Category], dark: Bool) {
+        let fallback = dark ? Self.dark : Self.light
+        var slot = 0
+        for c in roots.sorted(by: { ($0.order, $0.name) < ($1.order, $1.name) }) {
+            if let own = c.displayColorHex { byName[c.name] = own } else { byName[c.name] = fallback[slot % fallback.count]; slot += 1 }
+        }
+        gray = dark ? 0x8A8A8A : 0xA8A8A8
+    }
+
+    init(byName: [String: UInt32]) { self.byName = byName }
+
+    func color(_ name: String) -> Color { (byName[name] ?? gray).color }
+}
+
+/// Toutes les données d'un rapport sur une suite de mois (écran et PDF).
+struct ReportData {
+    var months: [ReportMonth]
+    var totals: Reports.Totals
+    var previous: Reports.Totals?
+    var average: Reports.Totals?
+    var categories: [Reports.CategoryLine]
+    var monthly: [Reports.MonthTotals]
+    var wealth: [ReportSource.WealthPoint]
+    var accounts: [ReportSource.AccountLine]
+    var largest: [ReportEntry]
+    var payees: [Reports.PayeeLine]
+    var colors: ReportColors
+    var symbols: [String: String]
+
+    var expenseTotal: Int { categories.reduce(0) { $0 + $1.amountCents } }
+
+    @MainActor
+    static func make(accounts all: [Account], roots: [Category], months: [ReportMonth], dark: Bool, today: Date = Date()) -> ReportData {
+        let accounts = ReportSource.accounts(all)
+        let entries = ReportSource.entries(accounts: accounts)
+        let first = months.first ?? ReportMonth(containing: today), last = months.last ?? first
+        let trend = last.lastMonths(12)
+        let single = months.count == 1
+        return ReportData(
+            months: months,
+            totals: Reports.totals(entries, months: months),
+            previous: single ? Reports.totals(entries, months: [first.previous]) : nil,
+            average: single ? Reports.average(entries, months: first.previous.lastMonths(12)) : nil,
+            categories: Reports.expensesByCategory(entries, from: first.start, to: last.end),
+            monthly: Reports.monthly(entries, months: single ? trend : months),
+            wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today),
+            accounts: ReportSource.accountLines(accounts, month: last),
+            largest: Reports.largestExpenses(entries, from: first.start, to: last.end),
+            payees: Reports.topPayees(entries, from: first.start, to: last.end),
+            colors: ReportColors(roots: roots, dark: dark),
+            symbols: Dictionary(roots.map { ($0.name, $0.displaySymbol) }, uniquingKeysWith: { a, _ in a }))
+    }
+}
+
+/// Encadré « papier » des rapports.
+struct ReportCard<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(theme.font(13, weight: .semibold, title: true)).foregroundStyle(p.registerText.color)
+            content
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(p.paper.color)
+        .clipShape(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous).strokeBorder(p.fieldBorder.color))
+        .shadow(color: .black.opacity(theme.style.relief ? 0.15 : 0), radius: 2, y: 1)
+    }
+}
+
+/// Revenus, dépenses, solde ; comparaison au mois précédent et à la moyenne quand il n'y a qu'un mois.
+struct ReportSummary: View {
+    var data: ReportData
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            tile("Revenus", data.totals.income, data.previous?.income, data.average?.income, color: theme.palette.credit)
+            tile("Dépenses", data.totals.expense, data.previous?.expense, data.average?.expense, color: theme.palette.debit)
+            tile("Solde", data.totals.net, data.previous?.net, data.average?.net,
+                 color: data.totals.net < 0 ? theme.palette.debit : theme.palette.registerText)
+        }
+    }
+
+    private func tile(_ title: String, _ value: Int, _ previous: Int?, _ average: Int?, color: UInt32) -> some View {
+        let p = theme.palette
+        return ReportCard(title: title) {
+            Text(Money.format(value, currency: true)).font(theme.font(22, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(color.color).lineLimit(1).minimumScaleFactor(0.6)
+            if let previous {
+                Text("Mois précédent : \(Money.format(previous, currency: true)) (\(Reports.changeLabel(value, from: previous)))")
+                    .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+            }
+            if let average {
+                Text("Moyenne sur 12 mois : \(Money.format(average, currency: true))")
+                    .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+            }
+        }
+    }
+}
+
+/// Anneau des dépenses par catégorie, avec sa légende (nom, montant, part).
+struct CategoryDonut: View {
+    var data: ReportData
+    var interactive = true
+    @State private var selectedValue: Int?
+    @Environment(\.theme) private var theme
+
+    private var slices: [Reports.CategoryLine] { Reports.slices(data.categories) }
+
+    private var selected: Reports.CategoryLine? {
+        guard let v = selectedValue else { return nil }
+        var running = 0
+        for s in slices { running += s.amountCents; if v <= running { return s } }
+        return nil
+    }
+
+    var body: some View {
+        let p = theme.palette
+        let total = max(data.expenseTotal, 1)
+        HStack(alignment: .center, spacing: 16) {
+            Chart(slices) { s in
+                SectorMark(angle: .value("Montant", s.amountCents), innerRadius: .ratio(0.62), angularInset: 1)
+                    .cornerRadius(2)
+                    .foregroundStyle(data.colors.color(s.name))
+                    .opacity(selected == nil || selected?.name == s.name ? 1 : 0.35)
+            }
+            .chartLegend(.hidden)
+            .modifier(AngleSelection(enabled: interactive, value: $selectedValue))
+            .chartBackground { _ in
+                VStack(spacing: 2) {
+                    Text(selected?.name ?? "Dépenses").font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+                        .lineLimit(2).multilineTextAlignment(.center)
+                    Text(Money.format(selected?.amountCents ?? data.expenseTotal, currency: true))
+                        .font(theme.font(13, weight: .semibold)).monospacedDigit().foregroundStyle(p.registerText.color)
+                }
+                .frame(width: 100)
+            }
+            .frame(width: 180, height: 180)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(slices) { s in
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 2).fill(data.colors.color(s.name)).frame(width: 10, height: 10)
+                        Text(s.name).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(Money.format(s.amountCents, currency: true)).monospacedDigit()
+                        Text("\(Int((Double(s.amountCents) / Double(total) * 100).rounded())) %")
+                            .monospacedDigit().foregroundStyle(p.registerSecondaryText.color).frame(width: 38, alignment: .trailing)
+                    }
+                }
+            }
+            .font(theme.font(11)).foregroundStyle(p.registerText.color)
+            .frame(maxWidth: 340)
+        }
+    }
+}
+
+private struct AngleSelection: ViewModifier {
+    var enabled: Bool
+    @Binding var value: Int?
+    func body(content: Content) -> some View {
+        if enabled { content.chartAngleSelection(value: $value) } else { content }
+    }
+}
+
+/// Tableau des catégories (sous-catégories dépliables à l'écran, toutes affichées dans le PDF).
+struct CategoryTable: View {
+    var data: ReportData
+    var expandAll = false
+    var limit: Int?
+    @State private var expanded: Set<String> = []
+    @Environment(\.theme) private var theme
+
+    /// PDF : nombre de lignes au plus (catégories et sous-catégories), le reste résumé en une ligne.
+    var maxRows: Int?
+
+    private struct Row: Identifiable { var line: Reports.CategoryLine; var level: Int; var open: Bool; var band: Int; var id: String }
+
+    var body: some View {
+        let p = theme.palette
+        let total = max(data.expenseTotal, 1)
+        let lines = limit.map { Array(data.categories.prefix($0)) } ?? data.categories
+        var rows: [Row] = []
+        for (i, line) in lines.enumerated() {
+            let open = expandAll || expanded.contains(line.name)
+            rows.append(Row(line: line, level: 0, open: open, band: i, id: line.name))
+            if open { rows += line.children.map { Row(line: $0, level: 1, open: false, band: i, id: line.name + "›" + $0.name) } }
+        }
+        let shown = maxRows.map { Array(rows.prefix($0)) } ?? rows
+        let hidden = rows.count - shown.count
+        return VStack(spacing: 0) {
+            ForEach(shown) { r in row(r.line, total: total, level: r.level, open: r.open, odd: r.band % 2 == 1) }
+            if hidden > 0 {
+                Text("… et \(hidden) ligne\(hidden > 1 ? "s" : "") de plus (détail complet à l'écran Rapports)")
+                    .foregroundStyle(p.registerSecondaryText.color).padding(.top, 4)
+            }
+        }
+        .font(theme.font(11)).foregroundStyle(p.registerText.color)
+    }
+
+    private func row(_ line: Reports.CategoryLine, total: Int, level: Int, open: Bool, odd: Bool) -> some View {
+        let p = theme.palette
+        return HStack(spacing: 6) {
+            if level == 0 {
+                Image(systemName: line.children.isEmpty || expandAll ? "circle.fill" : (open ? "chevron.down" : "chevron.right"))
+                    .font(.system(size: line.children.isEmpty || expandAll ? 5 : 9, weight: .semibold))
+                    .foregroundStyle(p.registerSecondaryText.color).frame(width: 12)
+                CategoryIconView(symbol: data.symbols[line.name] ?? CategoryIcons.neutral, colorHex: data.colors.byName[line.name])
+                Text(line.name).fontWeight(.medium)
+            } else {
+                Spacer().frame(width: 40)
+                Text(line.name).foregroundStyle(p.registerSecondaryText.color)
+            }
+            Spacer(minLength: 8)
+            Text(Money.format(line.amountCents, currency: true)).monospacedDigit()
+            Text("\(Int((Double(line.amountCents) / Double(total) * 100).rounded())) %")
+                .monospacedDigit().foregroundStyle(p.registerSecondaryText.color).frame(width: 38, alignment: .trailing)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 3)
+        .background((theme.alternatingRows && odd ? p.paperAlt : p.paper).color)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard level == 0, !line.children.isEmpty, !expandAll else { return }
+            if expanded.contains(line.name) { expanded.remove(line.name) } else { expanded.insert(line.name) }
+        }
+    }
+}
+
+/// Revenus et dépenses par mois (barres côte à côte).
+struct MonthlyBars: View {
+    var data: ReportData
+    var interactive = true
+    @State private var selected: String?
+    @Environment(\.theme) private var theme
+
+    private struct Bar: Identifiable { var month: ReportMonth; var series: String; var cents: Int; var id: String { "\(month.id)\(series)" } }
+
+    private var bars: [Bar] {
+        data.monthly.flatMap { [Bar(month: $0.month, series: "Revenus", cents: $0.totals.income),
+                                Bar(month: $0.month, series: "Dépenses", cents: $0.totals.expense)] }
+    }
+
+    static func axisLabel(_ m: ReportMonth) -> String {
+        let short = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+        return m.month == 1 ? "\(short[0]) \(m.year % 100)" : short[m.month - 1]
+    }
+
+    var body: some View {
+        let p = theme.palette
+        Chart {
+            ForEach(bars) { b in
+                BarMark(x: .value("Mois", Self.axisLabel(b.month)), y: .value("Montant", Double(b.cents) / 100), width: .ratio(0.8))
+                    .position(by: .value("Série", b.series), axis: .horizontal, span: .ratio(0.85))
+                    .foregroundStyle(by: .value("Série", b.series))
+                    .cornerRadius(3)
+                    .opacity(selected == nil || selected == Self.axisLabel(b.month) ? 1 : 0.4)
+            }
+            if let selected, let m = data.monthly.first(where: { Self.axisLabel($0.month) == selected }) {
+                RuleMark(x: .value("Mois", selected))
+                    .foregroundStyle(p.registerSecondaryText.color.opacity(0.25))
+                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.month.title).fontWeight(.semibold)
+                            Text("Revenus : \(Money.format(m.totals.income, currency: true))")
+                            Text("Dépenses : \(Money.format(m.totals.expense, currency: true))")
+                            Text("Solde : \(Money.format(m.totals.net, currency: true))")
+                        }
+                        .font(theme.font(10)).monospacedDigit().foregroundStyle(p.registerText.color)
+                        .padding(6).background(p.fieldBackground.color)
+                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(p.fieldBorder.color))
+                    }
+            }
+        }
+        .chartForegroundStyleScale(["Revenus": p.credit.color, "Dépenses": p.debit.color])
+        .chartLegend(position: .top, alignment: .leading) {
+            HStack(spacing: 12) {
+                ForEach([("Revenus", p.credit), ("Dépenses", p.debit)], id: \.0) { name, color in
+                    HStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 2).fill(color.color).frame(width: 10, height: 10)
+                        Text(name).foregroundStyle(p.registerText.color)
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks { v in
+                AxisGridLine().foregroundStyle(p.paperLine.color)
+                AxisValueLabel { if let d = v.as(Double.self) { Text(Money.compact(d)).foregroundStyle(p.registerSecondaryText.color) } }
+            }
+        }
+        .chartXAxis { AxisMarks { v in AxisValueLabel { if let t = v.as(String.self) { Text(t).foregroundStyle(p.registerSecondaryText.color) } } } }
+        .modifier(XSelection(enabled: interactive, value: $selected))
+        .font(theme.font(10))
+    }
+}
+
+private struct XSelection: ViewModifier {
+    var enabled: Bool
+    @Binding var value: String?
+    func body(content: Content) -> some View {
+        if enabled { content.chartXSelection(value: $value) } else { content }
+    }
+}
+
+/// Patrimoine en fin de mois (courbe ; axe des mois comme les barres, pour des étiquettes centrées).
+struct WealthChart: View {
+    var data: ReportData
+    var interactive = true
+    @State private var selected: String?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let accent = theme.accent.color
+        let values = data.wealth.map { Double($0.cents) / 100 }
+        let lo = values.min() ?? 0, hi = values.max() ?? 0
+        let pad = max((hi - lo) * 0.15, 1)
+        let point = selected.flatMap { s in data.wealth.first { MonthlyBars.axisLabel($0.month) == s } }
+        Chart {
+            ForEach(data.wealth) { w in
+                let x = MonthlyBars.axisLabel(w.month)
+                AreaMark(x: .value("Mois", x), yStart: .value("Bas", lo - pad), yEnd: .value("Patrimoine", Double(w.cents) / 100))
+                    .foregroundStyle(accent.opacity(0.12))
+                LineMark(x: .value("Mois", x), y: .value("Patrimoine", Double(w.cents) / 100))
+                    .foregroundStyle(accent).lineStyle(StrokeStyle(lineWidth: 2))
+            }
+            if let point {
+                let x = MonthlyBars.axisLabel(point.month)
+                RuleMark(x: .value("Mois", x)).foregroundStyle(p.registerSecondaryText.color.opacity(0.3))
+                PointMark(x: .value("Mois", x), y: .value("Patrimoine", Double(point.cents) / 100))
+                    .foregroundStyle(accent).symbolSize(70)
+                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Fin \(point.month.label)").fontWeight(.semibold)
+                            Text(Money.format(point.cents, currency: true))
+                        }
+                        .font(theme.font(10)).monospacedDigit().foregroundStyle(p.registerText.color)
+                        .padding(6).background(p.fieldBackground.color)
+                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(p.fieldBorder.color))
+                    }
+            }
+        }
+        .chartYScale(domain: (lo - pad)...(hi + pad))
+        .chartYAxis {
+            AxisMarks { v in
+                AxisGridLine().foregroundStyle(p.paperLine.color)
+                AxisValueLabel { if let d = v.as(Double.self) { Text(Money.compact(d)).foregroundStyle(p.registerSecondaryText.color) } }
+            }
+        }
+        .chartXAxis { AxisMarks { v in AxisValueLabel { if let t = v.as(String.self) { Text(t).foregroundStyle(p.registerSecondaryText.color) } } } }
+        .modifier(XSelection(enabled: interactive, value: $selected))
+        .font(theme.font(10))
+    }
+}
+
+/// Soldes des comptes en début et fin de période.
+struct AccountBalancesTable: View {
+    var data: ReportData
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let start = data.accounts.reduce(0) { $0 + $1.start }, end = data.accounts.reduce(0) { $0 + $1.end }
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            GridRow {
+                Text("Compte"); Text("Début").gridColumnAlignment(.trailing); Text("Fin").gridColumnAlignment(.trailing)
+                Text("Variation").gridColumnAlignment(.trailing)
+            }
+            .foregroundStyle(p.registerSecondaryText.color)
+            ForEach(data.accounts) { a in
+                GridRow {
+                    Text(a.name).lineLimit(1)
+                    amount(a.start); amount(a.end); amount(a.end - a.start, signed: true)
+                }
+            }
+            Divider()
+            GridRow { Text("Total").fontWeight(.semibold); amount(start).fontWeight(.semibold); amount(end).fontWeight(.semibold); amount(end - start, signed: true) }
+        }
+        .font(theme.font(11)).foregroundStyle(p.registerText.color)
+    }
+
+    private func amount(_ v: Int, signed: Bool = false) -> Text {
+        Text((signed && v > 0 ? "+" : "") + Money.format(v, currency: true)).monospacedDigit()
+            .foregroundStyle((v < 0 ? theme.palette.debit : theme.palette.registerText).color)
+    }
+}
+
+/// Plus grosses dépenses et bénéficiaires principaux.
+struct LargestExpensesList: View {
+    var data: ReportData
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        VStack(spacing: 3) {
+            ForEach(Array(data.largest.enumerated()), id: \.offset) { _, e in
+                HStack(spacing: 6) {
+                    Text(Day.format(e.date)).monospacedDigit().foregroundStyle(p.registerSecondaryText.color)
+                    CategoryIconView(symbol: data.symbols[e.root] ?? CategoryIcons.neutral, colorHex: data.colors.byName[e.root])
+                    Text(e.payee.isEmpty ? "—" : e.payee).lineLimit(1)
+                    Text(e.sub.map { "\(e.root) › \($0)" } ?? e.root).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text(Money.format(e.expenseCents, currency: true)).monospacedDigit()
+                }
+            }
+            if data.largest.isEmpty { Text("Aucune dépense.").foregroundStyle(p.registerSecondaryText.color) }
+        }
+        .font(theme.font(11)).foregroundStyle(p.registerText.color)
+    }
+}
+
+struct TopPayeesList: View {
+    var data: ReportData
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let top = max(data.payees.first?.amountCents ?? 1, 1)
+        VStack(spacing: 4) {
+            ForEach(data.payees) { x in
+                HStack(spacing: 6) {
+                    Text(x.payee).lineLimit(1).frame(width: 170, alignment: .leading)
+                    GeometryReader { g in
+                        RoundedRectangle(cornerRadius: 2).fill(theme.accent.color.opacity(0.75))
+                            .frame(width: max(2, g.size.width * CGFloat(x.amountCents) / CGFloat(top)))
+                    }
+                    .frame(height: 8)
+                    Text(Money.format(x.amountCents, currency: true)).monospacedDigit().frame(width: 90, alignment: .trailing)
+                    Text("\(x.count) op.").foregroundStyle(p.registerSecondaryText.color).frame(width: 44, alignment: .trailing)
+                }
+            }
+            if data.payees.isEmpty { Text("Aucun bénéficiaire.").foregroundStyle(p.registerSecondaryText.color) }
+        }
+        .font(theme.font(11)).foregroundStyle(p.registerText.color)
+    }
+}

@@ -18,6 +18,16 @@ enum Money {
         return currency ? text + nbsp + "€" : text
     }
 
+    /// Graduation d'axe en euros : « 850 € », « 1,2 k€ », « 15 k€ », « −3 k€ ».
+    static func compact(_ euros: Double) -> String {
+        let sign = euros < 0 ? "−" : ""
+        let v = abs(euros)
+        if v < 1_000 { return sign + String(Int(v.rounded())) + nbsp + "€" }
+        let k = v / 1_000
+        let text = k < 10 && k != k.rounded() ? String(format: "%.1f", k).replacingOccurrences(of: ".", with: ",") : String(Int(k.rounded()))
+        return sign + text + nbsp + "k€"
+    }
+
     /// Saisie utilisateur : virgule ou point décimal, séparateurs de milliers espace / point / virgule.
     static func parse(_ input: String) -> Int? {
         var s = input.replacingOccurrences(of: "€", with: "")

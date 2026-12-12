@@ -1,0 +1,76 @@
+import SwiftData
+import SwiftUI
+
+/// Écran Rapports : période au choix, synthèse, dépenses par catégorie, revenus / dépenses par mois, patrimoine.
+struct ReportsView: View {
+    var storeURL: URL?
+    @Environment(\.theme) private var theme
+    @Environment(AppPreferences.self) private var prefs
+    @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
+    @Query(sort: \Category.name) private var categories: [Category]
+    @AppStorage("reports.period") private var periodRaw = ReportPeriod.thisMonth.rawValue
+    @State private var showPDF = false
+
+    private var period: ReportPeriod { ReportPeriod(rawValue: periodRaw) ?? .thisMonth }
+    private var roots: [Category] { categories.filter { $0.parent == nil } }
+
+    var body: some View {
+        let p = theme.palette
+        let months = period.months()
+        let data = ReportData.make(accounts: accounts, roots: roots, months: months, dark: theme.isDark)
+        let single = months.count == 1
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    ThemedTitle(text: title(months))
+                    Spacer()
+                    Picker("Période", selection: $periodRaw) {
+                        ForEach(ReportPeriod.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .labelsHidden().frame(width: 170)
+                    Button("Rapport PDF du mois…") { showPDF = true }
+                        .buttonStyle(ThemedButtonStyle(prominent: true))
+                }
+                ReportSummary(data: data)
+                ReportCard(title: "Dépenses par catégorie") {
+                    if data.categories.isEmpty {
+                        Text("Aucune dépense sur la période.").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                    } else {
+                        CategoryDonut(data: data)
+                        Divider()
+                        Text("Cliquez une catégorie pour voir ses sous-catégories.")
+                            .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+                        CategoryTable(data: data)
+                    }
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    ReportCard(title: single ? "Revenus et dépenses, 12 derniers mois" : "Revenus et dépenses par mois") {
+                        MonthlyBars(data: data).frame(height: 220)
+                    }
+                    ReportCard(title: single ? "Patrimoine, 12 derniers mois" : "Patrimoine en fin de mois") {
+                        WealthChart(data: data).frame(height: 220)
+                    }
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    ReportCard(title: "Plus grosses dépenses") { LargestExpensesList(data: data) }
+                    ReportCard(title: "Bénéficiaires principaux") { TopPayeesList(data: data) }
+                }
+                Text("Virements entre vos comptes et opérations prévues exclus ; comptes inclus dans le total seulement.")
+                    .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+            }
+            .padding(20)
+            .frame(maxWidth: 1100, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .themedSurface(.window)
+        .navigationTitle("Rapports")
+        .sheet(isPresented: $showPDF) { MonthlyReportSheet(storeURL: storeURL) }
+    }
+
+    private func title(_ months: [ReportMonth]) -> String {
+        guard let first = months.first, let last = months.last else { return "Rapports" }
+        if first == last { return first.title }
+        if first.year == last.year && first.month == 1 && last.month == 12 { return "Année \(first.year)" }
+        return "\(first.title) – \(last.label)"
+    }
+}
