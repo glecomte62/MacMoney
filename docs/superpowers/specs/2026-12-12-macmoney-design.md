@@ -246,5 +246,18 @@ Données fictives uniquement, générées par les tests ; aucune donnée réelle
    Demande du 2026-12-12 : **rapport mensuel en PDF, très agréable à lire** (mise en page soignée,
    graphiques). Contenu, présentation et déclenchement (à la demande ou automatique) à concevoir avec
    l'utilisateur au début du plan 6.
+   **Décidé le 2026-12-12** (avancé avant charges fixes, échéances et budget, à la demande de l'utilisateur) :
+   - écran Rapports : période au choix (ce mois, mois dernier, 3 mois, 12 mois, cette année, l'an dernier) ;
+     revenus / dépenses / solde ; dépenses par catégorie (anneau + tableau dépliable par sous-catégorie) ;
+     revenus et dépenses par mois sur 12 mois (barres) ; patrimoine sur 12 mois (courbe) ;
+   - rapport mensuel PDF **à la demande** (« Rapport PDF du mois… », mois au choix, enregistré dans
+     `Rapports/` à côté des données puis ouvert dans Aperçu), **au style du thème** en version claire,
+     A4, trois pages : synthèse du mois (comparée au mois précédent et à la moyenne des 12 mois
+     précédents) et dépenses par catégorie ; détail des catégories, soldes des comptes début / fin de mois
+     et patrimoine sur 12 mois ; plus grosses dépenses, bénéficiaires principaux, revenus et dépenses sur
+     12 mois ;
+   - **virements entre comptes exclus** des revenus et dépenses (liés ou non) ; opérations prévues exclues ;
+   - revenu ou dépense selon le type de la catégorie principale (un remboursement réduit la dépense), sans
+     catégorie : selon le signe ; comptes « inclus dans le total » seulement.
 
 iCompta reste installé pendant toute la transition.
