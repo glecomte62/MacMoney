@@ -59,4 +59,15 @@ final class ScreenSmokeTests: XCTestCase {
             }
         })
     }
+
+    func testInspectorAndSheetsRender() {
+        let account = firstAccount
+        let t = account.transactions.first!
+        renderInEveryTheme({ TransactionInspector(account: account, transaction: nil, revision: 0, onSaved: { _ in }, onEditSplits: { _ in }) },
+                           size: CGSize(width: 1000, height: 200))
+        renderInEveryTheme({ TransactionInspector(account: account, transaction: t, revision: 0, onSaved: { _ in }, onEditSplits: { _ in }) },
+                           size: CGSize(width: 1000, height: 200))
+        renderInEveryTheme({ SplitEditorSheet(transaction: t) }, size: CGSize(width: 640, height: 420))
+        renderInEveryTheme({ ReconcileSheet(account: account, clearedCents: 0) }, size: CGSize(width: 440, height: 240))
+    }
 }

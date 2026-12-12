@@ -1,10 +1,11 @@
 import SwiftData
 import SwiftUI
 
-struct TransactionEditor: View {
+struct SplitEditorSheet: View {
     var transaction: Transaction
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
     @Query(sort: \Category.name) private var categories: [Category]
     @State private var draft: TransactionDraft?
     @State private var amountTexts: [UUID: String] = [:]
@@ -15,85 +16,72 @@ struct TransactionEditor: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Modifier l'opération").font(Win95.fontBold)
+        let p = theme.palette
+        VStack(alignment: .leading, spacing: 10) {
+            ThemedTitle(text: "Ventilations de l'opération")
             if let binding = Binding($draft) {
                 if wasReconciled || peerBlocked {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(wasReconciled
                              ? "Cette opération est rapprochée : la modifier peut fausser le rapprochement."
                              : "L'autre côté de ce virement est rapproché : le modifier peut fausser son rapprochement.")
-                            .foregroundStyle(Win95.debit)
+                            .foregroundStyle(p.debit.color)
                         Toggle("Modifier quand même", isOn: $unlocked)
                     }
                 }
-                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-                    GridRow { Text("Date"); DatePicker("", selection: binding.date, displayedComponents: .date).labelsHidden().disabled(locked) }
-                    GridRow { Text("Bénéficiaire"); Win95Field(placeholder: "", text: binding.payee) }
-                    GridRow { Text("N°"); Win95Field(placeholder: "", text: binding.number) }
-                    GridRow { Text("Mémo"); Win95Field(placeholder: "", text: binding.memo) }
-                    GridRow {
-                        Text("Statut")
-                        Picker("", selection: binding.status) {
-                            Text("Non pointée").tag(TransactionStatus.none)
-                            Text("Pointée").tag(TransactionStatus.cleared)
-                            if wasReconciled { Text("Rapprochée").tag(TransactionStatus.reconciled) }
-                        }.labelsHidden().fixedSize().disabled(locked)
-                    }
-                }
+                Text("\(binding.wrappedValue.payee) — \(Day.format(binding.wrappedValue.date))").foregroundStyle(p.registerSecondaryText.color)
                 if let other = binding.wrappedValue.transferAccount {
                     Text("Virement avec « \(other.name) » — montant (négatif = sortie) :")
-                    Win95Field(placeholder: "Montant", text: amountBinding(binding.wrappedValue.splits[0].id), alignment: .trailing)
+                    ThemedField(placeholder: "Montant", text: amountBinding(binding.wrappedValue.splits[0].id), alignment: .trailing)
                         .frame(width: 140).disabled(locked)
                 } else {
-                    Text("Ventilations (montant négatif = dépense)").font(Win95.fontBold)
-                    Win95Panel(style: .sunken) {
-                        VStack(spacing: 2) {
-                            ForEach(binding.splits) { $part in
-                                HStack {
-                                    Picker("", selection: Binding(
-                                        get: { part.category },
-                                        set: { part.category = $0; if $0 != nil { part.transferAccount = nil } })) {
-                                        Text("— Aucune —").tag(Category?.none)
-                                        ForEach(sortedCategories) { c in Text(c.path).tag(Optional(c)) }
-                                    }.labelsHidden().frame(width: 240)
-                                    Win95Field(placeholder: "Mémo", text: $part.memo)
-                                    Win95Field(placeholder: "Montant", text: amountBinding(part.id), alignment: .trailing).frame(width: 100)
-                                    Button("−") { removeSplit(part.id) }.buttonStyle(Win95ButtonStyle())
-                                        .disabled(binding.wrappedValue.splits.count == 1)
+                    Text("Montant négatif = dépense").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                    VStack(spacing: 4) {
+                        ForEach(binding.splits) { $part in
+                            HStack {
+                                Picker("", selection: Binding(
+                                    get: { part.category },
+                                    set: { part.category = $0; if $0 != nil { part.transferAccount = nil } })) {
+                                    Text("— Aucune —").tag(Category?.none)
+                                    ForEach(sortedCategories) { c in Text(c.path).tag(Optional(c)) }
                                 }
+                                .labelsHidden().frame(width: 240)
+                                ThemedField(placeholder: "Mémo", text: $part.memo)
+                                ThemedField(placeholder: "Montant", text: amountBinding(part.id), alignment: .trailing).frame(width: 100)
+                                Button("−") { removeSplit(part.id) }.buttonStyle(ThemedButtonStyle())
+                                    .disabled(binding.wrappedValue.splits.count == 1)
                             }
-                        }.padding(4).disabled(locked)
+                        }
                     }
+                    .padding(8).background(PaperBackground()).disabled(locked)
                     HStack {
-                        Button("Ajouter une ligne") { addSplit() }.buttonStyle(Win95ButtonStyle()).disabled(locked)
+                        Button("Ajouter une ligne") { addSplit() }.buttonStyle(ThemedButtonStyle()).disabled(locked)
                         Spacer()
-                        Text("Total : \(Money.format(totalCents, currency: true))").font(Win95.fontBold)
+                        Text("Total : \(Money.format(totalCents, currency: true))").font(theme.font(12, weight: .semibold))
                     }
                 }
             }
-            if let error { Text(error).foregroundStyle(Win95.debit) }
+            if let error { Text(error).foregroundStyle(p.debit.color) }
             HStack {
-                Button("Supprimer", role: .destructive) { confirmDelete = true }
-                    .buttonStyle(Win95ButtonStyle()).disabled(locked)
+                Button("Supprimer l'opération", role: .destructive) { confirmDelete = true }
+                    .buttonStyle(ThemedButtonStyle()).disabled(locked)
                 Spacer()
-                Button("Annuler") { dismiss() }.buttonStyle(Win95ButtonStyle()).keyboardShortcut(.cancelAction)
-                Button("OK", action: save).buttonStyle(Win95ButtonStyle()).keyboardShortcut(.defaultAction)
+                Button("Annuler") { dismiss() }.buttonStyle(ThemedButtonStyle()).keyboardShortcut(.cancelAction)
+                Button("OK", action: save).buttonStyle(ThemedButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
             }
         }
-        .font(Win95.font)
-        .padding(14)
-        .frame(width: 620)
-        .background(Win95.face)
+        .font(theme.bodyFont)
+        .foregroundStyle(p.registerText.color)
+        .padding(16)
+        .frame(width: 640)
+        .themedSurface(.inspector)
         .confirmationDialog("Supprimer cette opération ?", isPresented: $confirmDelete) {
             Button("Supprimer", role: .destructive) {
                 do { try TransactionStore.delete(transaction, context: context, allowReconciledPeer: unlocked); dismiss() }
                 catch { handle(error) }
             }
             Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("Cette action est définitive.")
-        }
+        } message: { Text("Cette action est définitive.") }
         .onAppear {
             let d = TransactionStore.draft(from: transaction, context: context)
             draft = d
@@ -103,12 +91,8 @@ struct TransactionEditor: View {
     }
 
     private var locked: Bool { wasReconciled && !unlocked }
-
     private var sortedCategories: [Category] { categories.sorted { $0.path < $1.path } }
-
-    private var totalCents: Int {
-        (draft?.splits ?? []).compactMap { Money.parse(amountTexts[$0.id] ?? "") }.reduce(0, +)
-    }
+    private var totalCents: Int { (draft?.splits ?? []).compactMap { Money.parse(amountTexts[$0.id] ?? "") }.reduce(0, +) }
 
     private func amountBinding(_ id: UUID) -> Binding<String> {
         Binding(get: { amountTexts[id] ?? "" }, set: { amountTexts[id] = $0 })

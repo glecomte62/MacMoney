@@ -138,7 +138,7 @@ struct RegisterView: View {
         }
         .onAppear(perform: reload)
         .onChange(of: account.transactions.count) { reload() }
-        .sheet(item: $editing, onDismiss: reload) { t in TransactionEditor(transaction: t) }
+        .sheet(item: $editing, onDismiss: reload) { t in SplitEditorSheet(transaction: t) }
         .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: summary.cleared) }
         .confirmationDialog("Supprimer cette opération ?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
             Button("Supprimer", role: .destructive) { if let id = pendingDelete { delete(id) }; pendingDelete = nil }
