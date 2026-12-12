@@ -163,4 +163,17 @@ final class ScreenSmokeTests: XCTestCase {
         try ctx.save()
         renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })   // aucun compte
     }
+
+    func testCashViewsRender() throws {
+        let ctx = container.mainContext
+        let cash = Account(name: "Portefeuille fictif", kind: .cash, order: 7); ctx.insert(cash)
+        try ctx.save()
+        renderInEveryTheme({ CashHeaderView(account: cash, onCount: {}) }, size: CGSize(width: 900, height: 110))
+        renderInEveryTheme({ WalletCountSheet(account: cash) }, size: CGSize(width: 620, height: 720))
+        ctx.insert(CashCount(account: cash, date: Day.make(2026, 12, 1), counts: [2_000: 1, 200: 2], balanceCents: 2_500))
+        try ctx.save()
+        renderInEveryTheme({ CashHeaderView(account: cash, onCount: {}) }, size: CGSize(width: 900, height: 110))
+        renderInEveryTheme({ AccountDetailView(account: cash, commands: RegisterCommands()) })
+        renderInEveryTheme({ CoinView(cents: 50, size: 34) }, size: CGSize(width: 40, height: 40))
+    }
 }

@@ -27,6 +27,7 @@ struct AccountDetailView: View {
     @State private var visibleRows: [RegisterRowData] = []
     /// Comptes de prêt : onglet « Amortissement » au lieu du registre.
     @State private var showsAmortization = false
+    @State private var countingCash = false
 
     var body: some View {
         dialogs(reactions(content))
@@ -34,6 +35,9 @@ struct AccountDetailView: View {
 
     private var content: some View {
         VStack(spacing: 0) {
+            if account.kind == .cash {
+                CashHeaderView(account: account, onCount: { countingCash = true })
+            }
             if account.kind == .loan {
                 Picker("", selection: $showsAmortization) {
                     Text("Opérations").tag(false)
@@ -114,6 +118,7 @@ struct AccountDetailView: View {
     /// Feuilles, confirmation de suppression et alertes.
     private func dialogs(_ view: some View) -> some View {
         view
+        .sheet(isPresented: $countingCash) { WalletCountSheet(account: account) }
         .sheet(item: $editingSplits, onDismiss: reload) { SplitEditorSheet(transaction: $0) }
         .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
         .confirmationDialog("Supprimer cette opération ?",
