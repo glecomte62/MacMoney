@@ -99,6 +99,12 @@ enum CategoryKind: String, Codable { case expense, income }
     var comment: String = ""
     var warningBalanceCents: Int?
     var sourceID: String?
+    /// Identifiant stable (préférences par compte, navigation). Rempli par `AccountStore.assignMissingKeys` pour les anciennes bases.
+    var key: String = ""
+    /// Couleur choisie « RRGGBB » ; nil = couleur automatique selon le rang.
+    var colorHex: String?
+    /// Symbole SF choisi ; nil = symbole du type de compte.
+    var symbolName: String?
     @Relationship(deleteRule: .cascade, inverse: \Transaction.account) var transactions: [Transaction] = []
     /// Ventilations d'autres comptes dont ce compte est l'autre côté du virement.
     @Relationship(deleteRule: .nullify, inverse: \Split.transferAccount) var incomingTransferSplits: [Split] = []
@@ -108,11 +114,18 @@ enum CategoryKind: String, Codable { case expense, income }
         set { kindRaw = newValue.rawValue }
     }
 
+    var displaySymbol: String { symbolName ?? kind.symbol }
+
+    var displayColorHex: UInt32 {
+        colorHex.flatMap(Hex.parse) ?? AccountPalette.defaults[abs(order) % AccountPalette.defaults.count]
+    }
+
     init(name: String, kind: AccountKind, group: AccountGroup? = nil, order: Int = 0) {
         self.name = name
         self.kindRaw = kind.rawValue
         self.group = group
         self.order = order
+        self.key = UUID().uuidString
     }
 }
 

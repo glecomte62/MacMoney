@@ -54,6 +54,7 @@ struct RootView: View {
             // Sauvegarde du jour avant toute ouverture de la base ; un échec n'empêche pas l'ouverture.
             runDailyBackup()
             container = try DataLocation.openContainer(folder: folder)
+            try AccountStore.assignMissingKeys(context: container!.mainContext)
             error = nil
         } catch {
             self.error = error.localizedDescription
