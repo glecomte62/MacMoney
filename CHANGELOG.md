@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.2 — décembre 2026 — Catégories et icônes
+
+- chaque catégorie a une icône, déduite de son nom (environ 150 mots-clés français) ou choisie parmi
+  environ deux cents symboles, et une couleur facultative ; une sous-catégorie sans icône reprend celle
+  de son parent ;
+- icônes dans la colonne Catégorie du registre, à côté du champ catégorie et dans ses suggestions, et
+  dans la feuille des ventilations ;
+- nouvel écran **Catégories** : arbre repliable, nombre d'opérations, création, modification,
+  rangement par glisser-déposer, suppression avec catégorie de remplacement (sauvegarde avant).
+
 ## 2.1 — décembre 2026 — Comptes de crédit
 
 - conditions de prêt sur les comptes de type « Prêt » : capital, taux fixe, durée, première échéance,

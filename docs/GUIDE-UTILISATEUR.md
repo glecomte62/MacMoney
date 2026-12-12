@@ -124,6 +124,26 @@ estompées. « Exporter en CSV… » (lisible dans Numbers ou Excel) et « Impri
 opérations du compte de prêt n'entrent plus dans ce solde. Les prélèvements se saisissent comme avant
 dans le compte courant. « Supprimer les conditions… » rend au compte le solde de ses opérations.
 
+## Catégories
+
+Écran **Catégories** (barre latérale, sous Rapports) :
+
+- l'arbre des catégories, repliable, avec pour chacune son icône et le nombre d'opérations qui
+  l'utilisent ;
+- **Nouvelle catégorie…** (bouton) ou, au clic droit sur une catégorie, **Nouvelle sous-catégorie…** ;
+- **Modifier…** (double-clic ou clic droit) : nom, couleur, icône. « Automatique » laisse Mac Money
+  choisir l'icône d'après le nom (« Carburant » → pompe à essence, « Électricité » → éclair…) ; sinon
+  cherchez une icône par mot (« voiture », « santé »…) et cliquez-la. Une sous-catégorie sans icône ni
+  couleur reprend celles de son parent ;
+- **ranger** : glissez une catégorie sur une autre pour en faire une sous-catégorie, ou sur la bande
+  « Déposer ici… » (ou clic droit « Ranger au premier niveau ») ;
+- **Supprimer…** : indique combien d'opérations l'utilisent et propose de les reporter sur une autre
+  catégorie (sinon elles restent sans catégorie) ; ses sous-catégories remontent d'un niveau. Une
+  sauvegarde « avant-suppression-categorie » est faite d'abord.
+
+Les icônes apparaissent aussi dans la colonne Catégorie du registre, à côté du champ catégorie de la
+fiche et dans sa liste, et dans « Ventiler… ».
+
 ## Réglages (⌘,)
 
 Thème (Livre coloré, Aqua, macOS), apparence (comme le système, clair, sombre), couleur d'accent, densité,

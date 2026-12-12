@@ -24,6 +24,10 @@ MacMoney/
     Money.swift                 centimes <-> texte
     Ledger.swift                tri, soldes courants, soldes pointé / du jour / final
     CategoryPath.swift          « Maison › Énergie » <-> arbre, clés de comparaison
+    CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
+    SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
+    CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    Amortization.swift          tableau d'amortissement d'un prêt ; LoanExport, LoanTermsForm, AccountBalance
     PayeeCompleter.swift        suggestions de bénéficiaires
     RegisterEntry.swift         fiche -> brouillon d'opération ; rebase : report d'une saisie sur l'état relu
     RegisterModel.swift         lignes du registre, index par identifiant, résumé, révision, filtre de recherche
@@ -40,6 +44,7 @@ MacMoney/
     TransactionStore.swift      création / modification / suppression, virements, brouillons ; live : relecture
                                 d'une opération encore existante
     AccountStore.swift          clés de comptes, suppression de compte
+    CategoryStore.swift         catégories : créer, renommer, déplacer, compter, supprimer avec remplacement
   Import/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
@@ -53,6 +58,8 @@ MacMoney/
     Accounts/AccountEditorSheet.swift  création / modification / suppression d'un compte
     Import/ImportView.swift     import et rapport
     Settings/AppearanceSettingsView.swift  Réglages (⌘,)
+    Loans/                      conditions du prêt, onglet Amortissement
+    Categories/                 écran Catégories, feuilles d'édition et de suppression, CategoryIconView
 MacMoneyTests/                 un fichier de tests par unité ; IComptaFixture fabrique un faux .cdb
 ```
 
@@ -71,8 +78,8 @@ catégorie pour la complétion.
 `Backup.run` copie la base via l'API de sauvegarde en ligne de SQLite (cohérente avec le journal WAL)
 dans un dossier temporaire puis le renomme. Purge : 30 sauvegardes « jour », 10 des autres motifs, seulement
 dans le dossier `Sauvegardes/` visé et seulement pour les sauvegardes du même fichier de base (celles de
-Comptes 95 et la copie « avant-migration » ne sont jamais purgées). Une sauvegarde précède l'import iCompta
-et la suppression d'un compte.
+Comptes 95 et la copie « avant-migration » ne sont jamais purgées). Une sauvegarde précède l'import iCompta,
+la suppression d'un compte et celle d'une catégorie.
 
 ## Démarrage et reprise de Comptes 95
 

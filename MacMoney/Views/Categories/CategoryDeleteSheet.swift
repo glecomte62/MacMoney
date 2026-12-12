@@ -36,7 +36,8 @@ struct CategoryDeleteSheet: View {
             HStack {
                 Spacer()
                 Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(ThemedButtonStyle())
-                Button("Supprimer", role: .destructive, action: delete).buttonStyle(ThemedButtonStyle(prominent: true))
+                // Action destructrice : jamais mise en avant.
+                Button("Supprimer", role: .destructive, action: delete).buttonStyle(ThemedButtonStyle())
             }
         }
         .font(theme.bodyFont)
