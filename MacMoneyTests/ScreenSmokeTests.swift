@@ -86,4 +86,10 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ AccountEditorSheet(account: nil) }, size: CGSize(width: 520, height: 560))
         renderInEveryTheme({ ImportView(storeURL: URL(fileURLWithPath: "/dev/null")) })
     }
+
+    func testMainWindowAndSettingsRender() {
+        renderInEveryTheme({ MainWindow(storeURL: URL(fileURLWithPath: "/dev/null"), backupWarning: nil) },
+                           size: CGSize(width: 1280, height: 800))
+        renderInEveryTheme({ AppearanceSettingsView() }, size: CGSize(width: 520, height: 420))
+    }
 }

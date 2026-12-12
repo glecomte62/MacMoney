@@ -39,3 +39,93 @@ enum Destination: Hashable {
 
     static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports]
 }
+
+struct MainWindow: View {
+    var storeURL: URL
+    var backupWarning: String?
+    @Environment(\.modelContext) private var context
+    @Environment(\.undoManager) private var undoManager
+    @Environment(\.theme) private var theme
+    @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
+    @State private var destination: Destination = .home
+    @State private var commands = RegisterCommands()
+    /// Incrémenté quand les données sont remplacées (import) : recrée les écrans qui affichent des objets.
+    @State private var dataVersion = 0
+    @State private var editingAccount: Account?
+    @State private var creatingAccount = false
+
+    private var showsAccount: Bool { if case .account = destination { true } else { false } }
+
+    var body: some View {
+        NavigationSplitView {
+            SidebarView(destination: $destination, onEditAccount: { editingAccount = $0 }, onNewAccount: { creatingAccount = true })
+                .id(dataVersion)
+                .navigationSplitViewColumnWidth(min: 210, ideal: 260, max: 380)
+        } detail: {
+            detail.id(dataVersion)
+        }
+        .toolbar(id: "main") {
+            ToolbarItem(id: "nouvelle", placement: .primaryAction) {
+                Button { commands.newTransaction += 1 } label: { Label("Nouvelle opération", systemImage: "plus.circle.fill") }
+                    .keyboardShortcut("n", modifiers: .command)
+                    .disabled(!showsAccount)
+            }
+            ToolbarItem(id: "pointer", placement: .primaryAction) {
+                Button { commands.toggleCleared += 1 } label: { Label("Pointer", systemImage: "checkmark.circle") }
+                    .keyboardShortcut("k", modifiers: .command)
+                    .disabled(!showsAccount)
+            }
+            ToolbarItem(id: "rapprocher", placement: .primaryAction) {
+                Button { commands.reconcile += 1 } label: { Label("Rapprocher", systemImage: "scale.3d") }
+                    .disabled(!showsAccount)
+            }
+            ToolbarItem(id: "importer", placement: .primaryAction) {
+                Button { destination = .importer } label: { Label("Importer", systemImage: "tray.and.arrow.down.fill") }
+            }
+            ToolbarItem(id: "banques", placement: .primaryAction) {
+                Button {} label: { Label("Synchroniser les banques", systemImage: "arrow.triangle.2.circlepath") }
+                    .disabled(true)
+                    .help("Synchronisation bancaire : arrive à l'étape 2")
+            }
+            ToolbarItem(id: "compte", placement: .primaryAction, showsByDefault: false) {
+                Button { creatingAccount = true } label: { Label("Nouveau compte", systemImage: "folder.badge.plus") }
+            }
+        }
+        .toolbarBackground(theme.toolbarGradient, for: .windowToolbar)
+        .toolbarBackground(.visible, for: .windowToolbar)
+        .toolbarColorScheme(theme.palette.toolbarIsDark ? .dark : .light, for: .windowToolbar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let backupWarning {
+                Text(backupWarning).font(theme.font(11)).foregroundStyle(theme.palette.debit.color)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(6)
+                    .background(theme.palette.paper.color)
+            }
+        }
+        .sheet(item: $editingAccount) { AccountEditorSheet(account: $0) }
+        .sheet(isPresented: $creatingAccount) { AccountEditorSheet(account: nil) }
+        .onAppear { context.undoManager = undoManager }
+        // Compte affiché supprimé : retour à l'accueil plutôt qu'un écran sur un objet disparu.
+        .onChange(of: accounts.map(\.key)) { _, keys in
+            if case .account(let key) = destination, !keys.contains(key) { destination = .home }
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch destination {
+        case .home:
+            HomeView(onOpenAccount: { destination = .account($0) })
+        case .account(let key):
+            // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
+            if let a = accounts.first(where: { $0.key == key && !$0.isDeleted }) {
+                AccountDetailView(account: a, commands: commands).id(a.key)
+            } else {
+                ContentUnavailableView("Compte introuvable", systemImage: "questionmark.folder")
+            }
+        case .importer:
+            ImportView(storeURL: storeURL, onDataReplaced: { destination = .home; dataVersion += 1 })
+        default:
+            ContentUnavailableView(destination.title, systemImage: destination.symbol,
+                                   description: Text("Arrive dans une prochaine étape."))
+        }
+    }
+}

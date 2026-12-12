@@ -4,12 +4,35 @@ import SwiftUI
 @main
 struct MacMoneyApp: App {
     static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+    @State private var prefs = AppPreferences()
 
     var body: some Scene {
         Window("Mac Money 2026", id: "main") {
-            if Self.isRunningTests { Text("Tests") } else { RootView() }
+            if Self.isRunningTests { Text("Tests") } else { RootView().themed(prefs) }
         }
         .defaultSize(width: 1280, height: 820)
+        Settings {
+            AppearanceSettingsView().themed(prefs)
+        }
+    }
+}
+
+extension View {
+    /// Injecte les préférences et le thème actif (selon le mode clair / sombre affiché).
+    func themed(_ prefs: AppPreferences) -> some View { modifier(ThemedRoot(prefs: prefs)) }
+}
+
+private struct ThemedRoot: ViewModifier {
+    var prefs: AppPreferences
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let theme = prefs.resolvedTheme(dark: colorScheme == .dark)
+        content
+            .environment(prefs)
+            .environment(\.theme, theme)
+            .tint(theme.accent.color)
+            .preferredColorScheme(prefs.appearance.colorScheme)
     }
 }
 
@@ -19,24 +42,29 @@ struct RootView: View {
     @State private var folder = AppSettings.dataFolder
     @State private var backupWarning: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.theme) private var theme
 
     var body: some View {
         Group {
             if let container {
-                MainView(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning).modelContainer(container)
+                MainWindow(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning).modelContainer(container)
             } else if let error {
                 VStack(spacing: 12) {
-                    Text("Impossible d'ouvrir les données").font(Win95.fontBold)
-                    Text(error).font(Win95.font)
+                    ThemedTitle(text: "Impossible d'ouvrir les données")
+                    Text(error).foregroundStyle(theme.palette.registerText.color)
+                    Text("L'ancienne base de Comptes 95 n'a pas été modifiée.").font(theme.font(11))
+                        .foregroundStyle(theme.palette.registerSecondaryText.color)
                     HStack {
-                        Button("Choisir un dossier…", action: chooseFolder).buttonStyle(Win95ButtonStyle())
-                        Button("Réessayer", action: open).buttonStyle(Win95ButtonStyle())
+                        Button("Choisir un dossier…", action: chooseFolder).buttonStyle(ThemedButtonStyle())
+                        Button("Réessayer", action: open).buttonStyle(ThemedButtonStyle(prominent: true))
                     }
                 }
-                .padding(30).background(Win95.face).win95Bevel()
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0, green: 0.5, blue: 0.5))
+                .padding(30)
+                .themedSurface(.inspector)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .themedSurface(.window)
             } else {
-                Color(red: 0, green: 0.5, blue: 0.5)
+                Color.clear.themedSurface(.window)
             }
         }
         .frame(minWidth: 1000, minHeight: 640)
@@ -53,8 +81,10 @@ struct RootView: View {
             _ = try DataMigration.migrateIfNeeded(legacyFolder: AppSettings.legacyFolder, newFolder: folder)
             // Sauvegarde du jour avant toute ouverture de la base ; un échec n'empêche pas l'ouverture.
             runDailyBackup()
-            container = try DataLocation.openContainer(folder: folder)
-            try AccountStore.assignMissingKeys(context: container!.mainContext)
+            let opened = try DataLocation.openContainer(folder: folder)
+            // Clés stables des comptes (routage, réglages par compte) avant tout affichage.
+            try AccountStore.assignMissingKeys(context: opened.mainContext)
+            container = opened
             error = nil
         } catch {
             self.error = error.localizedDescription
