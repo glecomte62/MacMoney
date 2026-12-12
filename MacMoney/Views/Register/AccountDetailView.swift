@@ -25,12 +25,34 @@ struct AccountDetailView: View {
     @State private var cursorPushed = false
     /// Lignes filtrées et triées, recalculées seulement quand les données, la recherche ou le tri changent.
     @State private var visibleRows: [RegisterRowData] = []
+    /// Comptes de prêt : onglet « Amortissement » au lieu du registre.
+    @State private var showsAmortization = false
 
     var body: some View {
         dialogs(reactions(content))
     }
 
     private var content: some View {
+        VStack(spacing: 0) {
+            if account.kind == .loan {
+                Picker("", selection: $showsAmortization) {
+                    Text("Opérations").tag(false)
+                    Text("Amortissement").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 280)
+                .padding(.vertical, 6)
+            }
+            if showsAmortization && account.kind == .loan {
+                AmortizationView(account: account)
+            } else {
+                registerContent
+            }
+        }
+    }
+
+    private var registerContent: some View {
         let s = model.summary
         return VStack(spacing: 0) {
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
@@ -51,7 +73,7 @@ struct AccountDetailView: View {
                 "\(s.unclearedCount) à pointer",
                 "Aujourd'hui : \(Money.format(s.today, currency: true))",
                 "Solde final : \(Money.format(s.final, currency: true))",
-            ], trailing: AnyView(HStack {
+            ] + loanCells, trailing: AnyView(HStack {
                 Button(prefs.inspectorVisible ? "Masquer la fiche" : "Afficher la fiche") { prefs.inspectorVisible.toggle() }
                     .buttonStyle(ThemedButtonStyle())
                 Button("Rapprocher…", action: startReconcile).buttonStyle(ThemedButtonStyle())
@@ -97,6 +119,11 @@ struct AccountDetailView: View {
         .alert("Erreur", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(errorMessage ?? "") }
+    }
+
+    /// Cellule « Capital restant dû » d'un prêt dont les conditions sont saisies.
+    private var loanCells: [String] {
+        AccountBalance.remainingPrincipal(account).map { ["Capital restant dû : \(Money.format($0, currency: true))"] } ?? []
     }
 
     /// Poignée de redimensionnement de la fiche ; la hauteur est mémorisée dans les préférences.

@@ -104,4 +104,20 @@ final class ScreenSmokeTests: XCTestCase {
         try! ctx.save()
         renderInEveryTheme({ LoanTermsSheet(account: loan) }, size: CGSize(width: 520, height: 520))
     }
+
+    func testAmortizationViewRenders() {
+        let ctx = container.mainContext
+        let loan = Account(name: "Prêt fictif", kind: .loan, order: 3); ctx.insert(loan)
+        try! ctx.save()
+        renderInEveryTheme({ AmortizationView(account: loan, today: Day.make(2027, 2, 3)) })   // sans conditions
+        ctx.insert(LoanTerms(account: loan, parameters: LoanParameters(
+            principalCents: 20_000_000, annualRateMillis: 3_450, months: 240, firstDueDate: Day.make(2027, 1, 15),
+            offerPaymentCents: 115_479, insuranceMode: .percentOfRemaining, insuranceValue: 360)))
+        try! ctx.save()
+        renderInEveryTheme({ AmortizationView(account: loan, today: Day.make(2027, 2, 3)) })
+        renderInEveryTheme({ AccountDetailView(account: loan, commands: RegisterCommands()) })
+        XCTAssertNotNil(ThemedComponentsTests.render(
+            AmortizationPrintView(title: "Prêt fictif", rows: Amortization.schedule(loan.loanTerms!.parameters).installments),
+            size: CGSize(width: 540, height: 800)))
+    }
 }
