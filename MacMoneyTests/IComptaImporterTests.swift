@@ -83,10 +83,10 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertEqual(try TransactionStore.peer(of: a, context: ctx)?.sourceID, "T5")
         XCTAssertEqual(a.splits.first?.transferAccount?.sourceID, "A2")
         XCTAssertEqual(b.splits.first?.transferAccount?.sourceID, "A1")
-        XCTAssertEqual(RegisterView.categoryLabel(a, peers: [:]), "[Épargne fictive]")
+        XCTAssertEqual(RegisterModel.categoryLabel(a, peers: [:]), "[Épargne fictive]")
         let t1 = try XCTUnwrap(all.first { $0.sourceID == "T1" })
         XCTAssertNil(t1.splits.first?.transferAccount)
-        XCTAssertEqual(RegisterView.categoryLabel(t1, peers: [:]), "Alimentation")
+        XCTAssertEqual(RegisterModel.categoryLabel(t1, peers: [:]), "Alimentation")
     }
 
     func testReportBalances() throws {
@@ -309,8 +309,8 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertEqual(t20.splits.first?.transferAccount?.sourceID, "A1")
         // Seule la ventilation qui porte le lien (S20) le reçoit ; S3a ne pointe vers rien.
         XCTAssertEqual(t3.orderedSplits.map { $0.transferAccount?.sourceID }, [nil, nil])
-        XCTAssertEqual(RegisterView.categoryLabel(t20, peers: [:]), "[Courant fictif]")
-        XCTAssertEqual(RegisterView.categoryLabel(t3, peers: [:]), "— Ventilée (2) —")
+        XCTAssertEqual(RegisterModel.categoryLabel(t20, peers: [:]), "[Courant fictif]")
+        XCTAssertEqual(RegisterModel.categoryLabel(t3, peers: [:]), "— Ventilée (2) —")
     }
 
     func testBidirectionalSplitTransferRecordsBothSidesButStaysVentilated() throws {
@@ -326,7 +326,7 @@ final class IComptaImporterTests: XCTestCase {
         let t3 = try XCTUnwrap(all.first { $0.sourceID == "T3" })
         XCTAssertNil(t3.transferGroupID)
         XCTAssertEqual(t3.orderedSplits.map { $0.transferAccount?.sourceID }, ["A2", nil])
-        XCTAssertEqual(RegisterView.categoryLabel(t3, peers: [:]), "— Ventilée (2) —")
+        XCTAssertEqual(RegisterModel.categoryLabel(t3, peers: [:]), "— Ventilée (2) —")
     }
 
     func testChainedTransferIsNotLinked() throws {

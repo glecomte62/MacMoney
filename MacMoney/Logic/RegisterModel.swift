@@ -1,0 +1,82 @@
+import Foundation
+import Observation
+import SwiftData
+
+struct RegisterRowData: Identifiable, Equatable {
+    var id: UUID
+    var date: Date
+    var number: String
+    var payee: String
+    var category: String
+    var memo: String
+    var amountCents: Int
+    var status: TransactionStatus
+    var balanceCents: Int
+    var isPlanned: Bool
+    var valueDate: Date? = nil
+    /// Rang dans l'ordre du livre (date, ordre du jour) : tri par défaut du registre.
+    var order: Int = 0
+}
+
+@MainActor @Observable
+final class RegisterModel {
+    private(set) var rows: [RegisterRowData] = []
+    private(set) var byID: [UUID: Transaction] = [:]
+    private(set) var summary = Ledger.Summary(final: 0, today: 0, cleared: 0, unclearedCount: 0)
+    /// Incrémenté à chaque rechargement : la fiche du bas s'en sert pour relire une opération modifiée ailleurs.
+    private(set) var revision = 0
+
+    func reload(account: Account, context: ModelContext, today: Date = Date()) {
+        let txs = account.transactions
+        let entries = txs.map(\.ledgerEntry)
+        let balances = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries)
+        let lookup = Dictionary(txs.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+        // Un seul chargement, limité aux groupes de virement de ce compte, pour trouver l'autre côté.
+        let groupIDs = Set(txs.compactMap(\.transferGroupID))
+        var peers: [UUID: [Transaction]] = [:]
+        if !groupIDs.isEmpty {
+            let ids = Array(groupIDs)
+            let d = FetchDescriptor<Transaction>(predicate: #Predicate { t in
+                t.transferGroupID != nil && ids.contains(t.transferGroupID!)
+            })
+            for t in (try? context.fetch(d)) ?? [] {
+                if let g = t.transferGroupID { peers[g, default: []].append(t) }
+            }
+        }
+        rows = Ledger.sorted(entries).enumerated().compactMap { i, e in
+            guard let t = lookup[e.id] else { return nil }
+            return RegisterRowData(id: t.uid, date: t.date, number: t.number.isEmpty ? t.method : t.number,
+                                   payee: t.payee, category: Self.categoryLabel(t, peers: peers), memo: t.memo,
+                                   amountCents: t.amountCents, status: t.status,
+                                   balanceCents: balances[t.uid] ?? 0, isPlanned: t.isPlanned,
+                                   valueDate: t.valueDate, order: i)
+        }
+        byID = lookup
+        summary = Ledger.summary(opening: account.openingBalanceCents, entries: entries, today: today)
+        revision += 1
+    }
+
+    /// « [Compte] » pour un virement (opération liée, ou ventilation unique dont l'autre côté est connu),
+    /// « — Ventilée (n) — » pour plusieurs ventilations, sinon la catégorie.
+    static func categoryLabel(_ t: Transaction, peers: [UUID: [Transaction]]) -> String {
+        if let g = t.transferGroupID, let peer = peers[g]?.first(where: { $0.uid != t.uid }) {
+            return "[\(peer.account?.name ?? "?")]"
+        }
+        let splits = t.orderedSplits
+        if splits.count > 1 { return "— Ventilée (\(splits.count)) —" }
+        if let other = splits.first?.transferAccount { return "[\(other.name)]" }
+        return splits.first?.category?.path ?? ""
+    }
+
+    /// Recherche sans tenir compte des majuscules ni des accents, dans le bénéficiaire, la catégorie,
+    /// le mémo, le numéro et le montant affiché.
+    nonisolated static func filter(_ rows: [RegisterRowData], query: String) -> [RegisterRowData] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return rows }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return rows.filter { r in
+            [r.payee, r.category, r.memo, r.number, Money.format(abs(r.amountCents))]
+                .contains { $0.range(of: q, options: options) != nil }
+        }
+    }
+}

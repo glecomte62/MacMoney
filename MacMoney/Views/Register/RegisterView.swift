@@ -85,13 +85,7 @@ struct RegisterView: View {
     /// « [Compte] » pour un virement (opération liée, ou ventilation unique dont l'autre côté est connu),
     /// « — Ventilée (n) — » pour plusieurs ventilations, sinon la catégorie.
     static func categoryLabel(_ t: Transaction, peers: [UUID: [Transaction]]) -> String {
-        if let g = t.transferGroupID, let peer = peers[g]?.first(where: { $0.uid != t.uid }) {
-            return "[\(peer.account?.name ?? "?")]"
-        }
-        let splits = t.orderedSplits
-        if splits.count > 1 { return "— Ventilée (\(splits.count)) —" }
-        if let other = splits.first?.transferAccount { return "[\(other.name)]" }
-        return splits.first?.category?.path ?? ""
+        RegisterModel.categoryLabel(t, peers: peers)
     }
 
     var body: some View {

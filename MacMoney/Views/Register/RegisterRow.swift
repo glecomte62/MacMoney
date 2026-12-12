@@ -37,19 +37,6 @@ struct RegisterHeader: View {
     }
 }
 
-struct RegisterRowData: Identifiable, Equatable {
-    var id: UUID
-    var date: Date
-    var number: String
-    var payee: String
-    var category: String
-    var memo: String
-    var amountCents: Int
-    var status: TransactionStatus
-    var balanceCents: Int
-    var isPlanned: Bool
-}
-
 struct RegisterRow: View {
     var row: RegisterRowData
     var index: Int
