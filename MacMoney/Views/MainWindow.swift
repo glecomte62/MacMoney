@@ -36,7 +36,7 @@ enum Destination: Hashable {
     /// Écrans construits dans ce plan ; les autres arrivent avec les plans suivants.
     var isAvailable: Bool {
         switch self {
-        case .home, .account, .importer, .categories, .rules, .reports, .scheduled: true
+        case .home, .account, .importer, .categories, .rules, .reports, .scheduled, .fixedCharges: true
         default: false
         }
     }
@@ -131,7 +131,7 @@ struct MainWindow: View {
     @ViewBuilder private var detail: some View {
         switch destination {
         case .home:
-            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled })
+            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled }, onOpenFixedCharges: { destination = .fixedCharges })
         case .account(let key):
             // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
             if let a = accounts.first(where: { !$0.isDeleted && $0.key == key }) {
@@ -154,6 +154,8 @@ struct MainWindow: View {
             ReportsView(storeURL: storeURL)
         case .scheduled:
             SchedulesView()
+        case .fixedCharges:
+            FixedChargesView(storeURL: storeURL)
         default:
             ContentUnavailableView(destination.title, systemImage: destination.symbol,
                                    description: Text("Arrive dans une prochaine étape."))

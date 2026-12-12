@@ -248,4 +248,14 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ ScheduleEditorSheet(schedule: nil) }, size: CGSize(width: 640, height: 560))
         renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
     }
+
+    func testFixedChargesRender() throws {
+        let url = try FFMOImporterTests.makeWorkbook()
+        _ = try FFMOImporter.run(source: url, context: container.mainContext, today: Day.make(2026, 3, 15))
+        let c = try FixedChargeSource.charges(container.mainContext).first!
+        renderInEveryTheme({ FixedChargesView(storeURL: nil) }, size: CGSize(width: 1300, height: 800))
+        renderInEveryTheme({ FixedChargeEditorSheet(charge: c) }, size: CGSize(width: 700, height: 600))
+        renderInEveryTheme({ FixedChargeCellEditor(charge: c, year: 2026, month: 2, cell: nil, movement: nil) }, size: CGSize(width: 420, height: 220))
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
+    }
 }

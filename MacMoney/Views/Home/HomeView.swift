@@ -5,6 +5,10 @@ struct HomeView: View {
     /// Clé du compte à ouvrir.
     var onOpenAccount: (String) -> Void
     var onOpenSchedules: () -> Void = {}
+    var onOpenFixedCharges: () -> Void = {}
+    @Environment(\.modelContext) private var context
+    @Query private var fixedCharges: [FixedCharge]
+    @Query private var fixedChargeMonths: [FixedChargeMonth]
     @Environment(\.theme) private var theme
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(filter: #Predicate<Transaction> { $0.isPlanned }, sort: \Transaction.date) private var planned: [Transaction]
@@ -75,6 +79,9 @@ struct HomeView: View {
                     .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
                 UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
                     .frame(maxWidth: 560)
+                if !fixedCharges.isEmpty, let r = try? FixedChargeSource.compute(year: Calendar.current.component(.year, from: Date()), context: context) {
+                    FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges).frame(maxWidth: 560)
+                }
                 }
             }
             .padding(20)
@@ -155,5 +162,40 @@ struct UpcomingSchedulesCard: View {
             }
             .font(theme.font(12)).foregroundStyle(p.registerText.color)
         }
+    }
+}
+
+/// Accueil : charges fixes du mois en cours.
+struct FixedChargesHomeCard: View {
+    var result: FixedChargeSource.Result
+    var onOpen: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let month = ReportMonth(containing: Date()).month
+        let cells = result.charges.compactMap { result.grid[.init(charge: $0.uid.uuidString, month: month)] }.filter { $0.state != .notDue }
+        let passed = cells.filter { $0.state == .paid || $0.state == .mismatch }.count
+        let late = cells.filter { $0.state == .missing }.count
+        let s = result.summaries[month - 1]
+        Button(action: onOpen) {
+            ReportCard(title: "Charges fixes de \(ReportMonth(containing: Date()).label)") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(passed) / \(cells.count) passées" + (late > 0 ? " · \(late) en retard" : ""))
+                        Text("À verser chaque mois : \(Money.format(result.monthlyDeposit, currency: true))")
+                            .foregroundStyle(p.registerSecondaryText.color)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text("Payé \(Money.format(s.paid, currency: true))").monospacedDigit()
+                        Text("sur \(Money.format(s.toPay, currency: true))").monospacedDigit().foregroundStyle(p.registerSecondaryText.color)
+                    }
+                    Image(systemName: "chevron.right").foregroundStyle(p.registerSecondaryText.color)
+                }
+                .font(theme.font(12)).foregroundStyle(p.registerText.color)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

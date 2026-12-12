@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.8 — décembre 2026 — Charges fixes (remplace FFMO)
+
+- écran **Charges fixes** : charges mensuelles et annuelles (un ou plusieurs mois de paiement), **montant à
+  verser chaque mois** (mensuelles + annuelles ÷ 12), grille charges × mois : payée (vert), écart ou non
+  passée (rouge), attendue (jaune) ; début du mois, versement, à payer, payé, fins de mois prévue et réelle ;
+- rapprochement automatique avec les opérations du **compte des frais fixes** (texte du bénéficiaire ou
+  catégorie) ; montant saisi à la main ou « non due » sur une case ; versement d'un mois modifiable ;
+- **Importer FFMO…** : reprend la feuille Excel (charges, montants réels des mois écoulés, solde de départ,
+  versements) sans exécuter ses macros ;
+- accueil : charges fixes du mois.
+
 ## 2.7 — décembre 2026 — Échéances
 
 - écran **Échéances** : opérations récurrentes (tous les N jours, semaines, mois ou ans, ou une seule fois ;

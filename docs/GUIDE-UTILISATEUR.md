@@ -42,6 +42,25 @@ Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez v
   (« avant-suppression-compte ») est faite d'abord : si elle échoue, rien n'est supprimé.
 - Un compte caché n'apparaît pas, sauf si « Afficher les comptes cachés » est coché dans les Réglages.
 
+### Charges fixes
+
+Barre latérale › **Charges fixes** : remplace la feuille FFMO.
+- **Importer FFMO…** : choisissez votre fichier `FFMO_…_2026.xlsm`. Les charges mensuelles et annuelles,
+  les montants réellement payés des mois déjà écoulés, le solde de départ et les versements sont repris
+  (l'année vient du nom du fichier). Les macros ne sont jamais exécutées. Réimporter met à jour les charges
+  de même intitulé.
+- **Compte des frais fixes** (en haut) : ses opérations sont rapprochées des charges et son solde réel donne
+  le début et la fin de chaque mois écoulé. Choisissez « Aucun » si vous n'avez pas ce compte dans Mac Money.
+- La grille : une ligne par charge, une colonne par mois. **Vert** : payée au montant prévu ; **rouge** :
+  montant différent, ou pas encore passée alors que le mois (ou le jour habituel + 5 jours) est dépassé ;
+  **jaune** : attendue. Le crayon signale un montant saisi ou importé.
+- Cliquez une case : opération trouvée, saisie d'un montant, « Non due ce mois-ci », « Automatique » (retour
+  au rapprochement). Cliquez un versement pour le modifier (ou revenir au montant calculé).
+- **Nouvelle charge…** ou double-clic sur une charge : intitulé, mensuelle (un montant) ou annuelle (montant
+  par mois de paiement), texte cherché dans le bénéficiaire des opérations (ex. « ENGIE ») ou catégorie,
+  jour habituel, active.
+- **À verser chaque mois** = charges mensuelles + charges annuelles ÷ 12, comme dans FFMO.
+
 ### Échéances
 
 Barre latérale › **Échéances** : vos opérations récurrentes (loyer, abonnements, salaire, virements vers

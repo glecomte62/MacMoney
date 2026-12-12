@@ -26,6 +26,7 @@ final class FixedChargeSourceTests: XCTestCase {
         XCTAssertEqual(r.monthlyDeposit, 11_000)
         XCTAssertEqual(r.summaries[0].start, 100_000)
         XCTAssertEqual(r.summaries[1].start, 91_000, "solde réel du compte au 1er février")
+        XCTAssertEqual(r.summaries[0].realEnd, 91_000, "fin de janvier = solde réel du compte")
         try FixedChargeSource.setOverride(taxe, year: 2026, month: 2, actualCents: nil, notDue: false, context: ctx)
         XCTAssertTrue(taxe.months.isEmpty)
         XCTAssertEqual(FixedCharges.Charge(id: "x", name: "", kind: .monthly).planned(month: 1), 0)

@@ -27,6 +27,7 @@ MacMoney/
     CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
     SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
     CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    FixedCharges.swift          charges fixes : à verser, rapprochement, états, soldes du mois
     Recurrence.swift            échéances : dates des occurrences, libellés
     Reports.swift               rapports : mois, périodes, totaux, catégories, plus grosses dépenses
     CategoryCompleter.swift     suggestions du champ Catégorie
@@ -48,6 +49,7 @@ MacMoney/
   Preferences/AppPreferences.swift  thème, apparence, densité, colonnes par compte, fiche, groupes repliés
   Theme/                        palettes (Livre coloré, Aqua, macOS), contraste, composants thémés
   Services/
+    FixedChargeSource.swift     charges fixes : modèle → calcul, saisies
     ScheduleEngine.swift        échéances : opérations prévues, saisir, sauter, valider
     ReportSource.swift          rapports : ventilations hors virements, soldes, patrimoine
     DataLocation.swift          emplacement et ouverture de la base
@@ -59,10 +61,13 @@ MacMoney/
     ImportInbox.swift           boîte « À valider » : mettre en attente, valider, rapprocher, ignorer
     CategoryStore.swift         catégories : créer, renommer, déplacer, compter, supprimer avec remplacement
   Import/
+    XLSXReader.swift            lecture des cellules d'un classeur Excel (sans macros)
+    FFMOImporter.swift          import de la feuille FFMO
     IComptaScheduleImport.swift échéances d'iCompta (paires de virements regroupées)
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
+    FixedCharges/               écran Charges fixes, fiche d'une charge, case du mois
     Schedules/                  écran Échéances et fiche d'une échéance
     Reports/                    écran Rapports, graphiques partagés, rapport mensuel PDF
     MainWindow.swift            fenêtre : barre latérale, écran courant, barre d'outils personnalisable

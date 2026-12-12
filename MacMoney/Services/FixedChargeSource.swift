@@ -56,14 +56,18 @@ enum FixedChargeSource {
         let moves = account.map { movements($0, year: year) } ?? []
         let grid = FixedCharges.grid(data, movements: moves, overrides: overrides, year: year, today: today)
         var starts: [Int: Int] = [:]
+        var ends: [Int: Int] = [:]
         if let account {
             let now = ReportMonth(containing: today)
-            for month in 1...12 where ReportMonth(year: year, month: month) <= now {
-                starts[month] = ReportSource.balance(account, before: Day.make(year, month, 1))
+            for month in 1...12 {
+                let m = ReportMonth(year: year, month: month)
+                if m <= now { starts[month] = ReportSource.balance(account, before: m.start) }
+                if m < now { ends[month] = ReportSource.balance(account, before: m.end) }
             }
         }
         let summaries = FixedCharges.summaries(data, grid: grid, year: year, opening: setup?.openingCents ?? 0,
-                                               deposits: setup?.deposits ?? [:], startBalances: starts, today: today)
+                                               deposits: setup?.deposits ?? [:], startBalances: starts,
+                                               endBalances: ends, today: today)
         let byID = Dictionary((account?.transactions ?? []).map { ($0.uid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
         return Result(year: year, charges: charges, grid: grid, summaries: summaries, account: account,
                       monthlyDeposit: FixedCharges.monthlyDeposit(data), movements: byID)

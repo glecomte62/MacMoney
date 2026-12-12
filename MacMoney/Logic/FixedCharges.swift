@@ -158,8 +158,9 @@ enum FixedCharges {
 
     /// Soldes du compte mois par mois. `startBalances` : solde réel au 1er du mois (mois déjà commencés) ;
     /// sinon fin réelle du mois précédent (fin prévue pour un mois à venir) ; janvier : `opening`.
+    /// `endBalances` : solde réel en fin de mois (mois terminés), prioritaire sur le calcul.
     static func summaries(_ charges: [Charge], grid: [Key: Cell], year: Int, opening: Int, deposits: [Int: Int],
-                          startBalances: [Int: Int], today: Date) -> [MonthSummary] {
+                          startBalances: [Int: Int], endBalances: [Int: Int] = [:], today: Date) -> [MonthSummary] {
         let now = Day.calendar.dateComponents([.year, .month], from: today)
         let current = (now.year ?? year) * 12 + (now.month ?? 1)
         let standard = monthlyDeposit(charges)
@@ -173,7 +174,7 @@ enum FixedCharges {
             let deposit = deposits[month] ?? standard
             let plannedEnd = start + deposit - toPay
             let started = year * 12 + month <= current
-            let realEnd: Int? = started ? start + deposit - paid : nil
+            let realEnd: Int? = endBalances[month] ?? (started ? start + deposit - paid : nil)
             out.append(MonthSummary(month: month, start: start, deposit: deposit, toPay: toPay, paid: paid,
                                     plannedEnd: plannedEnd, realEnd: realEnd))
             previousEnd = realEnd ?? plannedEnd
