@@ -74,9 +74,13 @@ final class RegisterModel {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return rows }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        func squeeze(_ t: String) -> String {
+            t.filter { $0 != " " && $0 != "\u{00A0}" && $0 != "\u{202F}" }
+        }
+        let amountQuery = squeeze(q).replacingOccurrences(of: ".", with: ",")
         return rows.filter { r in
-            [r.payee, r.category, r.memo, r.number, Money.format(abs(r.amountCents))]
-                .contains { $0.range(of: q, options: options) != nil }
+            [r.payee, r.category, r.memo, r.number].contains { $0.range(of: q, options: options) != nil }
+                || squeeze(Money.format(abs(r.amountCents))).contains(amountQuery)
         }
     }
 }

@@ -50,4 +50,15 @@ final class RegisterModelTests: XCTestCase {
         XCTAssertEqual(RegisterModel.filter([row], query: "92,00").count, 1)
         XCTAssertEqual(RegisterModel.filter([row], query: "boulangerie").count, 0)
     }
+
+    func testFilterAmountIgnoresSpacesAndAcceptsDotDecimal() {
+        let row = RegisterRowData(id: UUID(), date: Day.make(2026, 12, 2), number: "", payee: "Boulangerie fictive",
+                                  category: "", memo: "", amountCents: -123_456,
+                                  status: .none, balanceCents: 0, isPlanned: false)
+        for q in ["1 234,56", "1234,56", "1\u{00A0}234,56", "1234.56"] {
+            XCTAssertEqual(RegisterModel.filter([row], query: q).count, 1, q)
+        }
+        XCTAssertEqual(RegisterModel.filter([row], query: "1234,57").count, 0)
+        XCTAssertEqual(RegisterModel.filter([row], query: "boulangerie fictive").count, 1)
+    }
 }
