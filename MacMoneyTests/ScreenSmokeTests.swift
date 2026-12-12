@@ -1,0 +1,45 @@
+import SwiftData
+import SwiftUI
+import XCTest
+@testable import MacMoney
+
+@MainActor
+final class ScreenSmokeTests: XCTestCase {
+    var container: ModelContainer!
+    var prefs: AppPreferences!
+    var suite: String!
+
+    override func setUp() async throws {
+        container = try ModelContainer(for: Schema(SchemaModels.all),
+                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        suite = "mm-smoke-\(UUID().uuidString)"
+        prefs = AppPreferences(defaults: UserDefaults(suiteName: suite)!)
+        let ctx = container.mainContext
+        let g = AccountGroup(name: "Courants fictifs", order: 0); ctx.insert(g)
+        let a = Account(name: "Courant fictif", kind: .checking, group: g, order: 0); ctx.insert(a)
+        let s = Account(name: "Épargne fictive", kind: .savings, group: nil, order: 1); ctx.insert(s)
+        let food = Category(name: "Alimentation"); ctx.insert(food)
+        let t = Transaction(account: a, date: Day.make(2026, 12, 2), payee: "Boulangerie fictive"); ctx.insert(t)
+        t.setSplits([(-640, food, "")])
+        try ctx.save()
+    }
+
+    override func tearDown() async throws { UserDefaults().removePersistentDomain(forName: suite) }
+
+    var firstAccount: Account { try! container.mainContext.fetch(FetchDescriptor<Account>(sortBy: [SortDescriptor(\.order)])).first! }
+
+    func renderInEveryTheme(_ make: () -> some View, size: CGSize = CGSize(width: 1000, height: 640)) {
+        for theme in ThemedComponentsTests.allThemes {
+            let view = make()
+                .environment(prefs)
+                .environment(\.theme, theme)
+                .modelContainer(container)
+            XCTAssertNotNil(ThemedComponentsTests.render(view, size: size), "\(theme.id)")
+        }
+    }
+
+    func testSidebarRenders() {
+        renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
+                           size: CGSize(width: 260, height: 600))
+    }
+}

@@ -1,0 +1,173 @@
+import SwiftData
+import SwiftUI
+
+struct SidebarView: View {
+    @Binding var destination: Destination
+    var onEditAccount: (Account) -> Void
+    var onNewAccount: () -> Void
+    @Environment(\.modelContext) private var context
+    @Environment(\.theme) private var theme
+    @Environment(AppPreferences.self) private var prefs
+    @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
+    @Query(sort: \AccountGroup.order) private var groups: [AccountGroup]
+    @State private var renaming: AccountGroup?
+    @State private var newName = ""
+    @State private var error: String?
+
+    var body: some View {
+        let p = theme.palette
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Destination.navigation, id: \.self) { d in navRow(d) }
+                Divider().overlay(p.sidebarSecondaryText.color.opacity(0.4)).padding(.vertical, 6)
+                ForEach(SidebarModel.sections(accounts: accounts, groups: groups, showHidden: prefs.showHiddenAccounts)) { section in
+                    sectionView(section)
+                }
+                if let error { Text(error).font(theme.font(11)).foregroundStyle(p.debit.color).padding(6) }
+            }
+            .padding(8)
+        }
+        .background(theme.sidebarGradient)
+        .contextMenu {
+            Button("Nouveau compte…", action: onNewAccount)
+            Button("Nouveau groupe") { addGroup() }
+        }
+        .alert("Renommer le groupe", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Nom", text: $newName)
+            Button("Annuler", role: .cancel) { renaming = nil }
+            Button("Renommer") { rename() }
+        }
+    }
+
+    private func navRow(_ d: Destination) -> some View {
+        let p = theme.palette
+        let selected = destination == d
+        return Button { destination = d } label: {
+            HStack(spacing: 8) {
+                Image(systemName: d.symbol).frame(width: 18)
+                Text(d.title)
+                Spacer()
+            }
+            .font(theme.font(13, weight: selected ? .semibold : .regular))
+            .foregroundStyle((selected ? p.sidebarSelectionText : p.sidebarText).color)
+            .padding(.vertical, 3 + theme.rowPadding).padding(.horizontal, 8)
+            .background(selectionBackground(selected))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!d.isAvailable)
+        .opacity(d.isAvailable ? 1 : 0.45)
+        .help(d.isAvailable ? d.title : "\(d.title) : arrive dans une prochaine étape")
+    }
+
+    @ViewBuilder private func sectionView(_ section: SidebarModel.Section) -> some View {
+        let p = theme.palette
+        let collapsed = prefs.collapsedGroups.contains(section.title)
+        Button {
+            if collapsed { prefs.collapsedGroups.remove(section.title) } else { prefs.collapsedGroups.insert(section.title) }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .bold))
+                Text(section.title.uppercased()).font(theme.font(10, weight: .semibold))
+                Spacer()
+            }
+            .foregroundStyle(p.sidebarSecondaryText.color)
+            .padding(.top, 8).padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dropDestination(for: String.self) { keys, _ in drop(keys, before: nil, into: section.group) }
+        .contextMenu {
+            if let g = section.group {
+                Button("Renommer…") { newName = g.name; renaming = g }
+                Button("Supprimer le groupe", role: .destructive) { deleteGroup(g) }
+            }
+            Button("Nouveau groupe") { addGroup() }
+        }
+        if !collapsed {
+            ForEach(section.accounts) { a in accountRow(a, group: section.group) }
+        }
+    }
+
+    private func accountRow(_ a: Account, group: AccountGroup?) -> some View {
+        let p = theme.palette
+        let selected = destination == .account(a.key)
+        let balance = SidebarModel.balance(a)
+        return Button { destination = .account(a.key) } label: {
+            HStack(spacing: 7) {
+                Circle().fill(a.displayColorHex.color).frame(width: 9, height: 9)
+                Image(systemName: a.displaySymbol).frame(width: 16)
+                Text(a.name).lineLimit(1).italic(a.hidden)
+                Spacer(minLength: 4)
+                if prefs.showSidebarBalances {
+                    Text(Money.format(balance)).monospacedDigit()
+                        .foregroundStyle(balance < 0 ? p.debit.color : (selected ? p.sidebarSelectionText : p.sidebarSecondaryText).color)
+                }
+            }
+            .font(theme.font(12, weight: selected ? .semibold : .regular))
+            .foregroundStyle((selected ? p.sidebarSelectionText : p.sidebarText).color)
+            .padding(.vertical, 2 + theme.rowPadding).padding(.horizontal, 8)
+            .background(selectionBackground(selected))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .draggable(a.key)
+        .dropDestination(for: String.self) { keys, _ in drop(keys, before: a, into: group) }
+        .contextMenu {
+            Button("Modifier…") { onEditAccount(a) }
+            Button(a.hidden ? "Afficher" : "Cacher") { a.hidden.toggle(); save() }
+            Divider()
+            Button("Nouveau compte…", action: onNewAccount)
+        }
+    }
+
+    /// Fond de la ligne sélectionnée, avec le liseré du thème à gauche.
+    @ViewBuilder private func selectionBackground(_ selected: Bool) -> some View {
+        if selected {
+            RoundedRectangle(cornerRadius: min(theme.style.cornerRadius, 6), style: .continuous)
+                .fill(theme.palette.sidebarSelection.color)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(theme.palette.sidebarMark.color).frame(width: 4)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: min(theme.style.cornerRadius, 6), style: .continuous))
+        }
+    }
+
+    private func drop(_ keys: [String], before target: Account?, into group: AccountGroup?) -> Bool {
+        guard let key = keys.first, let moving = accounts.first(where: { $0.key == key }) else { return false }
+        if target?.key == key { return false }
+        do {
+            try AccountOrdering.move(moving, before: target, into: group, accounts: accounts, groups: groups, context: context)
+            error = nil
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+
+    private func addGroup() {
+        context.insert(AccountGroup(name: "Nouveau groupe", order: (groups.map(\.order).max() ?? -1) + 1))
+        save()
+    }
+
+    private func rename() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        if let g = renaming, !name.isEmpty {
+            if prefs.collapsedGroups.remove(g.name) != nil { prefs.collapsedGroups.insert(name) }
+            g.name = name
+            save()
+        }
+        renaming = nil
+    }
+
+    /// Les comptes du groupe deviennent « sans groupe » (règle de suppression nullify).
+    private func deleteGroup(_ g: AccountGroup) {
+        context.delete(g)
+        save()
+    }
+
+    private func save() {
+        do { try context.save(); error = nil } catch { context.rollback(); self.error = error.localizedDescription }
+    }
+}
