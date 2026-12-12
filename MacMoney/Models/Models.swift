@@ -109,6 +109,12 @@ enum CategoryKind: String, Codable { case expense, income }
     /// Ventilations d'autres comptes dont ce compte est l'autre côté du virement.
     @Relationship(deleteRule: .nullify, inverse: \Split.transferAccount) var incomingTransferSplits: [Split] = []
 
+    /// Conditions de prêt (comptes de type « Prêt ») ; supprimées avec le compte.
+    @Relationship(deleteRule: .cascade, inverse: \LoanTerms.account) var loanTerms: LoanTerms?
+
+    /// Vrai si le compte est un prêt dont le tableau d'amortissement est connu.
+    var hasLoanSchedule: Bool { kind == .loan && loanTerms != nil }
+
     var kind: AccountKind {
         get { AccountKind(rawValue: kindRaw) ?? .other }
         set { kindRaw = newValue.rawValue }
@@ -126,6 +132,43 @@ enum CategoryKind: String, Codable { case expense, income }
         self.group = group
         self.order = order
         self.key = UUID().uuidString
+    }
+}
+
+/// Conditions d'un prêt amortissable à taux fixe. Rien d'autre n'est stocké : le tableau est recalculé.
+@Model final class LoanTerms {
+    var account: Account?
+    var principalCents: Int = 0
+    /// Millièmes de pour cent : 3,45 % → 3450.
+    var annualRateMillis: Int = 0
+    var months: Int = 1
+    var firstDueDate: Date = Date(timeIntervalSince1970: 0)
+    var offerPaymentCents: Int = 0
+    var insuranceModeRaw: String = InsuranceMode.none.rawValue
+    /// Centimes (montant fixe) ou millièmes de pour cent.
+    var insuranceValue: Int = 0
+
+    init(account: Account?, parameters: LoanParameters) {
+        self.account = account
+        self.parameters = parameters
+    }
+
+    var parameters: LoanParameters {
+        get {
+            LoanParameters(principalCents: principalCents, annualRateMillis: annualRateMillis, months: months,
+                           firstDueDate: firstDueDate, offerPaymentCents: offerPaymentCents,
+                           insuranceMode: InsuranceMode(rawValue: insuranceModeRaw) ?? .none,
+                           insuranceValue: insuranceValue)
+        }
+        set {
+            principalCents = newValue.principalCents
+            annualRateMillis = newValue.annualRateMillis
+            months = newValue.months
+            firstDueDate = Day.normalize(newValue.firstDueDate)
+            offerPaymentCents = newValue.offerPaymentCents
+            insuranceModeRaw = newValue.insuranceMode.rawValue
+            insuranceValue = newValue.insuranceValue
+        }
     }
 }
 
@@ -243,5 +286,6 @@ enum CategoryKind: String, Codable { case expense, income }
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
+        LoanTerms.self,
     ]
 }

@@ -241,5 +241,8 @@ Données fictives uniquement, générées par les tests ; aucune donnée réelle
 4. Échéances.
 5. Budget.
 6. Rapports (et éventuellement tableau de bord personnalisable).
+   Demande du 2026-12-12 : **rapport mensuel en PDF, très agréable à lire** (mise en page soignée,
+   graphiques). Contenu, présentation et déclenchement (à la demande ou automatique) à concevoir avec
+   l'utilisateur au début du plan 6.
 
 iCompta reste installé pendant toute la transition.
