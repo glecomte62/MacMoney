@@ -91,4 +91,20 @@ final class ScheduleEngineTests: XCTestCase {
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<ScheduledTransaction>()).count, 0)
         XCTAssertEqual(a.transactions.map(\.payee), ["Autre"])
     }
+
+    func testRestartSkipsPast() throws {
+        let s = schedule(Day.make(2026, 1, 15))
+        try ScheduleEngine.restart(s, context: ctx, today: Day.make(2026, 12, 12), horizonDays: 31)
+        XCTAssertEqual(try ScheduleEngine.planned(of: s, context: ctx).map(\.date), [Day.make(2026, 12, 15)])
+        XCTAssertTrue(try ScheduleEngine.arrived(context: ctx, today: Day.make(2026, 12, 12)).isEmpty)
+    }
+
+    func testHomeUpcomingIncludesNotYetGenerated() throws {
+        let s = schedule(Day.make(2026, 11, 14))
+        try ScheduleEngine.generateAll(context: ctx, today: Day.make(2026, 12, 12), horizonDays: 0)   // 14 nov. seulement
+        let planned = try ctx.fetch(FetchDescriptor<Transaction>()).filter(\.isPlanned)
+        let r = UpcomingSchedulesCard.items(planned: planned, schedules: [s], today: Day.make(2026, 12, 12))
+        XCTAssertEqual(r.arrived, 1)
+        XCTAssertEqual(r.upcoming.map(\.date), [Day.make(2026, 12, 14)])
+    }
 }

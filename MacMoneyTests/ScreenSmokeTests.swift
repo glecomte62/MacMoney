@@ -237,4 +237,15 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ ReportsView(storeURL: nil) }, size: CGSize(width: 1100, height: 1400))
         renderInEveryTheme({ MonthlyReportSheet(storeURL: nil) }, size: CGSize(width: 480, height: 260))
     }
+
+    func testSchedulesRender() throws {
+        let ctx = container.mainContext
+        let s = ScheduledTransaction(account: firstAccount, payee: "Propriétaire fictif", firstDate: Day.make(2026, 11, 5)); ctx.insert(s)
+        s.setSplits([(-80_000, nil, nil, "")])
+        try ScheduleEngine.generateAll(context: ctx, today: Day.make(2026, 12, 12), horizonDays: 31)
+        renderInEveryTheme({ SchedulesView() }, size: CGSize(width: 1100, height: 700))
+        renderInEveryTheme({ ScheduleEditorSheet(schedule: s) }, size: CGSize(width: 640, height: 560))
+        renderInEveryTheme({ ScheduleEditorSheet(schedule: nil) }, size: CGSize(width: 640, height: 560))
+        renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
+    }
 }

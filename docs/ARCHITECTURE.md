@@ -27,6 +27,7 @@ MacMoney/
     CategoryIcons.swift         mots-clés français -> symbole SF d'une catégorie
     SymbolCatalog.swift         symboles proposés pour une catégorie, recherche
     CategoryTree.swift          arbre des catégories aplati pour l'affichage
+    Recurrence.swift            échéances : dates des occurrences, libellés
     Reports.swift               rapports : mois, périodes, totaux, catégories, plus grosses dépenses
     CategoryCompleter.swift     suggestions du champ Catégorie
     AccountIcon.swift           icône d'un compte : vignette d'image, choix de symboles
@@ -47,6 +48,7 @@ MacMoney/
   Preferences/AppPreferences.swift  thème, apparence, densité, colonnes par compte, fiche, groupes repliés
   Theme/                        palettes (Livre coloré, Aqua, macOS), contraste, composants thémés
   Services/
+    ScheduleEngine.swift        échéances : opérations prévues, saisir, sauter, valider
     ReportSource.swift          rapports : ventilations hors virements, soldes, patrimoine
     DataLocation.swift          emplacement et ouverture de la base
     DataMigration.swift         préparation avant ouverture : iCloud évincé, base absente, reprise unique de Comptes 95
@@ -60,6 +62,7 @@ MacMoney/
     IComptaReader.swift         lecture SQLite brute du fichier iCompta -> lignes
     IComptaImporter.swift       lignes -> modèles + rapport de contrôle
   Views/
+    Schedules/                  écran Échéances et fiche d'une échéance
     Reports/                    écran Rapports, graphiques partagés, rapport mensuel PDF
     MainWindow.swift            fenêtre : barre latérale, écran courant, barre d'outils personnalisable
     RegisterCommands.swift      menu « Opérations » (⌘N, ⌘K, Rapprocher…)

@@ -42,6 +42,23 @@ Pour commencer : **importez** vos données d'iCompta (voir plus bas) ou créez v
   (« avant-suppression-compte ») est faite d'abord : si elle échoue, rien n'est supprimé.
 - Un compte caché n'apparaît pas, sauf si « Afficher les comptes cachés » est coché dans les Réglages.
 
+### Échéances
+
+Barre latérale › **Échéances** : vos opérations récurrentes (loyer, abonnements, salaire, virements vers
+l'épargne…).
+- **Nouvelle échéance…** : compte, bénéficiaire, catégorie (ou « [Compte] » pour un virement), montant,
+  première date, répétition (tous les N jours / semaines / mois / ans, ou une seule fois) et fin (sans fin
+  ou après N occurrences). L'aperçu montre les prochaines dates. Un 31 reste en fin de mois.
+- Chaque échéance crée ses **opérations prévues** à l'avance (réglage en haut : aucune avance, 1 semaine,
+  1, 2 ou 3 mois) ; elles apparaissent en grisé dans le registre.
+- Quand leur date arrive, elles passent dans **Arrivées à échéance** : **Valider** quand l'opération est
+  bien passée sur le compte, ou **Supprimer**. Rien n'est validé tout seul. L'accueil vous le rappelle.
+- **Saisir maintenant** passe tout de suite la prochaine occurrence dans le compte ; **Sauter** l'ignore ;
+  menu ⋯ : Modifier (aussi par double-clic), Supprimer (ses opérations prévues partent avec elle).
+- **Reprendre les échéances d'iCompta…** : ajoute celles des comptes déjà présents dans Mac Money
+  (reprenez d'abord vos catégories) ; les occurrences passées ne sont pas recréées. Une échéance ventilée
+  reprise garde ses lignes ; on peut en modifier les dates et le bénéficiaire.
+
 ### Rapports
 
 Barre latérale › **Rapports**. Choisissez la période en haut à droite. Vous y trouvez revenus, dépenses et

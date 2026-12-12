@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.7 — décembre 2026 — Échéances
+
+- écran **Échéances** : opérations récurrentes (tous les N jours, semaines, mois ou ans, ou une seule fois ;
+  sans fin ou un nombre de fois), virements entre comptes compris ;
+- comme dans iCompta, chaque échéance crée ses **opérations prévues** à l'avance (1 mois par défaut,
+  réglable) ; arrivées à leur date, elles attendent d'être **validées** (rien n'est validé tout seul) ;
+- par échéance : **Saisir maintenant**, **Sauter**, Modifier, Supprimer ;
+- **Reprendre les échéances d'iCompta…** (les deux côtés d'un virement deviennent une seule échéance) ;
+  l'import complet d'iCompta reprend aussi les échéances ;
+- accueil : échéances des 10 prochains jours et rappel des opérations prévues à valider.
+
 ## 2.6 — décembre 2026 — Rapports
 
 - écran **Rapports** : période au choix (ce mois-ci, le mois dernier, 3 ou 12 derniers mois, cette année,

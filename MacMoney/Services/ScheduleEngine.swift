@@ -95,6 +95,17 @@ enum ScheduleEngine {
         try generate(s, through: limit, context: context)
     }
 
+    /// Nouvelle échéance ou récurrence changée : prévues supprimées, reprise à la première occurrence à partir
+    /// d'aujourd'hui (le passé n'est pas recréé), puis prévues recréées.
+    static func restart(_ s: ScheduledTransaction, context: ModelContext, today: Date = Date(),
+                        horizonDays: Int = horizonDays()) throws {
+        for t in try planned(of: s, context: context) { try TransactionStore.delete(t, context: context) }
+        s.nextIndex = s.recurrence.firstIndex(onOrAfter: today)
+        try context.save()
+        let limit = Day.calendar.date(byAdding: .day, value: max(0, horizonDays), to: Day.normalize(today)) ?? today
+        try generate(s, through: limit, context: context)
+    }
+
     /// Supprime l'échéance et ses opérations prévues (les opérations déjà validées restent).
     static func delete(_ s: ScheduledTransaction, context: ModelContext) throws {
         for t in try planned(of: s, context: context) { try TransactionStore.delete(t, context: context) }

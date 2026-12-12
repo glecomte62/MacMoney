@@ -36,7 +36,7 @@ enum Destination: Hashable {
     /// Écrans construits dans ce plan ; les autres arrivent avec les plans suivants.
     var isAvailable: Bool {
         switch self {
-        case .home, .account, .importer, .categories, .rules, .reports: true
+        case .home, .account, .importer, .categories, .rules, .reports, .scheduled: true
         default: false
         }
     }
@@ -120,6 +120,8 @@ struct MainWindow: View {
         .focusedSceneValue(\.registerCommands, showsAccount ? commands : nil)
         // Le gestionnaire d'annulation peut ne pas être encore fourni à la première apparition : réessayé à chaque changement.
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { context.undoManager = undoManager }
+        // Échéances : opérations prévues créées à l'ouverture (jusqu'à l'horizon choisi).
+        .task { try? ScheduleEngine.generateAll(context: context) }
         // Compte affiché supprimé : retour à l'accueil plutôt qu'un écran sur un objet disparu.
         .onChange(of: accounts.filter { !$0.isDeleted }.map(\.key)) { _, keys in
             if case .account(let key) = destination, !keys.contains(key) { destination = .home }
@@ -129,7 +131,7 @@ struct MainWindow: View {
     @ViewBuilder private var detail: some View {
         switch destination {
         case .home:
-            HomeView(onOpenAccount: { destination = .account($0) })
+            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled })
         case .account(let key):
             // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
             if let a = accounts.first(where: { !$0.isDeleted && $0.key == key }) {
@@ -150,6 +152,8 @@ struct MainWindow: View {
             RulesView()
         case .reports:
             ReportsView(storeURL: storeURL)
+        case .scheduled:
+            SchedulesView()
         default:
             ContentUnavailableView(destination.title, systemImage: destination.symbol,
                                    description: Text("Arrive dans une prochaine étape."))

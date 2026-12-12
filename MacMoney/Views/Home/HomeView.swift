@@ -4,8 +4,11 @@ import SwiftUI
 struct HomeView: View {
     /// Clé du compte à ouvrir.
     var onOpenAccount: (String) -> Void
+    var onOpenSchedules: () -> Void = {}
     @Environment(\.theme) private var theme
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
+    @Query(filter: #Predicate<Transaction> { $0.isPlanned }, sort: \Transaction.date) private var planned: [Transaction]
+    @Query private var schedules: [ScheduledTransaction]
 
     var body: some View {
         let p = theme.palette
@@ -70,6 +73,8 @@ struct HomeView: View {
                 .frame(maxWidth: 560)
                 Text("Cliquez sur un compte pour ouvrir son registre.")
                     .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
+                    .frame(maxWidth: 560)
                 }
             }
             .padding(20)
@@ -77,5 +82,78 @@ struct HomeView: View {
         }
         .themedSurface(.window)
         .navigationTitle("Accueil")
+    }
+}
+
+/// Accueil : opérations prévues arrivées à échéance et échéances des 10 prochains jours.
+struct UpcomingSchedulesCard: View {
+    var planned: [Transaction]
+    var schedules: [ScheduledTransaction]
+    var onOpen: () -> Void
+    var today: Date = Date()
+    @Environment(\.theme) private var theme
+
+    struct Item: Identifiable {
+        var date: Date
+        var payee: String
+        var account: String
+        var amountCents: Int
+        var id: String
+    }
+
+    static func items(planned: [Transaction], schedules: [ScheduledTransaction], today: Date, days: Int = 10) -> (arrived: Int, upcoming: [Item]) {
+        let start = Day.normalize(today)
+        let end = Day.calendar.date(byAdding: .day, value: days, to: start) ?? start
+        var groups = Set<UUID>()
+        let unique = planned.filter { t in
+            guard !t.isDeleted else { return false }
+            guard let g = t.transferGroupID else { return true }
+            return groups.insert(g).inserted
+        }
+        let arrived = unique.filter { $0.date <= start }.count
+        var items = unique.filter { $0.date > start && $0.date <= end }.map {
+            Item(date: $0.date, payee: $0.payee, account: $0.account?.name ?? "", amountCents: $0.amountCents, id: $0.uid.uuidString)
+        }
+        // Occurrences pas encore créées (horizon plus court que 10 jours).
+        for s in schedules where !s.isDeleted {
+            for i in s.recurrence.indices(from: s.nextIndex, through: end) where s.recurrence.date(at: i) > start {
+                items.append(Item(date: s.recurrence.date(at: i), payee: s.payee, account: s.account?.name ?? "",
+                                  amountCents: s.amountCents, id: "\(s.uid)#\(i)"))
+            }
+        }
+        return (arrived, items.sorted { ($0.date, $0.payee) < ($1.date, $1.payee) })
+    }
+
+    var body: some View {
+        let p = theme.palette
+        let (arrived, upcoming) = Self.items(planned: planned, schedules: schedules, today: today)
+        if arrived > 0 || !upcoming.isEmpty {
+            ReportCard(title: "Échéances des 10 prochains jours") {
+                if arrived > 0 {
+                    Button(action: onOpen) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bell.badge.fill").foregroundStyle(theme.accent.color)
+                            Text("\(arrived) opération\(arrived > 1 ? "s" : "") prévue\(arrived > 1 ? "s" : "") arrivée\(arrived > 1 ? "s" : "") à échéance : à valider")
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(p.registerSecondaryText.color)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                ForEach(upcoming.prefix(8)) { item in
+                    HStack(spacing: 8) {
+                        Text(Day.format(item.date)).monospacedDigit().foregroundStyle(p.registerSecondaryText.color)
+                        Text(item.payee).lineLimit(1)
+                        Text(item.account).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)
+                        Spacer()
+                        Text(Money.format(item.amountCents, currency: true)).monospacedDigit()
+                            .foregroundStyle((item.amountCents < 0 ? p.debit : p.credit).color)
+                    }
+                }
+                if upcoming.isEmpty { Text("Rien de prévu dans les 10 prochains jours.").foregroundStyle(p.registerSecondaryText.color) }
+            }
+            .font(theme.font(12)).foregroundStyle(p.registerText.color)
+        }
     }
 }
