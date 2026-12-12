@@ -27,6 +27,8 @@ final class ThemeTests: XCTestCase {
                 check(p.sidebarSelectionText, p.sidebarSelection, 4.5, "sélection barre latérale")
                 check(p.buttonText, p.buttonBottom, 4.5, "bouton")
                 check(p.prominentText, p.prominentBottom, 4.5, "bouton principal")
+                check(p.prominentText, p.prominentTop, 3, "bouton principal (haut du dégradé)")
+                check(p.buttonText, p.buttonTop, 4.5, "bouton (haut du dégradé)")
                 check(p.statusText, p.statusBackground, 4.5, "barre d'état")
                 check(p.debit, p.paper, 3, "débit / papier")
                 check(p.debit, p.paperAlt, 3, "débit / ligne alternée")

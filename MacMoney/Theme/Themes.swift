@@ -58,7 +58,7 @@ extension ThemePalette {
         inspectorTop: 0xF2F2F2, inspectorBottom: 0xDEDEDE, fieldBackground: 0xFFFFFF, fieldBorder: 0x999999,
         statusBackground: 0xE4E4E4, statusText: 0x333333,
         buttonTop: 0xFFFFFF, buttonBottom: 0xD9D9D9, buttonText: 0x1A1A1A, buttonBorder: 0x888888,
-        prominentTop: 0x8FC1FF, prominentBottom: 0x1E5FBF, prominentText: 0xFFFFFF,
+        prominentTop: 0x3D86E6, prominentBottom: 0x1E5FBF, prominentText: 0xFFFFFF,
         debit: 0xC0392B, credit: 0x1E8A3C, accent: 0x2F74D6)
 
     static let aquaDark = ThemePalette(
@@ -70,7 +70,7 @@ extension ThemePalette {
         inspectorTop: 0x3A3A3A, inspectorBottom: 0x2F2F2F, fieldBackground: 0x1A1A1A, fieldBorder: 0x5A5A5A,
         statusBackground: 0x333333, statusText: 0xDDDDDD,
         buttonTop: 0x5A5A5A, buttonBottom: 0x3E3E3E, buttonText: 0xF0F0F0, buttonBorder: 0x1E1E1E,
-        prominentTop: 0x5EA0F5, prominentBottom: 0x1E5FBF, prominentText: 0xFFFFFF,
+        prominentTop: 0x3B82E0, prominentBottom: 0x1E5FBF, prominentText: 0xFFFFFF,
         debit: 0xFF6B5E, credit: 0x5FD07A, accent: 0x5EA0F5)
 
     /// macOS actuel : plat, la couleur vient de l'accent.
