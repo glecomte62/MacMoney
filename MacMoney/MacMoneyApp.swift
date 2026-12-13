@@ -44,13 +44,15 @@ struct RootView: View {
     @State private var canCreateEmpty = false
     @State private var folder = AppSettings.dataFolder
     @State private var backupWarning: String?
+    @State private var cache = DataCache()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.theme) private var theme
 
     var body: some View {
         Group {
             if let container {
-                MainWindow(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning).modelContainer(container)
+                MainWindow(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning)
+                    .modelContainer(container).environment(cache)
             } else if let error {
                 VStack(spacing: 12) {
                     ThemedTitle(text: "Impossible d'ouvrir les données")
@@ -95,6 +97,7 @@ struct RootView: View {
             // Clés stables des comptes (routage, réglages par compte) avant tout affichage.
             try AccountStore.assignMissingKeys(context: opened.mainContext)
             container = opened
+            cache.invalidate()
             error = nil
             canCreateEmpty = false
         } catch {

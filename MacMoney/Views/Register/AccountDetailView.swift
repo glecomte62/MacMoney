@@ -7,6 +7,7 @@ struct AccountDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Environment(AppPreferences.self) private var prefs
+    @Environment(DataCache.self) private var cache
     @State private var model = RegisterModel()
     @State private var selection: UUID?
     /// Les plus récentes en premier par défaut.
@@ -113,7 +114,9 @@ struct AccountDetailView: View {
         .onChange(of: sortOrder) { updateVisibleRows() }
         .onChange(of: prefs.showPlannedInRegister) { updateVisibleRows() }
         .onChange(of: customization) { prefs.setColumnCustomization(customization, forAccount: account.key) }
-        .onChange(of: account.transactions.count) { reload() }
+        // Opérations ajoutées ou supprimées ailleurs (synchro, import, autre fenêtre) : vérifié à chaque enregistrement
+        // de la base, et non à chaque rendu (lire account.transactions coûtait à chaque clic dans le registre).
+        .onChange(of: cache.generation) { if model.byID.count != account.transactions.count { reload() } }
         // ⌘Z / ⇧⌘Z : le registre est un instantané, relu après chaque annulation ou rétablissement.
         // Seulement le gestionnaire des données (pas l'annulation de frappe dans un champ).
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { reloadAfterUndo($0) }

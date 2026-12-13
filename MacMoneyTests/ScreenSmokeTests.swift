@@ -32,6 +32,7 @@ final class ScreenSmokeTests: XCTestCase {
         for theme in ThemedComponentsTests.allThemes {
             let view = make()
                 .environment(prefs)
+                .environment(DataCache(observe: false))
                 .environment(\.theme, theme)
                 .modelContainer(container)
             XCTAssertNotNil(ThemedComponentsTests.render(view, size: size), "\(theme.id)")

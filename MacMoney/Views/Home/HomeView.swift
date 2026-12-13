@@ -18,13 +18,16 @@ struct HomeView: View {
     @State private var contentWidth: CGFloat = 1200
     @Query(sort: \AccountGroup.order) private var groups: [AccountGroup]
     @Environment(AppPreferences.self) private var prefs
+    @Environment(DataCache.self) private var cache
 
     var body: some View {
         let visible = accounts.filter { !$0.hidden }
-        let sections = SidebarModel.homeSections(accounts: accounts, groups: groups, hiddenOnHome: prefs.isHiddenOnHome)
+        let sections = SidebarModel.homeSections(accounts: accounts, groups: groups, hiddenOnHome: prefs.isHiddenOnHome,
+                                                 balance: cache.balance)
         let shown = sections.flatMap(\.accounts)
-        let balances = Dictionary(shown.map { ($0.key, SidebarModel.balance($0)) }, uniquingKeysWith: { x, _ in x })
-        let projections = LoanOutlook.projections(shown)
+        let balances = Dictionary(shown.map { ($0.key, cache.balance($0)) }, uniquingKeysWith: { x, _ in x })
+        // Clé : les comptes affichés (l'ordre fixe les couleurs) ; le reste dépend de la base, donc du cache.
+        let projections = cache.value("loans|" + shown.map(\.key).joined(separator: ",")) { LoanOutlook.projections(shown) }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if visible.isEmpty {
@@ -64,7 +67,7 @@ struct HomeView: View {
         let loanSections = sections.filter { s in s.accounts.allSatisfy { $0.kind == .loan } }
         let moneySections = sections.filter { s in !s.accounts.allSatisfy { $0.kind == .loan } }
         let loans = loanSections.reduce(0) { $0 + $1.total }
-        let net = SidebarModel.grandTotal(accounts: accounts)
+        let net = SidebarModel.grandTotal(accounts: accounts, balance: cache.balance)
         return HStack(alignment: .center, spacing: 24) {
             BanknoteStackView(tier: Banknotes.tier(totalCents: moneySections.first?.total ?? 0), width: 150)
             VStack(alignment: .leading, spacing: 6) {
@@ -110,10 +113,16 @@ struct HomeView: View {
                 .fixedSize(horizontal: false, vertical: true)
             UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
             if !bankLinks.isEmpty { BanksHomeCard(links: bankLinks, onOpen: onOpenBanks) }
-            if !fixedCharges.isEmpty, let r = try? FixedChargeSource.compute(year: Calendar.current.component(.year, from: Date()), context: context) {
+            if !fixedCharges.isEmpty, let r = fixedChargesThisYear {
                 FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges)
             }
         }
+    }
+
+    /// Charges fixes de l'année en cours (carte de l'Accueil), gardées jusqu'au prochain enregistrement.
+    private var fixedChargesThisYear: FixedChargeSource.Result? {
+        let year = Calendar.current.component(.year, from: Date())
+        return cache.value("fixed|\(year)") { try? FixedChargeSource.compute(year: year, context: context) }
     }
 
     /// Liste de soldes ; pour les prêts, la mensualité et la fin prévue sous le nom.

@@ -8,6 +8,7 @@ struct SidebarView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Environment(AppPreferences.self) private var prefs
+    @Environment(DataCache.self) private var cache
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(sort: \AccountGroup.order) private var groups: [AccountGroup]
     @State private var renaming: AccountGroup?
@@ -26,7 +27,8 @@ struct SidebarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Destination.navigation, id: \.self) { d in navRow(d) }
                 Divider().overlay(p.sidebarSecondaryText.color.opacity(0.4)).padding(.vertical, 6)
-                ForEach(SidebarModel.sections(accounts: accounts, groups: groups, showHidden: prefs.showHiddenAccounts)) { section in
+                ForEach(SidebarModel.sections(accounts: accounts, groups: groups, showHidden: prefs.showHiddenAccounts,
+                                                  balance: cache.balance)) { section in
                     sectionView(section)
                 }
                 if let error { Text(error).font(theme.font(11)).foregroundStyle(p.debit.color).padding(6) }
@@ -38,7 +40,7 @@ struct SidebarView: View {
                 HStack {
                     Text("Tous les comptes").font(theme.font(12, weight: .semibold)).foregroundStyle(p.sidebarText.color)
                     Spacer()
-                    totalBadge(SidebarModel.grandTotal(accounts: accounts))
+                    totalBadge(SidebarModel.grandTotal(accounts: accounts, balance: cache.balance))
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(p.sidebarBottom.color)
@@ -127,7 +129,7 @@ struct SidebarView: View {
     private func accountRow(_ a: Account, group: AccountGroup?, list: [Account]) -> some View {
         let p = theme.palette
         let selected = destination == .account(a.key)
-        let balance = prefs.showSidebarBalances ? SidebarModel.balance(a) : 0
+        let balance = prefs.showSidebarBalances ? cache.balance(a) : 0
         return Button { destination = .account(a.key) } label: {
             HStack(spacing: 7) {
                 Circle().fill(a.displayColorHex.color).frame(width: 9, height: 9)

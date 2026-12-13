@@ -32,7 +32,7 @@ final class RegisterModel {
     private(set) var revision = 0
 
     func reload(account: Account, context: ModelContext, today: Date = Date()) {
-        let txs = account.transactions
+        let txs = Self.transactionsWithSplits(account, context: context)
         let entries = txs.map(\.ledgerEntry)
         let balances = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries, includePlanned: false)
         let projected = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries)
@@ -49,11 +49,14 @@ final class RegisterModel {
                 if let g = t.transferGroupID { peers[g, default: []].append(t) }
             }
         }
+        // Chemin, icône et couleur d'une catégorie : calculés une fois par catégorie, pas une fois par opération.
+        var known: [PersistentIdentifier: CategoryDisplay] = [:]
         rows = Ledger.sorted(entries).enumerated().compactMap { i, e in
             guard let t = lookup[e.id] else { return nil }
-            let icon = Self.categoryIcon(t, peers: peers)
+            let shown = Self.categoryDisplay(t, peers: peers, known: &known)
+            let icon = (symbol: shown.symbol, colorHex: shown.colorHex)
             return RegisterRowData(id: t.uid, date: t.date, number: t.number.isEmpty ? t.method : t.number,
-                                   payee: t.payee, category: Self.categoryLabel(t, peers: peers), memo: t.memo,
+                                   payee: t.payee, category: shown.label, memo: t.memo,
                                    amountCents: t.amountCents, status: t.status,
                                    balanceCents: balances[t.uid] ?? 0, isPlanned: t.isPlanned,
                                    projectedBalanceCents: projected[t.uid] ?? 0,
@@ -63,6 +66,38 @@ final class RegisterModel {
         byID = lookup
         summary = Ledger.summary(opening: account.openingBalanceCents, entries: entries, today: today)
         revision += 1
+    }
+
+    /// Opérations du compte avec leurs ventilations chargées en une seule requête (au lieu d'une par opération).
+    static func transactionsWithSplits(_ account: Account, context: ModelContext) -> [Transaction] {
+        let id = account.persistentModelID
+        var d = FetchDescriptor<Transaction>(predicate: #Predicate { $0.account?.persistentModelID == id })
+        d.relationshipKeyPathsForPrefetching = [\.splits]
+        guard let fetched = try? context.fetch(d) else { return account.transactions }
+        return fetched
+    }
+
+    struct CategoryDisplay {
+        var label: String
+        var symbol: String?
+        var colorHex: UInt32?
+    }
+
+    /// Libellé et icône de la colonne Catégorie en un seul passage (voir `categoryLabel` et `categoryIcon`).
+    /// `known` garde ce qui a déjà été calculé pour chaque catégorie pendant un rechargement.
+    static func categoryDisplay(_ t: Transaction, peers: [UUID: [Transaction]],
+                                known: inout [PersistentIdentifier: CategoryDisplay]) -> CategoryDisplay {
+        if let g = t.transferGroupID, let peer = peers[g]?.first(where: { $0.uid != t.uid }) {
+            return CategoryDisplay(label: "[\(peer.account?.name ?? "?")]", symbol: "arrow.left.arrow.right")
+        }
+        let splits = t.orderedSplits
+        if splits.count > 1 { return CategoryDisplay(label: "— Ventilée (\(splits.count)) —", symbol: "rectangle.split.3x1") }
+        if let other = splits.first?.transferAccount { return CategoryDisplay(label: "[\(other.name)]", symbol: "arrow.left.arrow.right") }
+        guard let c = splits.first?.category else { return CategoryDisplay(label: "") }
+        if let d = known[c.persistentModelID] { return d }
+        let d = CategoryDisplay(label: c.path, symbol: c.displaySymbol, colorHex: c.displayColorHex)
+        known[c.persistentModelID] = d
+        return d
     }
 
     /// « [Compte] » pour un virement (opération liée, ou ventilation unique dont l'autre côté est connu),

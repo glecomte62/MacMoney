@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.15.1 — décembre 2026 — Plus rapide au clic
+
+- soldes des comptes, totaux des groupes, projections des prêts et charges fixes de l'Accueil gardés en mémoire
+  jusqu'au prochain enregistrement : la barre latérale et l'Accueil ne relisent plus toutes les opérations à
+  chaque clic ;
+- registre : plus de relecture de toutes les opérations à chaque clic sur une ligne ; ouverture d'un compte
+  plus rapide (ventilations chargées en une requête, catégorie calculée une fois).
+- Mesure sur une copie des données, même parcours de clics : temps de calcul de Mac Money ≈ 5 s → 0,3 s.
+
 ## 2.15 — décembre 2026 — Fin des prêts
 
 - fiche d'un compte de prêt : « Fin du prêt » (mois et année de la dernière mensualité) ;
