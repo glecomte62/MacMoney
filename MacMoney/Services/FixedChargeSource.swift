@@ -30,8 +30,8 @@ enum FixedChargeSource {
         return y
     }
 
-    /// Compte des frais fixes proposé : celui de l'année précédente, sinon un compte dont le nom contient
-    /// « frais fixes » ou « factures ».
+    /// Compte des frais fixes proposé : celui de l'année précédente, sinon un compte courant dont le nom contient
+    /// « factures », sinon « frais fixes » (un livret « frais fixes annuels » ne passe qu'en dernier).
     static func defaultAccountKey(year: Int, context: ModelContext) throws -> String? {
         let previous = year - 1
         if let p = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == previous })).first,
@@ -39,8 +39,9 @@ enum FixedChargeSource {
             return p.accountKey
         }
         let accounts = try context.fetch(FetchDescriptor<Account>()).sorted { ($0.order, $0.name) < ($1.order, $1.name) }
-        for word in ["frais fixes", "factures"] {
-            if let a = accounts.first(where: { CategoryPath.key($0.name).contains(word) }) { return a.key }
+        let byKind = accounts.sorted { ($0.kind == .checking ? 0 : 1) < ($1.kind == .checking ? 0 : 1) }
+        for word in ["factures", "frais fixes"] {
+            if let a = byKind.first(where: { CategoryPath.key($0.name).contains(word) }) { return a.key }
         }
         return nil
     }

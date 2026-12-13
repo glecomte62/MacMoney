@@ -37,6 +37,7 @@ final class FixedChargeSourceTests: XCTestCase {
         let container = try ModelContainer(for: Schema(SchemaModels.all), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let ctx = container.mainContext
         let courant = Account(name: "Banque fictive - COURANT", kind: .checking, order: 0); ctx.insert(courant)
+        let annuels = Account(name: "Banque fictive - FRAIS FIXES ANNUELS", kind: .savings, order: 0); ctx.insert(annuels)
         let factures = Account(name: "Banque fictive - FACTURES", kind: .checking, order: 1); ctx.insert(factures)
         let y = FixedChargeYear(year: 2026); ctx.insert(y)
         try ctx.save()

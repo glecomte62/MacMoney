@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.14.1 — décembre 2026 — Charges fixes : bon compte proposé
+
+- sans compte choisi, Charges fixes propose d'abord un compte courant « FACTURES » ; la 2.13.1 pouvait prendre le
+  livret « FRAIS FIXES ANNUELS », et rien ne se reliait.
+
 ## 2.14 — décembre 2026 — Rapports façon iCompta
 
 - « Détail par catégorie » : arbre complet des catégories (principale › sous-catégorie › détail) avec Dépenses, %,
