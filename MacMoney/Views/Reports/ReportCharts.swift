@@ -477,6 +477,8 @@ struct CategoryTreeTable: View {
     /// PDF : tout déplié et nombre de lignes limité.
     var expandAll = false
     var maxRows: Int?
+    /// PDF : lignes de cette page (le tableau est réparti sur plusieurs pages) ; ligne du total sur la première.
+    var rowRange: Range<Int>?
     @State private var collapsed: Set<String> = []
     @Environment(\.theme) private var theme
 
@@ -485,6 +487,12 @@ struct CategoryTreeTable: View {
         var parentExpense: Int
         var parentIncome: Int
         var id: String { node.key }
+    }
+
+    /// Nombre de lignes tout déplié (pour répartir le tableau sur les pages du PDF).
+    static func fullRowCount(_ data: ReportData) -> Int {
+        func count(_ nodes: [Reports.TreeNode]) -> Int { nodes.reduce(0) { $0 + 1 + count($1.children) } }
+        return count(data.tree)
     }
 
     private var rows: [Row] {
@@ -509,8 +517,10 @@ struct CategoryTreeTable: View {
     var body: some View {
         let p = theme.palette
         let all = rows
-        let shown = maxRows.map { Array(all.prefix($0)) } ?? all
-        let hidden = all.count - shown.count
+        let window = rowRange.map { Array(all[min($0.lowerBound, all.count)..<min($0.upperBound, all.count)]) } ?? all
+        let shown = maxRows.map { Array(window.prefix($0)) } ?? window
+        let hidden = window.count - shown.count
+        let first = (rowRange?.lowerBound ?? 0) == 0
         VStack(spacing: 0) {
             if !expandAll {
                 HStack {
@@ -522,9 +532,11 @@ struct CategoryTreeTable: View {
                 .buttonStyle(.link).font(theme.font(10)).padding(.bottom, 4)
             }
             header
+            if first {
             line(name: periodTitle, level: 0, expense: data.totals.expense, expenseShare: data.totals.expense == 0 ? 0 : 100,
                  income: data.totals.income, incomeShare: data.totals.income == 0 ? 0 : 100, net: data.totals.net,
                  bold: true, odd: false, key: nil, hasChildren: false)
+            }
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, r in
                 line(name: r.node.name, level: r.node.level + 1, expense: r.node.expense,
                      expenseShare: Reports.share(r.node.expense, of: r.parentExpense), income: r.node.income,
@@ -544,8 +556,8 @@ struct CategoryTreeTable: View {
         return "\(Day.format(first.start)) – \(Day.format(Day.calendar.date(byAdding: .day, value: -1, to: last.end) ?? last.end))"
     }
 
-    private var amountWidth: CGFloat { expandAll ? 72 : 100 }
-    private var shareWidth: CGFloat { expandAll ? 46 : 60 }
+    private var amountWidth: CGFloat { expandAll ? 64 : 100 }
+    private var shareWidth: CGFloat { expandAll ? 40 : 60 }
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -575,9 +587,10 @@ struct CategoryTreeTable: View {
                     CategoryIconView(symbol: data.treeSymbols[key!] ?? CategoryIcons.neutral,
                                      colorHex: data.treeColors[key!] ?? data.colors.gray)
                 }
-                Text(name).fontWeight(bold ? .semibold : .regular).lineLimit(1)
+                Text(name).fontWeight(bold ? .semibold : .regular).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
             Text(Money.format(expense, currency: true)).frame(width: amountWidth, alignment: .trailing)
             Text(Self.percent(expenseShare)).italic().foregroundStyle(p.registerSecondaryText.color).frame(width: shareWidth, alignment: .trailing)
             Text(Money.format(income, currency: true)).frame(width: amountWidth, alignment: .trailing)

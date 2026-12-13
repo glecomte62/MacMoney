@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.14.2 — décembre 2026 — PDF du mois remis en page
+
+- « Détail par catégorie » réparti sur autant de pages que nécessaire (plus de tableau coupé), noms entiers ;
+- soldes des comptes : les comptes vides au début et à la fin du mois ne sont plus listés (le graphique du
+  patrimoine ne sort plus de la page).
+
 ## 2.14.1 — décembre 2026 — Charges fixes : bon compte proposé
 
 - sans compte choisi, Charges fixes propose d'abord un compte courant « FACTURES » ; la 2.13.1 pouvait prendre le

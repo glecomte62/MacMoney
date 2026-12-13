@@ -113,6 +113,8 @@ enum ReportSource {
         accounts.filter { !$0.hidden }
             .sorted { ($0.order, $0.name) < ($1.order, $1.name) }
             .map { AccountLine(name: $0.name, key: $0.key, start: balance($0, before: month.start), end: balance($0, before: month.end)) }
+            // Comptes vides au début comme à la fin (anciens comptes) : sans intérêt dans le rapport.
+            .filter { $0.start != 0 || $0.end != 0 }
     }
 
     struct WealthPoint: Identifiable {

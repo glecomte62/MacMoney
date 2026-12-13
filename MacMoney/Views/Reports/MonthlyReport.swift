@@ -16,8 +16,18 @@ enum MonthlyReport {
 
     static func fileName(_ month: ReportMonth) -> String { String(format: "Rapport %04d-%02d.pdf", month.year, month.month) }
 
+    /// Lignes du « Détail par catégorie » par page A4 (la première porte aussi la ligne du total).
+    static let treeRowsPerPage = 33
+
     static func pages(_ data: ReportData, month: ReportMonth, theme: ResolvedTheme, generated: Date = Date()) -> [AnyView] {
-        let views: [AnyView] = [
+        let treeRows = CategoryTreeTable.fullRowCount(data)
+        let treePages: [AnyView] = stride(from: 0, to: max(treeRows, 1), by: treeRowsPerPage).map { start in
+            let range = start..<(start + treeRowsPerPage)
+            return AnyView(ReportCard(title: start == 0 ? "Détail par catégorie" : "Détail par catégorie (suite)") {
+                if data.tree.isEmpty { Text("Aucune opération ce mois-ci.") } else { CategoryTreeTable(data: data, expandAll: true, rowRange: range) }
+            })
+        }
+        let first: [AnyView] = [
             AnyView(VStack(alignment: .leading, spacing: 12) {
                 ReportSummary(data: data)
                 ReportCard(title: "Dépenses par catégorie") {
@@ -25,9 +35,8 @@ enum MonthlyReport {
                 }
                 ReportCard(title: "Revenus et dépenses, 12 derniers mois") { MonthlyBars(data: data, interactive: false).frame(height: 210) }
             }),
-            AnyView(ReportCard(title: "Détail par catégorie") {
-                if data.tree.isEmpty { Text("Aucune opération ce mois-ci.") } else { CategoryTreeTable(data: data, expandAll: true, maxRows: 58) }
-            }),
+        ]
+        let rest: [AnyView] = [
             AnyView(VStack(alignment: .leading, spacing: 12) {
                 ReportCard(title: "Soldes des comptes, début et fin de \(month.label)") { AccountBalancesTable(data: data) }
                 ReportCard(title: "Patrimoine, 12 derniers mois") { WealthChart(data: data, interactive: false).frame(height: 220) }
@@ -37,6 +46,7 @@ enum MonthlyReport {
                 ReportCard(title: "Bénéficiaires principaux") { TopPayeesList(data: data) }
             }),
         ]
+        let views = first + treePages + rest
         return views.enumerated().map { i, content in
             AnyView(ReportPage(month: month, number: i + 1, count: views.count, generated: generated) { content }
                 .environment(\.theme, theme))
