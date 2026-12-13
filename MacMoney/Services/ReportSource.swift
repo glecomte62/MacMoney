@@ -109,8 +109,9 @@ enum ReportSource {
         var id: String { key }
     }
 
-    static func accountLines(_ accounts: [Account], month: ReportMonth) -> [AccountLine] {
-        accounts.filter { !$0.hidden }
+    /// `archived` : groupes d'archives (masqués de l'Accueil), dont les comptes ne sont pas listés.
+    static func accountLines(_ accounts: [Account], month: ReportMonth, archived: (String) -> Bool = { _ in false }) -> [AccountLine] {
+        accounts.filter { a in !a.hidden && !(a.group.map { archived($0.name) } ?? false) }
             .sorted { ($0.order, $0.name) < ($1.order, $1.name) }
             .map { AccountLine(name: $0.name, key: $0.key, start: balance($0, before: month.start), end: balance($0, before: month.end)) }
             // Comptes vides au début comme à la fin (anciens comptes) : sans intérêt dans le rapport.

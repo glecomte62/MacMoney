@@ -19,7 +19,8 @@ struct ReportsView: View {
     var body: some View {
         let p = theme.palette
         let months = period.months(chosen: chosenMonth)
-        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: months, dark: theme.isDark)
+        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: months, dark: theme.isDark,
+                                   archived: prefs.isHiddenOnHome)
         let single = months.count == 1
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {

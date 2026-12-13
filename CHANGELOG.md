@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.14.3 — décembre 2026 — PDF économe à l'impression
+
+- PDF du mois sur fond blanc : pages et encadrés blancs, sans ombre ni lignes alternées ;
+- les comptes des groupes d'archives (masqués de l'Accueil) ne figurent plus dans les soldes, à l'écran comme
+  dans le PDF.
+
 ## 2.14.2 — décembre 2026 — PDF du mois remis en page
 
 - « Détail par catégorie » réparti sur autant de pages que nécessaire (plus de tableau coupé), noms entiers ;

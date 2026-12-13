@@ -71,11 +71,25 @@ enum MonthlyReport {
     }
 
     /// Crée le PDF du mois et renvoie son adresse.
+    /// Thème d'impression économe : fond et encadrés blancs, sans ombre ni lignes alternées.
+    static func printTheme(_ theme: ResolvedTheme) -> ResolvedTheme {
+        var t = theme
+        t.palette.windowBackground = 0xFFFFFF
+        t.palette.paper = 0xFFFFFF
+        t.palette.paperAlt = 0xFFFFFF
+        t.style.relief = false
+        t.alternatingRows = false
+        return t
+    }
+
+    /// `archived` : groupes d'archives, dont les comptes ne figurent pas dans les soldes.
     static func make(month: ReportMonth, accounts: [Account], categories: [Category], grouping: ReportGrouping = .sub,
-                     theme: ResolvedTheme, storeURL: URL?, today: Date = Date()) throws -> URL {
-        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: [month], dark: false, today: today)
+                     theme: ResolvedTheme, storeURL: URL?, today: Date = Date(),
+                     archived: (String) -> Bool = { _ in false }) throws -> URL {
+        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: [month], dark: false,
+                                   today: today, archived: archived)
         let url = folder(storeURL: storeURL).appendingPathComponent(fileName(month))
-        try write(pages(data, month: month, theme: theme, generated: today), title: "Rapport de \(month.label)", to: url)
+        try write(pages(data, month: month, theme: printTheme(theme), generated: today), title: "Rapport de \(month.label)", to: url)
         return url
     }
 }
@@ -159,7 +173,7 @@ struct MonthlyReportSheet: View {
                                        density: theme.density, alternatingRows: theme.alternatingRows)
         do {
             let url = try MonthlyReport.make(month: month, accounts: accounts, categories: categories, grouping: grouping,
-                                             theme: light, storeURL: storeURL)
+                                             theme: light, storeURL: storeURL, archived: prefs.isHiddenOnHome)
             NSWorkspace.shared.open(url)
             dismiss()
         } catch {

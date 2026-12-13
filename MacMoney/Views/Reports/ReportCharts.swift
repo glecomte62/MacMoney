@@ -49,7 +49,7 @@ struct ReportData {
     /// `categories` : toutes les catégories ; les lignes suivent `grouping`.
     @MainActor
     static func make(accounts all: [Account], categories: [Category], grouping: ReportGrouping, months: [ReportMonth],
-                     dark: Bool, today: Date = Date()) -> ReportData {
+                     dark: Bool, today: Date = Date(), archived: (String) -> Bool = { _ in false }) -> ReportData {
         let accounts = ReportSource.accounts(all)
         let entries = ReportSource.entries(accounts: accounts, grouping: grouping)
         let lineCategories = ReportSource.lineCategories(categories, grouping: grouping)
@@ -68,7 +68,7 @@ struct ReportData {
             treeColors: style.colors, treeSymbols: style.symbols,
             monthly: Reports.monthly(entries, months: single ? trend : months),
             wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today),
-            accounts: ReportSource.accountLines(accounts, month: last),
+            accounts: ReportSource.accountLines(accounts, month: last, archived: archived),
             largest: Reports.largestExpenses(entries, from: first.start, to: last.end),
             payees: Reports.topPayees(entries, from: first.start, to: last.end),
             colors: ReportColors(roots: lineCategories, dark: dark),

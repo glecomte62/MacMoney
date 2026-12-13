@@ -41,6 +41,22 @@ final class ReportSourceTests: XCTestCase {
         XCTAssertEqual(e.path, ["Maison", "Énergie"])
     }
 
+    func testArchivedGroupsLeftOutOfBalances() throws {
+        let actifs = AccountGroup(name: "Comptes", order: 0); ctx.insert(actifs)
+        let archives = AccountGroup(name: "GRP - ARCHIVES", order: 1); ctx.insert(archives)
+        let a = Account(name: "Courant fictif", kind: .checking, group: actifs, order: 0); ctx.insert(a)
+        a.openingBalanceCents = 10_000
+        let old = Account(name: "Ancien fictif", kind: .checking, group: archives, order: 1); ctx.insert(old)
+        old.openingBalanceCents = 5_000
+        try ctx.save()
+        let m = ReportMonth(year: 2026, month: 3)
+        XCTAssertEqual(ReportSource.accountLines([a, old], month: m).count, 2)
+        XCTAssertEqual(ReportSource.accountLines([a, old], month: m, archived: AppPreferences.looksArchived).map(\.name), ["Courant fictif"])
+        let print = MonthlyReport.printTheme(ResolvedTheme.make(.ledger, dark: false))
+        XCTAssertEqual(print.palette.windowBackground, 0xFFFFFF); XCTAssertEqual(print.palette.paper, 0xFFFFFF)
+        XCTAssertFalse(print.style.relief)
+    }
+
     func testLoanRepaymentCountsAsExpense() throws {
         let a = Account(name: "Factures fictives", kind: .checking, group: nil, order: 0); ctx.insert(a)
         let pret = Account(name: "Prêt fictif", kind: .loan, group: nil, order: 1); ctx.insert(pret)
