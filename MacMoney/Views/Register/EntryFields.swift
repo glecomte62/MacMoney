@@ -163,32 +163,11 @@ struct CategoryField: View {
         }
     }
 
+    /// Menu hiérarchique en AppKit : les menus SwiftUI de macOS n'affichent pas les icônes des éléments.
     private var menu: some View {
-        Menu("") {
-            ForEach(roots) { menuItem($0) }
-            if !otherAccounts.isEmpty {
-                Divider()
-                Menu("Virement vers…") {
-                    ForEach(otherAccounts) { a in
-                        Button { choose("[\(a.name)]") } label: { Label("[\(a.name)]", systemImage: a.displaySymbol) }
-                    }
-                }
-            }
-        }
-        .menuStyle(.borderlessButton).menuIndicator(.visible).frame(width: 18).padding(.trailing, 3)
-    }
-
-    /// Catégorie sans enfant : un choix ; avec enfants : un sous-menu qui commence par la catégorie elle-même.
-    private func menuItem(_ c: Category) -> AnyView {
-        let children = c.children.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
-        if children.isEmpty {
-            return AnyView(Button { choose(c.path) } label: { CategoryMenuLabel(title: c.name, category: c) })
-        }
-        return AnyView(Menu {
-            Button { choose(c.path) } label: { CategoryMenuLabel(title: c.name, category: c) }
-            Divider()
-            ForEach(children) { menuItem($0) }
-        } label: { CategoryMenuLabel(title: c.name, category: c) })
+        CategoryMenuButton(roots: roots, accounts: otherAccounts, onChoose: choose)
+            .frame(width: 18, height: 18).padding(.trailing, 3)
+            .help("Choisir une catégorie ou un virement dans la liste")
     }
 
     @ViewBuilder private var list: some View {
@@ -288,5 +267,111 @@ struct AboveField: ViewModifier {
             })
             .offset(y: -height - 2)
             .opacity(height == 0 ? 0 : 1)
+    }
+}
+
+/// Bouton « ⌄ » qui ouvre le menu des catégories (icône colorée de chaque catégorie) et des virements (logo ou
+/// symbole du compte, dans sa couleur).
+struct CategoryMenuButton: NSViewRepresentable {
+    var roots: [Category]
+    var accounts: [Account]
+    var onChoose: (String) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeNSView(context: Context) -> NSButton {
+        let image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: "Choisir dans la liste")?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .bold))
+        let button = NSButton(image: image ?? NSImage(), target: context.coordinator, action: #selector(Coordinator.open(_:)))
+        button.isBordered = false
+        button.contentTintColor = .secondaryLabelColor
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) { context.coordinator.parent = self }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var parent: CategoryMenuButton
+        init(parent: CategoryMenuButton) { self.parent = parent }
+
+        @objc func open(_ sender: NSButton) {
+            let menu = NSMenu()
+            for c in parent.roots { menu.addItem(item(c)) }
+            if !parent.accounts.isEmpty {
+                menu.addItem(.separator())
+                let transfers = NSMenuItem(title: "Virement vers…", action: nil, keyEquivalent: "")
+                Self.decorate(transfers, CategoryMenuLabel.image(symbol: "arrow.left.arrow.right", colorHex: nil))
+                let sub = NSMenu()
+                for a in parent.accounts {
+                    let name = "[\(a.name)]"
+                    let entry = NSMenuItem(title: name, action: #selector(pick(_:)), keyEquivalent: "")
+                    entry.target = self
+                    entry.representedObject = name
+                    Self.decorate(entry, Self.accountImage(a))
+                    sub.addItem(entry)
+                }
+                transfers.submenu = sub
+                menu.addItem(transfers)
+            }
+            // Vers le haut (le champ est en bas de la fenêtre) ; macOS le garde dans l'écran.
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + menu.size.height + 4), in: sender)
+        }
+
+        /// Catégorie sans enfant : un choix ; avec enfants : un sous-menu qui commence par la catégorie elle-même.
+        func item(_ c: Category) -> NSMenuItem {
+            let image = CategoryMenuLabel.image(symbol: c.displaySymbol, colorHex: c.displayColorHex)
+            let children = c.children.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
+            let choice = NSMenuItem(title: c.name, action: #selector(pick(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.representedObject = c.path
+            Self.decorate(choice, image)
+            guard !children.isEmpty else { return choice }
+            let parentItem = NSMenuItem(title: c.name, action: nil, keyEquivalent: "")
+            Self.decorate(parentItem, image)
+            let sub = NSMenu()
+            sub.addItem(choice)
+            sub.addItem(.separator())
+            for child in children { sub.addItem(item(child)) }
+            parentItem.submenu = sub
+            return parentItem
+        }
+
+        @objc func pick(_ sender: NSMenuItem) {
+            if let path = sender.representedObject as? String { parent.onChoose(path) }
+        }
+
+        /// Icône dans le titre de l'élément (image intégrée au texte) : ce macOS n'affiche pas `NSMenuItem.image`.
+        static func decorate(_ item: NSMenuItem, _ image: NSImage?) {
+            guard let image else { return }
+            let attachment = NSTextAttachment()
+            attachment.image = image
+            let font = NSFont.menuFont(ofSize: 0)
+            // Carré fixe, icône centrée : les titres restent alignés quelle que soit la largeur du symbole.
+            let side = font.capHeight + 6
+            let box = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+                let s = image.size
+                let scale = min(rect.width / max(s.width, 1), rect.height / max(s.height, 1), 1.2)
+                let w = s.width * scale, h = s.height * scale
+                image.draw(in: NSRect(x: (rect.width - w) / 2, y: (rect.height - h) / 2, width: w, height: h))
+                return true
+            }
+            attachment.image = box
+            attachment.bounds = NSRect(x: 0, y: (font.capHeight - side) / 2, width: side, height: side)
+            let title = NSMutableAttributedString(attachment: attachment)
+            title.append(NSAttributedString(string: "  " + item.title, attributes: [.font: font]))
+            item.attributedTitle = title
+        }
+
+        /// Logo du compte s'il en a un, sinon son symbole dans sa couleur.
+        static func accountImage(_ a: Account) -> NSImage? {
+            if let data = a.iconImageData, let logo = NSImage(data: data) {
+                return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+                    logo.draw(in: rect)
+                    return true
+                }
+            }
+            return CategoryMenuLabel.image(symbol: a.displaySymbol, colorHex: a.displayColorHex)
+        }
     }
 }

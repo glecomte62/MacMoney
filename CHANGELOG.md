@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.11.1 — décembre 2026 — Icônes en couleur dans le menu des catégories
+
+- le menu « ⌄ » du champ Catégorie affiche l'icône colorée de chaque catégorie (et des sous-catégories), alignée ;
+- « Virement vers… » montre le logo ou le symbole coloré de chaque compte ;
+- le menu s'ouvre vers le haut, au-dessus du champ.
+
 ## 2.11 — décembre 2026 — Fiche de l'opération plus conviviale
 
 - montant en vedette : choix **Dépense / Revenu** en pastilles et un seul grand champ montant coloré (au lieu de
