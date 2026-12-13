@@ -107,6 +107,12 @@ struct BankLinkRow: View {
                 Text("\(link.aspspName) → \(link.account?.name ?? "compte supprimé")").font(theme.font(13, weight: .semibold))
                 Text(link.label.isEmpty ? link.accountUID : link.label).font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
                 Text(status).font(theme.font(11)).foregroundStyle(statusColor)
+                let received = BankSync.lastReceived(link.accountUID)
+                if !received.isEmpty {
+                    Label("Dernière réception : " + received, systemImage: "tray.and.arrow.down")
+                        .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !link.lastError.isEmpty, !link.needsReconnect {
                     Text(link.lastError).font(theme.font(11)).foregroundStyle(p.debit.color).fixedSize(horizontal: false, vertical: true)
                 }

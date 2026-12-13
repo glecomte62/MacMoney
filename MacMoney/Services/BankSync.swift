@@ -45,6 +45,11 @@ enum BankSync {
 
     enum Consent: Equatable { case ok, expiresSoon(days: Int), expired }
 
+    /// Dernier résumé reçu de la banque pour une liaison (sans montant), gardé entre deux lancements.
+    nonisolated static func lastReceived(_ accountUID: String) -> String {
+        UserDefaults.standard.string(forKey: "bankSync.lastReceived." + accountUID) ?? ""
+    }
+
     static func consent(_ link: BankLink, today: Date = Date()) -> Consent {
         if link.needsReconnect { return .expired }
         guard let until = link.validUntil else { return .ok }
@@ -103,6 +108,10 @@ enum BankSync {
         do {
             let transactions = try await client.transactions(account: link.accountUID, from: from, longest: first)
             outcome.received = BankStatement.summary(transactions)
+            if !isRunningTests {
+                UserDefaults.standard.set(outcome.received + " — demandé depuis le " + Day.format(from),
+                                          forKey: "bankSync.lastReceived." + link.accountUID)
+            }
             let report = try ImportInbox.stage(BankStatement.lines(transactions), into: account, origin: .bank, context: context, now: today)
             outcome.added = report.added
             outcome.duplicates = report.duplicates

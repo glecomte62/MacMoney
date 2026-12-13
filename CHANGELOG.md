@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.12.3 — décembre 2026 — Banques : dernière réception affichée
+
+- sous chaque compte relié, « Dernière réception » rappelle ce que la banque a envoyé à la dernière synchronisation
+  (nombre d'opérations par statut, date de la plus récente, période demandée), même après avoir fermé la fenêtre.
+
 ## 2.12.2 — décembre 2026 — Synchro : réservations de carte et diagnostic
 
 - les opérations au statut HOLD (montant réservé, autorisation de carte) ou OTHR sont reçues comme « en cours » ;
