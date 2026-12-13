@@ -52,6 +52,11 @@ enum ImportPipeline {
         return s.range(of: #"^\d{4}-\d{2}-\d{2}\|-?\d+\|"#, options: .regularExpression) != nil
     }
 
+    /// Empreinte d'une opération « en cours » : provisoire, remplacée par celle de l'opération comptabilisée.
+    static let pendingPrefix = "pdng|"
+
+    static func isInProgressFingerprint(_ s: String?) -> Bool { s?.hasPrefix(pendingPrefix) ?? false }
+
     /// Écart maximal entre la date du registre et celle de la banque pour reconnaître une opération déjà saisie.
     static let recognitionDays = 3
 
@@ -60,8 +65,11 @@ enum ImportPipeline {
     static func recognized(date: Date, amountCents: Int, payees: [String], existing: [Existing], used: Set<UUID>) -> Existing? {
         existing
             .filter { !$0.isUncleared && !$0.isPlanned && !isBankFingerprint($0.sourceID) && $0.amountCents == amountCents
-                && days($0.date, date) <= recognitionDays && !used.contains($0.uid) }
+                && days($0.date, date) <= (isInProgressFingerprint($0.sourceID) ? 7 : recognitionDays) && !used.contains($0.uid) }
             .min { a, b in
+                // D'abord l'opération déjà reliée à la même opération « en cours », puis la plus proche.
+                let pa = isInProgressFingerprint(a.sourceID), pb = isInProgressFingerprint(b.sourceID)
+                if pa != pb { return pa }
                 let da = days(a.date, date), db = days(b.date, date)
                 if da != db { return da < db }
                 let ca = payees.contains { payeesClose(a.payee, $0) }, cb = payees.contains { payeesClose(b.payee, $0) }
@@ -79,9 +87,10 @@ enum ImportPipeline {
     static func fingerprints(_ lines: [ImportLine]) -> [String] {
         var seen: [String: Int] = [:]
         return lines.map { l in
-            if let ref = l.reference?.trimmingCharacters(in: .whitespaces), !ref.isEmpty { return "ref:" + ref }
+            if !l.isPending, let ref = l.reference?.trimmingCharacters(in: .whitespaces), !ref.isEmpty { return "ref:" + ref }
             let c = Day.calendar.dateComponents([.year, .month, .day], from: l.date)
-            let base = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!) + "|\(l.amountCents)|" + normalize(l.payee)
+            let base = (l.isPending ? pendingPrefix : "") + String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+                + "|\(l.amountCents)|" + normalize(l.payee)
             seen[base, default: 0] += 1
             return base + "#\(seen[base]!)"
         }

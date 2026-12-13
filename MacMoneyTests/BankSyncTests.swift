@@ -20,7 +20,10 @@ final class BankSyncTests: XCTestCase {
             tx(nil, "10", "DBIT", "2026-12-03", remittance: ["Frais fictifs", "décembre"]),
             tx("R4", "5", "DBIT", "2026-12-04", creditor: "En attente", status: "PDNG"),
         ])
-        XCTAssertEqual(lines.count, 3)
+        XCTAssertEqual(lines.count, 4)
+        XCTAssertTrue(lines[3].isPending); XCTAssertNil(lines[3].reference, "référence provisoire ignorée")
+        XCTAssertFalse(lines[0].isPending)
+        XCTAssertEqual(BankStatement.lines([tx("R5", "5", "DBIT", "2026-12-04", status: "CNCL")]).count, 0)
         XCTAssertEqual(lines[0], ImportLine(date: Day.make(2026, 12, 1), amountCents: -8_420, payee: "Épicerie fictive", memo: "Achat carte 1234", reference: "eb:R1"))
         XCTAssertEqual(lines[1].amountCents, 245_000); XCTAssertEqual(lines[1].payee, "Employeur fictif")
         XCTAssertEqual(lines[2].payee, "Frais fictifs"); XCTAssertEqual(lines[2].memo, "décembre"); XCTAssertNil(lines[2].reference)

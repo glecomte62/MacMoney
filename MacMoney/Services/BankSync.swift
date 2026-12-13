@@ -84,6 +84,7 @@ enum BankSync {
         var added = 0
         var duplicates = 0
         var recognized = 0
+        var inProgress = 0
         var error: String?
     }
 
@@ -99,6 +100,7 @@ enum BankSync {
             outcome.added = report.added
             outcome.duplicates = report.duplicates
             outcome.recognized = report.recognized
+            outcome.inProgress = report.inProgress
             if let balances = try? await client.balances(account: link.accountUID), let b = BankStatement.balance(balances) {
                 link.bankBalanceCents = b
                 link.bankBalanceDate = today
@@ -135,6 +137,7 @@ enum BankSync {
             var text = "\(o.account) : \(o.added) nouvelle(s) opération(s) dans « À valider »"
                 + (o.duplicates > 0 ? " (\(o.duplicates) doublon(s) probable(s))" : "")
             if o.recognized > 0 { text += " ; \(o.recognized) déjà au registre, reliée(s) à la banque" }
+            if o.inProgress > 0 { text += " ; dont \(o.inProgress) en cours (pas encore comptabilisée(s))" }
             return text
         }.joined(separator: "\n")
     }

@@ -11,6 +11,8 @@ enum ImportInbox {
         var matches = 0
         /// Lignes reconnues dans le registre (déjà saisies) et reliées à la banque.
         var recognized = 0
+        /// Lignes ajoutées encore « en cours » à la banque.
+        var inProgress = 0
     }
 
     enum InboxError: Error, LocalizedError {
@@ -33,6 +35,16 @@ enum ImportInbox {
     static func stage(_ lines: [ImportLine], into account: Account, origin: PendingOrigin, context: ModelContext,
                       now: Date = Date()) throws -> StageReport {
         var report = StageReport()
+        // Lignes « en cours » encore à valider : remplacées par l'état que la banque donne maintenant (annulées,
+        // comptabilisées ou toujours en cours) ; bénéficiaire et catégorie retouchés sont conservés.
+        var edits: [String: (payee: String, category: String)] = [:]
+        if origin == .bank {
+            for p in account.pendingTransactions where p.state == .pending && ImportPipeline.isInProgressFingerprint(p.fingerprint) {
+                edits[p.fingerprint] = (p.payee, p.categoryText)
+                context.delete(p)
+            }
+            if !edits.isEmpty { try context.save() }
+        }
         report.recognized = try relinkPending(account, context: context)
         let existing = existingEntries(account)
         let known = Set(account.pendingTransactions.map(\.fingerprint))
@@ -51,10 +63,13 @@ enum ImportInbox {
                 report.recognized += 1
             }
             for proposal in result.proposals {
-                context.insert(PendingTransaction(account: account, proposal: proposal, origin: origin, importedAt: now))
+                let p = PendingTransaction(account: account, proposal: proposal, origin: origin, importedAt: now)
+                if let e = edits[proposal.fingerprint] { p.payee = e.payee; p.categoryText = e.category }
+                context.insert(p)
                 report.added += 1
                 if proposal.duplicateUID != nil { report.duplicates += 1 }
                 if proposal.matchUID != nil { report.matches += 1 }
+                if proposal.line.isPending { report.inProgress += 1 }
             }
             try context.save()
         } catch {

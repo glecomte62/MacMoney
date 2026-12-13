@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.12.1 — décembre 2026 — Opérations « en cours » de la banque
+
+- la synchronisation reçoit aussi les opérations pas encore comptabilisées (paiements par carte des derniers jours),
+  comme l'appli de la banque : elles arrivent dans « À valider » avec la mention « En cours à la banque » ;
+- à chaque synchronisation, elles sont remises à jour (annulées : retirées ; toujours en cours : bénéficiaire et
+  catégorie retouchés conservés) ;
+- validée, une opération en cours est reliée à l'opération comptabilisée quand la banque l'envoie (jusqu'à 7 jours
+  d'écart), sans doublon.
+
 ## 2.12 — décembre 2026 — La synchronisation reconnaît les opérations déjà au registre
 
 - une ligne de la banque qui correspond à une opération déjà pointée du registre (même compte, même montant, à 3 jours

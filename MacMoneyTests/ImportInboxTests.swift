@@ -119,6 +119,32 @@ final class ImportInboxTests: XCTestCase {
         XCTAssertEqual(try ImportInbox.stage([line(4, -750, "PAIEMENT VISA SYNDICAT")], into: account, origin: .bank, context: ctx).alreadyKnown, 1)
     }
 
+    func testInProgressLinesAreReplacedThenLinkedWhenBooked() throws {
+        var card = line(11, -1_999, "Carte Boulangerie fictive"); card.isPending = true
+        var r = try ImportInbox.stage([card], into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(r.inProgress, 1)
+        pending.first?.categoryText = "Alimentation"
+        // Toujours en cours au passage suivant : une seule ligne, retouche conservée.
+        r = try ImportInbox.stage([card], into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(account.pendingCount, 1)
+        XCTAssertEqual(pending.first?.categoryText, "Alimentation")
+        // Validée, puis comptabilisée deux jours plus tard sous une référence : reliée, pas de doublon.
+        let t = try ImportInbox.validate(try XCTUnwrap(pending.first), context: ctx)
+        XCTAssertTrue(ImportPipeline.isInProgressFingerprint(t.sourceID))
+        r = try ImportInbox.stage([line(13, -1_999, "BOULANGERIE FICTIVE", ref: "eb:B1")], into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(r.recognized, 1)
+        XCTAssertEqual(r.added, 0)
+        XCTAssertEqual(t.sourceID, "ref:eb:B1")
+    }
+
+    func testCancelledInProgressLineDisappears() throws {
+        var card = line(11, -500, "Carte fictive"); card.isPending = true
+        _ = try ImportInbox.stage([card], into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(account.pendingCount, 1)
+        _ = try ImportInbox.stage([], into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(account.pendingCount, 0)
+    }
+
     func testIgnoreIsRemembered() throws {
         _ = try ImportInbox.stage([line(5, -640, "Boulangerie fictive")], into: account, origin: .file, context: ctx)
         try ImportInbox.ignore(try XCTUnwrap(pending.first), context: ctx)

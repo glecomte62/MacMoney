@@ -8,6 +8,8 @@ struct ImportLine: Equatable {
     var memo: String = ""
     /// Identifiant fourni par la banque (référence, n° de séquence), s'il existe.
     var reference: String? = nil
+    /// Opération encore « en cours » à la banque (pas encore comptabilisée).
+    var isPending = false
 }
 
 /// Correspondance des colonnes d'un relevé CSV ; devinée, modifiable, mémorisée par compte.

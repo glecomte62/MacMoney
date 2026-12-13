@@ -147,6 +147,10 @@ private struct InboxRow: View {
         } else if let uid = pending.duplicateUID, let t = try? TransactionStore.live(uid: uid, context: context) {
             Label("Doublon probable du \(Day.format(t.date)) : \(t.payee)", systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(p.debit.color).lineLimit(2).font(theme.font(11))
+        } else if ImportPipeline.isInProgressFingerprint(pending.fingerprint) {
+            Label("En cours à la banque : pas encore comptabilisée", systemImage: "hourglass")
+                .foregroundStyle(p.registerSecondaryText.color).lineLimit(2).font(theme.font(11))
+                .help("Une fois validée, elle sera reliée à l'opération comptabilisée quand la banque l'enverra.")
         } else {
             Color.clear.frame(height: 1)
         }
