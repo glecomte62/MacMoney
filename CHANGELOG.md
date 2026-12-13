@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.12 — décembre 2026 — La synchronisation reconnaît les opérations déjà au registre
+
+- une ligne de la banque qui correspond à une opération déjà pointée du registre (même compte, même montant, à 3 jours
+  près ; la plus proche, puis le bénéficiaire le plus ressemblant) n'arrive plus dans « À valider » : l'opération est
+  reliée à la banque et ne sera plus proposée ; c'était le cas de toute la reprise d'iCompta ;
+- les lignes déjà reçues dans « À valider » sont nettoyées de la même façon à l'ouverture du compte (sauvegarde avant) ;
+- les saisies non pointées venues d'iCompta peuvent aussi être proposées au rapprochement ;
+- le message de synchronisation indique le nombre d'opérations reliées ;
+- tests : plus aucun accès au Trousseau ni à la banque réelle.
+
 ## 2.11.1 — décembre 2026 — Icônes en couleur dans le menu des catégories
 
 - le menu « ⌄ » du champ Catégorie affiche l'icône colorée de chaque catégorie (et des sous-catégories), alignée ;

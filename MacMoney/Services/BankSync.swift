@@ -13,7 +13,12 @@ enum BankSync {
         var errorDescription: String? { "Synchronisation non configurée : importez la clé de votre application Enable Banking." }
     }
 
-    nonisolated static var applicationID: String { UserDefaults.standard.string(forKey: applicationIDKey) ?? "" }
+    /// Tests : jamais la vraie clé ni la vraie banque (lire le Trousseau ferait attendre une autorisation de macOS).
+    nonisolated static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+
+    nonisolated static var applicationID: String {
+        isRunningTests ? "" : (UserDefaults.standard.string(forKey: applicationIDKey) ?? "")
+    }
     nonisolated static var redirectURL: String {
         let v = UserDefaults.standard.string(forKey: redirectKey) ?? ""
         return v.isEmpty ? defaultRedirect : v
@@ -78,6 +83,7 @@ enum BankSync {
         var account: String
         var added = 0
         var duplicates = 0
+        var recognized = 0
         var error: String?
     }
 
@@ -92,6 +98,7 @@ enum BankSync {
             let report = try ImportInbox.stage(BankStatement.lines(transactions), into: account, origin: .bank, context: context, now: today)
             outcome.added = report.added
             outcome.duplicates = report.duplicates
+            outcome.recognized = report.recognized
             if let balances = try? await client.balances(account: link.accountUID), let b = BankStatement.balance(balances) {
                 link.bankBalanceCents = b
                 link.bankBalanceDate = today
@@ -125,7 +132,10 @@ enum BankSync {
         guard !outcomes.isEmpty else { return "Aucun compte relié à synchroniser." }
         return outcomes.map { o in
             if let e = o.error { return "\(o.account) : \(e)" }
-            return "\(o.account) : \(o.added) nouvelle(s) opération(s) dans « À valider »" + (o.duplicates > 0 ? " (\(o.duplicates) doublon(s) probable(s))" : "")
+            var text = "\(o.account) : \(o.added) nouvelle(s) opération(s) dans « À valider »"
+                + (o.duplicates > 0 ? " (\(o.duplicates) doublon(s) probable(s))" : "")
+            if o.recognized > 0 { text += " ; \(o.recognized) déjà au registre, reliée(s) à la banque" }
+            return text
         }.joined(separator: "\n")
     }
 

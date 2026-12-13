@@ -88,6 +88,37 @@ final class ImportInboxTests: XCTestCase {
         XCTAssertEqual(account.pendingCount, 0)
     }
 
+    func testEntriesAlreadyInRegisterAreLinkedNotStaged() throws {
+        let fromICompta = Transaction(account: account, date: Day.make(2026, 12, 4), payee: "Syndicat"); ctx.insert(fromICompta)
+        fromICompta.setSplits([(-750, food, "")])
+        fromICompta.status = .cleared
+        fromICompta.sourceID = "0A1B2C3D-0000-4000-8000-000000000001"
+        try ctx.save()
+        let lines = [line(4, -750, "PAIEMENT VISA SYNDICAT"), line(6, -640, "Boulangerie fictive")]
+        let r = try ImportInbox.stage(lines, into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(r.recognized, 1)
+        XCTAssertEqual(r.added, 1)
+        XCTAssertTrue(ImportPipeline.isBankFingerprint(fromICompta.sourceID))
+        XCTAssertEqual(fromICompta.status, .cleared)
+        let again = try ImportInbox.stage(lines, into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(again.alreadyKnown, 2)
+        XCTAssertEqual(again.recognized, 0)
+    }
+
+    func testPendingLinesAlreadyInRegisterAreCleanedUp() throws {
+        _ = try ImportInbox.stage([line(4, -750, "PAIEMENT VISA SYNDICAT")], into: account, origin: .bank, context: ctx)
+        XCTAssertEqual(account.pendingCount, 1)
+        let entered = Transaction(account: account, date: Day.make(2026, 12, 3), payee: "Syndicat"); ctx.insert(entered)
+        entered.setSplits([(-750, food, "")])
+        entered.status = .cleared
+        try ctx.save()
+        let fp = try XCTUnwrap(pending.first).fingerprint
+        XCTAssertEqual(try ImportInbox.relinkPending(account, context: ctx), 1)
+        XCTAssertEqual(account.pendingCount, 0)
+        XCTAssertEqual(entered.sourceID, fp)
+        XCTAssertEqual(try ImportInbox.stage([line(4, -750, "PAIEMENT VISA SYNDICAT")], into: account, origin: .bank, context: ctx).alreadyKnown, 1)
+    }
+
     func testIgnoreIsRemembered() throws {
         _ = try ImportInbox.stage([line(5, -640, "Boulangerie fictive")], into: account, origin: .file, context: ctx)
         try ImportInbox.ignore(try XCTUnwrap(pending.first), context: ctx)

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Section repliable « À valider » en tête du registre d'un compte.
 struct InboxSection: View {
+    /// Une sauvegarde par lancement avant la première liaison automatique.
+    @MainActor private static var backedUp = false
     var account: Account
     /// Appelé après chaque action (le registre se recharge).
     var onChanged: () -> Void
@@ -17,6 +19,19 @@ struct InboxSection: View {
     }
 
     var body: some View {
+        content
+            // Lignes reçues avant que l'opération ne soit au registre (ou avant la 2.12) : reliées puis retirées.
+            .task(id: account.persistentModelID) {
+                guard account.pendingTransactions.contains(where: { $0.state == .pending }) else { return }
+                if !Self.backedUp {
+                    Self.backedUp = true
+                    try? ImportInbox.backup(context: context, reason: "avant-liaison-au-registre")
+                }
+                if (try? ImportInbox.relinkPending(account, context: context)) ?? 0 > 0 { onChanged() }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         let items = lines
         if !items.isEmpty {
             VStack(spacing: 0) {

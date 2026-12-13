@@ -9,6 +9,8 @@ enum ImportInbox {
         var alreadyKnown = 0
         var duplicates = 0
         var matches = 0
+        /// Lignes reconnues dans le registre (déjà saisies) et reliées à la banque.
+        var recognized = 0
     }
 
     enum InboxError: Error, LocalizedError {
@@ -30,10 +32,9 @@ enum ImportInbox {
 
     static func stage(_ lines: [ImportLine], into account: Account, origin: PendingOrigin, context: ModelContext,
                       now: Date = Date()) throws -> StageReport {
-        let existing = account.transactions.map {
-            ImportPipeline.Existing(uid: $0.uid, date: $0.date, amountCents: $0.amountCents, payee: $0.payee,
-                                    sourceID: $0.sourceID, isUncleared: $0.status == .none)
-        }
+        var report = StageReport()
+        report.recognized = try relinkPending(account, context: context)
+        let existing = existingEntries(account)
         let known = Set(account.pendingTransactions.map(\.fingerprint))
         let rules = try context.fetch(FetchDescriptor<ImportRule>(sortBy: [SortDescriptor(\.order)])).filter(\.enabled).map(\.data)
         var lastByKey: [String: String] = [:]
@@ -42,8 +43,13 @@ enum ImportInbox {
         }
         let result = ImportPipeline.run(lines, existing: existing, knownFingerprints: known, rules: rules,
                                         lastCategory: { lastByKey[CategoryPath.key($0)] })
-        var report = StageReport(alreadyKnown: result.alreadyKnown)
+        report.alreadyKnown = result.alreadyKnown
+        let byUID = Dictionary(account.transactions.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
         do {
+            for link in result.links {
+                byUID[link.uid]?.sourceID = link.fingerprint
+                report.recognized += 1
+            }
             for proposal in result.proposals {
                 context.insert(PendingTransaction(account: account, proposal: proposal, origin: origin, importedAt: now))
                 report.added += 1
@@ -56,6 +62,35 @@ enum ImportInbox {
             throw error
         }
         return report
+    }
+
+    static func existingEntries(_ account: Account) -> [ImportPipeline.Existing] {
+        account.transactions.map {
+            ImportPipeline.Existing(uid: $0.uid, date: $0.date, amountCents: $0.amountCents, payee: $0.payee,
+                                    sourceID: $0.sourceID, isUncleared: $0.status == .none, isPlanned: $0.isPlanned)
+        }
+    }
+
+    /// Lignes « À valider » qui correspondent en fait à une opération déjà au registre : l'opération est reliée
+    /// (elle reçoit l'empreinte) et la ligne disparaît. Renvoie leur nombre.
+    @discardableResult
+    static func relinkPending(_ account: Account, context: ModelContext) throws -> Int {
+        let existing = existingEntries(account)
+        let byUID = Dictionary(account.transactions.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+        var used = Set<UUID>()
+        var n = 0
+        for p in account.pendingTransactions.filter({ $0.state == .pending }).sorted(by: { $0.date < $1.date }) {
+            guard let twin = ImportPipeline.recognized(date: p.date, amountCents: p.amountCents, payees: [p.rawPayee, p.payee],
+                                                       existing: existing, used: used),
+                  let t = byUID[twin.uid] else { continue }
+            used.insert(twin.uid)
+            t.sourceID = p.fingerprint
+            context.delete(p)
+            n += 1
+        }
+        guard n > 0 else { return 0 }
+        do { try context.save() } catch { context.rollback(); throw error }
+        return n
     }
 
     /// Entre au registre, pointée, avec l'empreinte comme identifiant d'origine.

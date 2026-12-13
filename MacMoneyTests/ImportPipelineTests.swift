@@ -35,8 +35,39 @@ final class ImportPipelineTests: XCTestCase {
         let r = run([line(5, -640, "BOULANGERIE"), line(5, -640, "BOULANGERIE")], existing: existing)
         XCTAssertEqual(r.proposals[0].matchUID, manual)
         XCTAssertNil(r.proposals[0].duplicateUID)
-        XCTAssertNil(r.proposals[1].matchUID, "une saisie ne sert qu'une fois")
-        XCTAssertNil(r.proposals[1].duplicateUID, "bénéficiaires différents : pas un doublon")
+        XCTAssertEqual(r.proposals.count, 1, "la seconde ligne est l'opération pointée du 4, déjà au registre")
+        XCTAssertEqual(r.links, [P.Link(fingerprint: "2026-12-05|-640|boulangerie#2", uid: cleared)])
+    }
+
+    func testRecognizesEntriesAlreadyInRegister() {
+        let icompta = UUID(), closer = UUID(), planned = UUID(), linked = UUID()
+        let existing = [
+            P.Existing(uid: icompta, date: Day.make(2026, 12, 2), amountCents: -1_250, payee: "Syndicat",
+                       sourceID: "0A1B2C3D-0000-4000-8000-000000000001", isUncleared: false),
+            P.Existing(uid: closer, date: Day.make(2026, 12, 10), amountCents: -999, payee: "Autre", sourceID: nil, isUncleared: false),
+            P.Existing(uid: planned, date: Day.make(2026, 12, 20), amountCents: -500, payee: "Loyer", sourceID: nil, isUncleared: false, isPlanned: true),
+            P.Existing(uid: linked, date: Day.make(2026, 12, 25), amountCents: -700, payee: "X", sourceID: "ref:OLD", isUncleared: false),
+        ]
+        let r = run([line(4, -1_250, "PAIEMENT VISA SYNDICAT"), line(14, -999, "B"), line(20, -500, "LOYER"), line(25, -700, "X")],
+                    existing: existing)
+        XCTAssertEqual(r.links.map(\.uid), [icompta], "à 2 jours : reconnue ; à 4 jours : non")
+        XCTAssertEqual(r.proposals.map(\.line.payee), ["B", "LOYER", "X"], "ni échéance ni opération déjà reliée à la banque")
+    }
+
+    func testRecognitionPrefersClosestThenSimilarPayee() {
+        let a = UUID(), b = UUID(), c = UUID()
+        let existing = [
+            P.Existing(uid: a, date: Day.make(2026, 12, 5), amountCents: -300, payee: "Pharmacie", sourceID: nil, isUncleared: false),
+            P.Existing(uid: b, date: Day.make(2026, 12, 5), amountCents: -300, payee: "Boulangerie", sourceID: nil, isUncleared: false),
+            P.Existing(uid: c, date: Day.make(2026, 12, 6), amountCents: -300, payee: "Boulangerie", sourceID: nil, isUncleared: false),
+        ]
+        XCTAssertEqual(P.recognized(date: Day.make(2026, 12, 5), amountCents: -300, payees: ["CARTE BOULANGERIE"],
+                                    existing: existing, used: [])?.uid, b)
+        XCTAssertEqual(P.recognized(date: Day.make(2026, 12, 6), amountCents: -300, payees: ["Z"], existing: existing, used: [])?.uid, c)
+        XCTAssertTrue(P.isBankFingerprint("2026-12-05|-640|pain#1"))
+        XCTAssertTrue(P.isBankFingerprint("ref:R1"))
+        XCTAssertFalse(P.isBankFingerprint("0A1B2C3D-0000-4000-8000-000000000001"))
+        XCTAssertFalse(P.isBankFingerprint(nil))
     }
 
     func testMatchWindowAndImportedEntriesExcluded() {

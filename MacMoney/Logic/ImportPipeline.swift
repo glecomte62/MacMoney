@@ -12,6 +12,15 @@ enum ImportPipeline {
         var sourceID: String?
         /// Non pointée (ni pointée ni rapprochée).
         var isUncleared: Bool
+        /// Échéance pas encore validée.
+        var isPlanned = false
+    }
+
+    /// Opération déjà au registre (reprise d'iCompta, saisie pointée) reconnue pour une ligne de la banque : elle
+    /// reçoit l'empreinte de la ligne.
+    struct Link: Equatable {
+        var fingerprint: String
+        var uid: UUID
     }
 
     struct RuleData: Equatable {
@@ -32,6 +41,32 @@ enum ImportPipeline {
     struct Result: Equatable {
         var proposals: [Proposal]
         var alreadyKnown: Int
+        var links: [Link] = []
+    }
+
+    /// Empreinte posée par un import de relevé ou la banque (« ref:… » ou « AAAA-MM-JJ|montant|… ») ; un autre
+    /// identifiant d'origine (iCompta) ne relie pas l'opération à la banque.
+    static func isBankFingerprint(_ s: String?) -> Bool {
+        guard let s else { return false }
+        if s.hasPrefix("ref:") { return true }
+        return s.range(of: #"^\d{4}-\d{2}-\d{2}\|-?\d+\|"#, options: .regularExpression) != nil
+    }
+
+    /// Écart maximal entre la date du registre et celle de la banque pour reconnaître une opération déjà saisie.
+    static let recognitionDays = 3
+
+    /// Opération pointée du registre, pas encore reliée à la banque, de même montant à quelques jours près
+    /// (la plus proche ; à égalité, celle dont le bénéficiaire ressemble).
+    static func recognized(date: Date, amountCents: Int, payees: [String], existing: [Existing], used: Set<UUID>) -> Existing? {
+        existing
+            .filter { !$0.isUncleared && !$0.isPlanned && !isBankFingerprint($0.sourceID) && $0.amountCents == amountCents
+                && days($0.date, date) <= recognitionDays && !used.contains($0.uid) }
+            .min { a, b in
+                let da = days(a.date, date), db = days(b.date, date)
+                if da != db { return da < db }
+                let ca = payees.contains { payeesClose(a.payee, $0) }, cb = payees.contains { payeesClose(b.payee, $0) }
+                return ca && !cb
+            }
     }
 
     /// Sans casse ni accents ; ponctuation remplacée par des espaces.
@@ -94,14 +129,21 @@ enum ImportPipeline {
         let knownSources = Set(existing.compactMap(\.sourceID))
         var usedMatch = Set<UUID>(), usedDuplicate = Set<UUID>()
         var proposals: [Proposal] = []
+        var links: [Link] = []
         var alreadyKnown = 0
         for (line, fp) in zip(lines, fingerprints(lines)) {
             if knownFingerprints.contains(fp) || knownSources.contains(fp) { alreadyKnown += 1; continue }
             let (payee, category) = applyRules(line, rules: rules, lastCategory: lastCategory)
             let match = existing
-                .filter { $0.isUncleared && $0.sourceID == nil && $0.amountCents == line.amountCents
+                .filter { $0.isUncleared && !$0.isPlanned && !isBankFingerprint($0.sourceID) && $0.amountCents == line.amountCents
                     && days($0.date, line.date) <= 5 && !usedMatch.contains($0.uid) }
                 .min { days($0.date, line.date) < days($1.date, line.date) }
+            if match == nil, let twin = recognized(date: line.date, amountCents: line.amountCents, payees: [line.payee, payee],
+                                                   existing: existing, used: usedMatch) {
+                usedMatch.insert(twin.uid)
+                links.append(Link(fingerprint: fp, uid: twin.uid))
+                continue
+            }
             var duplicate: Existing?
             if match == nil {
                 duplicate = existing
@@ -114,6 +156,6 @@ enum ImportPipeline {
             proposals.append(Proposal(line: line, fingerprint: fp, payee: payee, categoryText: category,
                                       duplicateUID: duplicate?.uid, matchUID: match?.uid))
         }
-        return Result(proposals: proposals, alreadyKnown: alreadyKnown)
+        return Result(proposals: proposals, alreadyKnown: alreadyKnown, links: links)
     }
 }

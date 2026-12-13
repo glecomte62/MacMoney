@@ -207,6 +207,7 @@ struct StatementImportSheet: View {
             profile.save(forAccount: account.key)
             var parts = ["\(r.added) ligne(s) ajoutée(s) dans « À valider » de \(account.name)"]
             if r.alreadyKnown > 0 { parts.append("\(r.alreadyKnown) déjà connue(s)") }
+            if r.recognized > 0 { parts.append("\(r.recognized) déjà au registre (reliée(s))") }
             if r.matches > 0 { parts.append("\(r.matches) à rapprocher d'une saisie") }
             if r.duplicates > 0 { parts.append("\(r.duplicates) doublon(s) probable(s)") }
             onDone(parts.joined(separator: ", ") + ".")
