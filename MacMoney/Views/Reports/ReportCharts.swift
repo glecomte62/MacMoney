@@ -31,6 +31,10 @@ struct ReportData {
     var average: Reports.Totals?
     var categories: [Reports.CategoryLine]
     var incomes: [Reports.CategoryLine] = []
+    /// Arbre complet des catégories (dépenses et revenus séparés), avec couleurs et symboles par chemin.
+    var tree: [Reports.TreeNode] = []
+    var treeColors: [String: UInt32] = [:]
+    var treeSymbols: [String: String] = [:]
     var monthly: [Reports.MonthTotals]
     var wealth: [ReportSource.WealthPoint]
     var accounts: [ReportSource.AccountLine]
@@ -49,6 +53,7 @@ struct ReportData {
         let accounts = ReportSource.accounts(all)
         let entries = ReportSource.entries(accounts: accounts, grouping: grouping)
         let lineCategories = ReportSource.lineCategories(categories, grouping: grouping)
+        let style = ReportSource.treeStyle(categories)
         let first = months.first ?? ReportMonth(containing: today), last = months.last ?? first
         let trend = last.lastMonths(12)
         let single = months.count == 1
@@ -59,6 +64,8 @@ struct ReportData {
             average: single ? Reports.average(entries, months: first.previous.lastMonths(12)) : nil,
             categories: Reports.expensesByCategory(entries, from: first.start, to: last.end),
             incomes: Reports.incomesByCategory(entries, from: first.start, to: last.end),
+            tree: Reports.tree(entries, from: first.start, to: last.end, order: ReportSource.treeOrder(categories)),
+            treeColors: style.colors, treeSymbols: style.symbols,
             monthly: Reports.monthly(entries, months: single ? trend : months),
             wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today),
             accounts: ReportSource.accountLines(accounts, month: last),
@@ -460,5 +467,141 @@ struct TopPayeesList: View {
             if data.payees.isEmpty { Text("Aucun bénéficiaire.").foregroundStyle(p.registerSecondaryText.color) }
         }
         .font(theme.font(11)).foregroundStyle(p.registerText.color)
+    }
+}
+
+/// Tableau arborescent des catégories, façon iCompta : Dépenses, %, Revenus, %, Solde ; les parts sont prises
+/// sur la ligne parente (sur le total de la période pour les catégories principales).
+struct CategoryTreeTable: View {
+    var data: ReportData
+    /// PDF : tout déplié et nombre de lignes limité.
+    var expandAll = false
+    var maxRows: Int?
+    @State private var collapsed: Set<String> = []
+    @Environment(\.theme) private var theme
+
+    private struct Row: Identifiable {
+        var node: Reports.TreeNode
+        var parentExpense: Int
+        var parentIncome: Int
+        var id: String { node.key }
+    }
+
+    private var rows: [Row] {
+        var result: [Row] = []
+        func add(_ nodes: [Reports.TreeNode], _ pe: Int, _ pi: Int) {
+            for n in nodes {
+                result.append(Row(node: n, parentExpense: pe, parentIncome: pi))
+                if expandAll || !collapsed.contains(n.key) { add(n.children, n.expense, n.income) }
+            }
+        }
+        add(data.tree, data.totals.expense, data.totals.income)
+        return result
+    }
+
+    private var parentKeys: [String] {
+        var keys: [String] = []
+        func walk(_ nodes: [Reports.TreeNode]) { for n in nodes where !n.children.isEmpty { keys.append(n.key); walk(n.children) } }
+        walk(data.tree)
+        return keys
+    }
+
+    var body: some View {
+        let p = theme.palette
+        let all = rows
+        let shown = maxRows.map { Array(all.prefix($0)) } ?? all
+        let hidden = all.count - shown.count
+        VStack(spacing: 0) {
+            if !expandAll {
+                HStack {
+                    Spacer()
+                    Button("Tout déplier") { collapsed = [] }
+                    Button("Tout replier") { collapsed = Set(data.tree.map(\.key)) }
+                    Button("Principales et sous-catégories") { collapsed = Set(parentKeys.filter { $0.components(separatedBy: " › ").count == 2 }) }
+                }
+                .buttonStyle(.link).font(theme.font(10)).padding(.bottom, 4)
+            }
+            header
+            line(name: periodTitle, level: 0, expense: data.totals.expense, expenseShare: data.totals.expense == 0 ? 0 : 100,
+                 income: data.totals.income, incomeShare: data.totals.income == 0 ? 0 : 100, net: data.totals.net,
+                 bold: true, odd: false, key: nil, hasChildren: false)
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, r in
+                line(name: r.node.name, level: r.node.level + 1, expense: r.node.expense,
+                     expenseShare: Reports.share(r.node.expense, of: r.parentExpense), income: r.node.income,
+                     incomeShare: Reports.share(r.node.income, of: r.parentIncome), net: r.node.net,
+                     bold: r.node.level == 0, odd: i % 2 == 0, key: r.node.key, hasChildren: !r.node.children.isEmpty)
+            }
+            if hidden > 0 {
+                Text("… et \(hidden) ligne\(hidden > 1 ? "s" : "") de plus (détail complet à l'écran Rapports)")
+                    .foregroundStyle(p.registerSecondaryText.color).padding(.top, 4)
+            }
+        }
+        .font(theme.font(expandAll ? 9 : 11)).foregroundStyle(p.registerText.color)
+    }
+
+    private var periodTitle: String {
+        guard let first = data.months.first, let last = data.months.last else { return "Total" }
+        return "\(Day.format(first.start)) – \(Day.format(Day.calendar.date(byAdding: .day, value: -1, to: last.end) ?? last.end))"
+    }
+
+    private var amountWidth: CGFloat { expandAll ? 72 : 100 }
+    private var shareWidth: CGFloat { expandAll ? 46 : 60 }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Text("Catégorie").frame(maxWidth: .infinity, alignment: .leading)
+            Text("Dépenses").frame(width: amountWidth, alignment: .trailing)
+            Text("%").frame(width: shareWidth, alignment: .trailing)
+            Text("Revenus").frame(width: amountWidth, alignment: .trailing)
+            Text("%").frame(width: shareWidth, alignment: .trailing)
+            Text("Solde").frame(width: amountWidth, alignment: .trailing)
+        }
+        .fontWeight(.semibold).foregroundStyle(theme.palette.registerSecondaryText.color)
+        .padding(.horizontal, 6).padding(.vertical, 3)
+        .overlay(alignment: .bottom) { Rectangle().fill(theme.palette.fieldBorder.color).frame(height: 1) }
+    }
+
+    private func line(name: String, level: Int, expense: Int, expenseShare: Double, income: Int, incomeShare: Double, net: Int,
+                      bold: Bool, odd: Bool, key: String?, hasChildren: Bool) -> some View {
+        let p = theme.palette
+        let open = key.map { expandAll || !collapsed.contains($0) } ?? true
+        return HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Spacer().frame(width: CGFloat(max(level - 1, 0)) * (expandAll ? 12 : 18))
+                if key != nil {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 8, weight: .semibold)).foregroundStyle(p.registerSecondaryText.color)
+                        .frame(width: 10).opacity(hasChildren && !expandAll ? 1 : 0)
+                    CategoryIconView(symbol: data.treeSymbols[key!] ?? CategoryIcons.neutral,
+                                     colorHex: data.treeColors[key!] ?? data.colors.gray)
+                }
+                Text(name).fontWeight(bold ? .semibold : .regular).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(Money.format(expense, currency: true)).frame(width: amountWidth, alignment: .trailing)
+            Text(Self.percent(expenseShare)).italic().foregroundStyle(p.registerSecondaryText.color).frame(width: shareWidth, alignment: .trailing)
+            Text(Money.format(income, currency: true)).frame(width: amountWidth, alignment: .trailing)
+            Text(Self.percent(incomeShare)).italic().foregroundStyle(p.registerSecondaryText.color).frame(width: shareWidth, alignment: .trailing)
+            Text(Money.format(net, currency: true)).foregroundStyle((net < 0 ? p.debit : p.registerText).color)
+                .frame(width: amountWidth, alignment: .trailing)
+        }
+        .monospacedDigit()
+        .fontWeight(bold ? .semibold : .regular)
+        .padding(.horizontal, 6).padding(.vertical, expandAll ? 1.5 : 3)
+        .background((theme.alternatingRows && odd ? p.paperAlt : p.paper).color)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard let key, hasChildren, !expandAll else { return }
+            if collapsed.contains(key) { collapsed.remove(key) } else { collapsed.insert(key) }
+        }
+    }
+
+    /// « 3,91 % », « 100 % », « 0 % ».
+    static func percent(_ v: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = 2
+        return (f.string(from: NSNumber(value: v)) ?? "0") + " %"
     }
 }

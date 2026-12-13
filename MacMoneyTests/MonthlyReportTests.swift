@@ -58,7 +58,7 @@ final class MonthlyReportTests: XCTestCase {
         let text = doc.string ?? ""
         XCTAssertTrue(text.contains("Rapport de novembre 2026"), text.prefix(200).description)
         XCTAssertFalse(text.contains("Virement épargne"), "les virements entre comptes sont exclus")
-        XCTAssertTrue(text.contains("Revenus par catégorie"))
+        XCTAssertTrue(text.contains("Détail par catégorie"))
         XCTAssertTrue(text.contains("Loyer"), "regroupement par sous-catégorie")
     }
 

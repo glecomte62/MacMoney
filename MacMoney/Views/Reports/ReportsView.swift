@@ -9,6 +9,7 @@ struct ReportsView: View {
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(sort: \Category.name) private var categories: [Category]
     @AppStorage("reports.period") private var periodRaw = ReportPeriod.thisMonth.rawValue
+    @AppStorage("reports.month") private var chosenMonth = 0
     @AppStorage("reports.grouping") private var groupingRaw = ReportGrouping.sub.rawValue
     @State private var showPDF = false
 
@@ -17,7 +18,7 @@ struct ReportsView: View {
 
     var body: some View {
         let p = theme.palette
-        let months = period.months()
+        let months = period.months(chosen: chosenMonth)
         let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: months, dark: theme.isDark)
         let single = months.count == 1
         ScrollView {
@@ -29,7 +30,13 @@ struct ReportsView: View {
                         ForEach(ReportPeriod.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                     .labelsHidden().frame(width: 170)
-                    Picker("Regroupement", selection: $groupingRaw) {
+                    if period == .chosenMonth {
+                        Picker("Mois", selection: Binding(get: { months.first?.id ?? 0 }, set: { chosenMonth = $0 })) {
+                            ForEach(ReportMonth(containing: Date()).lastMonths(60).reversed()) { Text($0.title).tag($0.id) }
+                        }
+                        .labelsHidden().frame(width: 150)
+                    }
+                    Picker("Anneau", selection: $groupingRaw) {
                         ForEach(ReportGrouping.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                     .labelsHidden().frame(width: 200)
@@ -42,17 +49,15 @@ struct ReportsView: View {
                         Text("Aucune dépense sur la période.").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
                     } else {
                         CategoryDonut(data: data)
-                        Divider()
-                        Text("Cliquez une catégorie pour voir son détail.")
-                            .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
-                        CategoryTable(data: data)
                     }
                 }
-                ReportCard(title: "Revenus par catégorie") {
-                    if data.incomes.isEmpty {
-                        Text("Aucun revenu sur la période.").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                ReportCard(title: "Détail par catégorie") {
+                    if data.tree.isEmpty {
+                        Text("Aucune opération sur la période.").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
                     } else {
-                        CategoryTable(data: data, income: true)
+                        Text("Cliquez une catégorie pour la replier ou la déplier ; les % sont pris sur la ligne du dessus.")
+                            .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+                        CategoryTreeTable(data: data)
                     }
                 }
                 HStack(alignment: .top, spacing: 12) {

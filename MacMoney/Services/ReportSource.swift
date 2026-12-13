@@ -10,7 +10,9 @@ enum ReportSource {
 
     static func entries(accounts: [Account], grouping: ReportGrouping = .main) -> [ReportEntry] {
         var result: [ReportEntry] = []
-        for account in accounts {
+        // Comptes de prêt ignorés (capital emprunté à l'ouverture, contreparties) : les remboursements sont
+        // comptés du côté du compte qui paie.
+        for account in accounts where account.kind != .loan {
             for t in account.transactions where !t.isPlanned {
                 for s in t.splits {
                     if let other = s.transferAccount {
@@ -32,14 +34,9 @@ enum ReportSource {
     static func entry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping = .main,
                       fallback: String? = nil) -> ReportEntry {
         guard let c = s.category else {
-            if let fallback {
-                return ReportEntry(date: t.date, amountCents: s.amountCents, kind: .expense, root: fallback, sub: nil,
-                                   payee: t.payee, account: account.name)
-            }
-            let income = s.amountCents >= 0
-            return ReportEntry(date: t.date, amountCents: s.amountCents, kind: income ? .income : .expense,
-                               root: income ? Reports.uncategorizedIncome : Reports.uncategorized, sub: nil,
-                               payee: t.payee, account: account.name)
+            let name = fallback ?? Reports.uncategorized
+            return ReportEntry(date: t.date, amountCents: s.amountCents, kind: s.amountCents >= 0 ? .income : .expense,
+                               root: name, sub: nil, payee: t.payee, account: account.name, path: [name])
         }
         var chain: [Category] = [c]
         var p = c.parent
@@ -52,7 +49,34 @@ enum ReportSource {
         let sub = chain.count > level + 1 ? chain.dropFirst(level + 1).map(\.name).joined(separator: " › ") : nil
         let kind: CategoryKind = chain.contains { $0.kind == .income } ? .income : .expense
         return ReportEntry(date: t.date, amountCents: s.amountCents, kind: kind, root: line.name, sub: sub,
-                           payee: t.payee, account: account.name, parent: level == 1 ? root.name : nil)
+                           payee: t.payee, account: account.name, parent: level == 1 ? root.name : nil,
+                           path: chain.map(\.name))
+    }
+
+    /// Ordre d'affichage de l'arbre : parcours des catégories (ordre, nom), clé = chemin « A › B ».
+    static func treeOrder(_ all: [Category]) -> [String: Int] {
+        var result: [String: Int] = [:]
+        func visit(_ cats: [Category], _ prefix: [String]) {
+            for c in cats.sorted(by: { ($0.order, $0.name) < ($1.order, $1.name) }) {
+                let path = prefix + [c.name]
+                let key = path.joined(separator: " › ")
+                if result[key] == nil { result[key] = result.count }
+                if path.count < 30 { visit(c.children, path) }
+            }
+        }
+        visit(all.filter { $0.parent == nil }, [])
+        return result
+    }
+
+    /// Couleur et symbole de chaque catégorie par chemin « A › B ».
+    static func treeStyle(_ all: [Category]) -> (colors: [String: UInt32], symbols: [String: String]) {
+        var colors: [String: UInt32] = [:], symbols: [String: String] = [:]
+        for c in all {
+            let key = c.path
+            if let hex = c.displayColorHex { colors[key] = hex }
+            symbols[key] = c.displaySymbol
+        }
+        return (colors, symbols)
     }
 
     /// Catégories qui forment les lignes du rapport selon le regroupement (couleurs et icônes).

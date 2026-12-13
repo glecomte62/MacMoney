@@ -37,7 +37,8 @@ final class ReportSourceTests: XCTestCase {
         XCTAssertEqual(entries.first { $0.payee == "Employeur fictif" }?.incomeCents, 200_000)
         let divers = entries.filter { $0.payee == "Divers" }
         XCTAssertEqual(divers.map(\.kind).sorted { $0.rawValue < $1.rawValue }, [.expense, .income])
-        XCTAssertEqual(Set(divers.map(\.root)), [Reports.uncategorized, Reports.uncategorizedIncome])
+        XCTAssertTrue(divers.allSatisfy { $0.root == Reports.uncategorized && $0.path == [Reports.uncategorized] })
+        XCTAssertEqual(e.path, ["Maison", "Énergie"])
     }
 
     func testLoanRepaymentCountsAsExpense() throws {
@@ -49,6 +50,7 @@ final class ReportSourceTests: XCTestCase {
         let sansCat = tx(a, Day.make(2026, 3, 6), "Banque fictive", [(-20_000, nil)]); sansCat.splits[0].transferAccount = pret
         let deblocage = tx(a, Day.make(2026, 3, 7), "Banque fictive", [(900_000, nil)]); deblocage.splits[0].transferAccount = pret
         _ = tx(a, Day.make(2026, 3, 5), "Banque fictive", [(-8_000, credits)])
+        _ = tx(pret, Day.make(2026, 3, 1), "Capital emprunté", [(-3_000_000, nil)])
         try ctx.save()
         let entries = ReportSource.entries(accounts: [a, pret])
         XCTAssertEqual(entries.map(\.amountCents).sorted(), [-50_000, -20_000, -8_000])

@@ -25,13 +25,8 @@ enum MonthlyReport {
                 }
                 ReportCard(title: "Revenus et dépenses, 12 derniers mois") { MonthlyBars(data: data, interactive: false).frame(height: 210) }
             }),
-            AnyView(VStack(alignment: .leading, spacing: 12) {
-                ReportCard(title: "Revenus par catégorie") {
-                    if data.incomes.isEmpty { Text("Aucun revenu ce mois-ci.") } else { CategoryTable(data: data, income: true, maxRows: 6) }
-                }
-                ReportCard(title: "Détail des dépenses par catégorie") {
-                    if data.categories.isEmpty { Text("Aucune dépense ce mois-ci.") } else { CategoryTable(data: data, expandAll: true, maxRows: 32) }
-                }
+            AnyView(ReportCard(title: "Détail par catégorie") {
+                if data.tree.isEmpty { Text("Aucune opération ce mois-ci.") } else { CategoryTreeTable(data: data, expandAll: true, maxRows: 58) }
             }),
             AnyView(VStack(alignment: .leading, spacing: 12) {
                 ReportCard(title: "Soldes des comptes, début et fin de \(month.label)") { AccountBalancesTable(data: data) }

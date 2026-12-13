@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.14 — décembre 2026 — Rapports façon iCompta
+
+- « Détail par catégorie » : arbre complet des catégories (principale › sous-catégorie › détail) avec Dépenses, %,
+  Revenus, %, Solde ; parts prises sur la ligne parente ; replier / déplier, aussi dans le PDF ;
+- comme iCompta, chaque catégorie a ses dépenses et ses revenus séparés (une mission remboursée montre les deux) ;
+- période « Un mois au choix » ;
+- les comptes de prêt sont ignorés (le capital emprunté à l'ouverture n'est plus une dépense) : les remboursements
+  sont comptés du côté du compte qui paie.
+
 ## 2.13.1 — décembre 2026 — Crédits complets et compte FACTURES
 
 - rapports : le capital remboursé (virement vers un compte de prêt) compte en dépense, dans sa catégorie

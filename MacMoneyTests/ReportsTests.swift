@@ -25,24 +25,48 @@ final class ReportsTests: XCTestCase {
         XCTAssertEqual(ReportPeriod.thisYear.months(today: today).count, 3)
         XCTAssertEqual(ReportPeriod.last12Months.months(today: today).first, ReportMonth(year: 2025, month: 4))
         XCTAssertEqual(ReportPeriod.lastYear.months(today: today).last, ReportMonth(year: 2025, month: 12))
+        XCTAssertEqual(ReportPeriod.chosenMonth.months(today: today, chosen: 202510), [ReportMonth(year: 2025, month: 10)])
+        XCTAssertEqual(ReportPeriod.chosenMonth.months(today: today), [ReportMonth(year: 2026, month: 2)])
     }
 
-    func testTotalsRefundReducesExpense() {
+    /// Comme iCompta : une entrée d'argent est un revenu, même dans une catégorie de dépenses.
+    func testTotalsAreGrossLikeICompta() {
         let entries = [e(2026, 3, 1, -10_000), e(2026, 3, 2, 2_000), e(2026, 3, 3, 250_000, "Salaire", kind: .income),
                        e(2026, 4, 1, -99_999)]
         let t = Reports.totals(entries, months: [ReportMonth(year: 2026, month: 3)])
-        XCTAssertEqual(t, Reports.Totals(income: 250_000, expense: 8_000))
+        XCTAssertEqual(t, Reports.Totals(income: 252_000, expense: 10_000))
         XCTAssertEqual(t.net, 242_000)
     }
 
-    /// Reprise iCompta : un salaire dans une catégorie typée « dépense » doit compter en revenus.
-    func testPositiveCategoryCountsAsIncome() {
+    /// Reprise iCompta : un salaire dans une catégorie typée « dépense » compte en revenus.
+    func testPositiveAmountCountsAsIncome() {
         let entries = [e(2026, 3, 1, 250_000, "Salaire"), e(2026, 3, 2, -10_000, "Courses"), e(2026, 3, 3, 1_000, "Courses")]
         let m = ReportMonth(year: 2026, month: 3)
-        XCTAssertEqual(Reports.totals(entries, months: [m]), Reports.Totals(income: 250_000, expense: 9_000))
-        XCTAssertEqual(Reports.incomesByCategory(entries, from: m.start, to: m.end).map(\.name), ["Salaire"])
-        XCTAssertEqual(Reports.expensesByCategory(entries, from: m.start, to: m.end).map(\.amountCents), [9_000])
+        XCTAssertEqual(Reports.totals(entries, months: [m]), Reports.Totals(income: 251_000, expense: 10_000))
+        XCTAssertEqual(Reports.incomesByCategory(entries, from: m.start, to: m.end).map(\.name), ["Salaire", "Courses"])
+        XCTAssertEqual(Reports.expensesByCategory(entries, from: m.start, to: m.end).map(\.amountCents), [10_000])
         XCTAssertTrue(Reports.largestExpenses(entries, from: m.start, to: m.end).allSatisfy { $0.root == "Courses" })
+    }
+
+    func testTreeLikeICompta() {
+        func t(_ d: Int, _ a: Int, _ path: [String]) -> ReportEntry {
+            ReportEntry(date: Day.make(2026, 10, d), amountCents: a, kind: .expense, root: path[0], sub: nil,
+                        payee: "Fictif", account: "Courant fictif", path: path)
+        }
+        let entries = [t(1, -84_101, ["Mission", "Strasbourg"]), t(2, 131_196, ["Mission", "Strasbourg"]),
+                       t(3, -23_400, ["Mission", "Séminaire"]), t(4, 1_034_705, ["Salaire"]),
+                       t(5, -60_491, ["Fixes", "Crédits", "Espace"]), t(6, -17_357, ["Fixes", "Assurances"]),
+                       t(7, -2_068, ["Fixes", "Assurances", "Incendie"])]
+        let m = ReportMonth(year: 2026, month: 10)
+        let order = ["Mission": 0, "Mission › Strasbourg": 1, "Mission › Séminaire": 2, "Salaire": 3, "Fixes": 4]
+        let tree = Reports.tree(entries, from: m.start, to: m.end, order: order)
+        XCTAssertEqual(tree.map(\.name), ["Mission", "Salaire", "Fixes"])
+        XCTAssertEqual(tree[0].expense, 107_501); XCTAssertEqual(tree[0].income, 131_196); XCTAssertEqual(tree[0].net, 23_695)
+        XCTAssertEqual(tree[0].children.map(\.name), ["Strasbourg", "Séminaire"])
+        XCTAssertEqual(tree[2].children.first { $0.name == "Crédits" }?.children.map(\.key), ["Fixes › Crédits › Espace"])
+        XCTAssertEqual(tree[2].children.first { $0.name == "Assurances" }?.children.map(\.name), ["Incendie", Reports.direct])
+        XCTAssertEqual(Reports.share(84_101, of: 107_501), 78.23)
+        XCTAssertEqual(CategoryTreeTable.percent(78.23), "78,23 %")
     }
 
     func testMonthlyAndAverage() {
@@ -59,7 +83,7 @@ final class ReportsTests: XCTestCase {
         let lines = Reports.expensesByCategory(entries, from: m.start, to: m.end)
         XCTAssertEqual(lines.map(\.name), ["Alimentation", "Maison", "Loisirs"])
         XCTAssertEqual(lines[1].children.map(\.name), ["Énergie", Reports.direct])
-        XCTAssertEqual(lines[2].amountCents, 200)
+        XCTAssertEqual(lines[2].amountCents, 700)
         XCTAssertTrue(lines[0].children.isEmpty)
     }
 
