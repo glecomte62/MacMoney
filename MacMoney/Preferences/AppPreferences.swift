@@ -26,8 +26,9 @@ enum Appearance: String, CaseIterable, Identifiable {
 @MainActor @Observable
 final class AppPreferences {
     static let textScaleRange = 0.85...1.4
-    static let inspectorHeightRange = 120.0...600.0
-    static let defaultInspectorHeight = 190.0
+    /// La fiche (montant, bénéficiaire, date, catégorie, mémo, boutons) tient en 210 points.
+    static let inspectorHeightRange = 210.0...600.0
+    static let defaultInspectorHeight = 240.0
 
     private enum Key {
         static let theme = "theme", appearance = "appearance", density = "density", textScale = "textScale"

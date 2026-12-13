@@ -156,3 +156,24 @@ struct RegisterEntry: Equatable {
         return entry
     }
 }
+
+/// Saisie « montant + sens » de la fiche : un seul champ montant et un choix Dépense / Revenu, écrits dans
+/// `debit` / `credit` (l'autre côté vidé), ce qui garde intacte la lecture de `draft`.
+extension RegisterEntry {
+    /// Revenu si seul le crédit est rempli.
+    var isIncome: Bool {
+        debit.trimmingCharacters(in: .whitespaces).isEmpty && !credit.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    func amountText(income: Bool) -> String { income ? credit : debit }
+
+    mutating func setAmount(_ text: String, income: Bool) {
+        if income { credit = text; debit = "" } else { debit = text; credit = "" }
+    }
+
+    /// Change le sens en gardant le montant saisi.
+    mutating func switchKind(toIncome income: Bool) {
+        let current = debit.trimmingCharacters(in: .whitespaces).isEmpty ? credit : debit
+        setAmount(current, income: income)
+    }
+}

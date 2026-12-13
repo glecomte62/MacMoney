@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.11 — décembre 2026 — Fiche de l'opération plus conviviale
+
+- montant en vedette : choix **Dépense / Revenu** en pastilles et un seul grand champ montant coloré (au lieu de
+  Débit et Crédit) ; date de valeur rappelée sous le montant ;
+- statut en pastilles cliquables (Non pointée / Pointée / Rapprochée) ;
+- date avec jour précédent / suivant et **Aujourd'hui** ;
+- libellés avec icône au-dessus des champs, regroupés (Bénéficiaire et Date, Catégorie et N°, Mémo) ;
+- pastille « Modifiée », rappel « ↩ pour enregistrer », bouton **Ajouter** pour une nouvelle opération ;
+- hauteur minimale de la fiche portée à 210 points pour que tout tienne.
+
 ## 2.10.2 — décembre 2026 — Réordonner les comptes à la souris
 
 - barre latérale : en glissant un compte, une **ligne repère** montre où il sera déposé ; moitié haute d'une

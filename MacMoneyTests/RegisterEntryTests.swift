@@ -260,4 +260,17 @@ final class RegisterEntryTests: XCTestCase {
         e.date = Day.make(2026, 12, 5)
         XCTAssertTrue(e.differs(from: original))
     }
+
+    func testAmountAndKindHelpers() {
+        var e = RegisterEntry.empty()
+        XCTAssertFalse(e.isIncome)
+        e.setAmount("12,50", income: false)
+        XCTAssertEqual(e.debit, "12,50"); XCTAssertEqual(e.credit, "")
+        e.switchKind(toIncome: true)
+        XCTAssertEqual(e.debit, ""); XCTAssertEqual(e.credit, "12,50")
+        XCTAssertTrue(e.isIncome)
+        XCTAssertEqual(e.amountText(income: true), "12,50")
+        e.switchKind(toIncome: false)
+        XCTAssertEqual(e.debit, "12,50"); XCTAssertEqual(e.credit, "")
+    }
 }

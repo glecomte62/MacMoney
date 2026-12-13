@@ -29,9 +29,11 @@ struct TransactionInspector: View {
     @State private var wasReconciled = false
     @State private var unlocked = false
     @State private var error: String?
+    /// Sens choisi (Dépense / Revenu) : reste valable pendant que le montant est vide.
+    @State private var income = false
     @FocusState private var focus: Field?
 
-    enum Field: Hashable { case debit }
+    enum Field: Hashable { case amount }
 
     private var locked: Bool { wasReconciled && !unlocked }
     private var dirty: Bool {
@@ -68,13 +70,22 @@ struct TransactionInspector: View {
     var body: some View {
         let p = theme.palette
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 10) {
+                Image(systemName: loaded == nil ? "plus.circle.fill" : "doc.text.fill")
+                    .foregroundStyle(theme.accent.color)
                 Text(title).font(theme.font(14, weight: .semibold, title: true)).foregroundStyle(p.registerText.color)
-                if dirty { Text("modifiée").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color) }
+                if dirty {
+                    Text("Modifiée").font(theme.font(10.5, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(Color(red: 0.90, green: 0.55, blue: 0.12)))
+                }
                 Spacer()
                 if wasReconciled {
                     Toggle("Modifier quand même", isOn: unlockBinding).font(theme.font(11))
                         .help("Cette opération est rapprochée : la modifier peut fausser le rapprochement.")
+                }
+                if !complex {
+                    StatusPills(status: $entry.status, showsReconciled: wasReconciled).disabled(locked)
                 }
             }
             if complex, let t = loaded { splitSummary(t) } else { form }
@@ -161,63 +172,118 @@ struct TransactionInspector: View {
     }
 
     private var form: some View {
-        let p = theme.palette
-        return Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-            GridRow {
-                label("Date")
-                DatePicker("", selection: $entry.date, displayedComponents: .date).labelsHidden().datePickerStyle(.field)
-                label("Valeur")
-                Text(loaded?.valueDate.map(Day.format) ?? "—").foregroundStyle(p.registerSecondaryText.color)
-                label("N°")
-                ThemedField(placeholder: "", text: $entry.number).frame(width: 90)
-                label("Statut")
-                Picker("", selection: $entry.status) {
-                    Text("Non pointée").tag(TransactionStatus.none)
-                    Text("Pointée").tag(TransactionStatus.cleared)
-                    if wasReconciled { Text("Rapprochée").tag(TransactionStatus.reconciled) }
-                }
-                .labelsHidden().fixedSize()
-            }
-            GridRow {
-                label("Bénéficiaire")
-                PayeeField(text: $entry.payee) { payee in
-                    if entry.category.isEmpty, let c = payee.lastCategory { entry.category = c.path }
-                    focus = .debit
-                }
-                .gridCellColumns(3)
-                label("Catégorie")
-                CategoryField(text: $entry.category, excluding: account).gridCellColumns(3)
-            }
-            GridRow {
-                label("Débit")
-                ThemedField(placeholder: "0,00", text: $entry.debit, alignment: .trailing).frame(width: 110)
-                    .focused($focus, equals: .debit)
-                label("Crédit")
-                ThemedField(placeholder: "0,00", text: $entry.credit, alignment: .trailing).frame(width: 110)
-                label("Mémo")
-                ThemedField(placeholder: "", text: $entry.memo).gridCellColumns(3)
-            }
-            GridRow {
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                HStack {
-                    if let t = loaded {
-                        Button("Ventiler…") { if !dirty || save() { onEditSplits(t) } }.buttonStyle(ThemedButtonStyle())
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 14) {
+                amountCard
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                    GridRow {
+                        field("Bénéficiaire", "person.fill") {
+                            PayeeField(text: $entry.payee) { payee in
+                                if entry.category.isEmpty, let c = payee.lastCategory { entry.category = c.path }
+                                focus = .amount
+                            }
+                        }
+                        field("Date", "calendar") { dateControl }.frame(width: 300, alignment: .leading)
                     }
-                    Spacer()
-                    if dirty { Button("Annuler les modifications") { load(liveLoaded()) }.buttonStyle(ThemedButtonStyle()) }
-                    Button("Enregistrer") { save() }
-                        .buttonStyle(ThemedButtonStyle(prominent: true))
-                        .keyboardShortcut(.defaultAction)
+                    GridRow {
+                        field("Catégorie ou [Compte] pour un virement", "tag.fill") {
+                            CategoryField(text: $entry.category, excluding: account)
+                        }
+                        field("N° / chèque", "number") { ThemedField(placeholder: "facultatif", text: $entry.number).frame(width: 140) }
+                            .frame(width: 300, alignment: .leading)
+                    }
+                    GridRow {
+                        field("Mémo", "text.alignleft") { ThemedField(placeholder: "Note libre", text: $entry.memo) }
+                            .gridCellColumns(2)
+                    }
                 }
-                .gridCellColumns(7)
             }
+            footer
         }
         .font(theme.bodyFont)
         .disabled(locked)
     }
 
-    private func label(_ s: String) -> some View {
-        Text(s).font(theme.font(11)).foregroundStyle(theme.palette.registerSecondaryText.color)
+    /// Sens (Dépense / Revenu) et montant en grand, en couleur.
+    private var amountCard: some View {
+        let p = theme.palette
+        let color = (income ? p.credit : p.debit).color
+        return VStack(alignment: .leading, spacing: 8) {
+            KindToggle(income: Binding(get: { income }, set: { value in
+                income = value
+                entry.switchKind(toIncome: value)
+            }))
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(income ? "+" : "−").font(theme.font(22, weight: .semibold)).foregroundStyle(color)
+                TextField("", text: Binding(get: { entry.amountText(income: income) },
+                                            set: { entry.setAmount($0, income: income) }),
+                          prompt: Text("0,00").foregroundStyle(p.registerSecondaryText.color))
+                    .textFieldStyle(.plain)
+                    .font(theme.font(22, weight: .semibold)).monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(color)
+                    .focused($focus, equals: .amount)
+                Text("€").font(theme.font(16, weight: .medium)).foregroundStyle(p.registerSecondaryText.color)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .themedFieldBackground()
+            if let v = loaded?.valueDate {
+                Label("Valeur : \(Day.format(v))", systemImage: "clock")
+                    .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+            }
+        }
+        .padding(10)
+        .frame(width: 250)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(color.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(color.opacity(0.35)))
+    }
+
+    /// Date : champ, jour précédent / suivant, « Aujourd'hui ».
+    private var dateControl: some View {
+        HStack(spacing: 4) {
+            Button { shiftDate(-1) } label: { Image(systemName: "chevron.left") }
+                .buttonStyle(.borderless).help("Jour précédent")
+            DatePicker("", selection: $entry.date, displayedComponents: .date).labelsHidden().datePickerStyle(.field)
+            Button { shiftDate(1) } label: { Image(systemName: "chevron.right") }
+                .buttonStyle(.borderless).help("Jour suivant")
+            Button("Aujourd'hui") { entry.date = Day.normalize(Date()) }
+                .buttonStyle(ThemedButtonStyle()).controlSize(.small)
+        }
+        .fixedSize()
+    }
+
+    private func shiftDate(_ days: Int) {
+        entry.date = Day.calendar.date(byAdding: .day, value: days, to: entry.date) ?? entry.date
+    }
+
+    private var footer: some View {
+        let p = theme.palette
+        return HStack(spacing: 8) {
+            if let t = loaded {
+                Button { if !dirty || save() { onEditSplits(t) } } label: { Label("Ventiler…", systemImage: "square.split.2x1") }
+                    .buttonStyle(ThemedButtonStyle())
+                    .help("Répartir l'opération sur plusieurs catégories")
+            }
+            Spacer()
+            Text("↩ pour enregistrer").font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+            if dirty {
+                Button("Annuler les modifications") { load(liveLoaded()) }.buttonStyle(ThemedButtonStyle())
+            }
+            Button { save() } label: { Label(loaded == nil ? "Ajouter" : "Enregistrer", systemImage: "checkmark") }
+                .buttonStyle(ThemedButtonStyle(prominent: true))
+                .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    /// Champ avec son libellé (icône + texte) au-dessus.
+    private func field(_ title: String, _ symbol: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(title, systemImage: symbol)
+                .font(theme.font(10.5, weight: .medium))
+                .foregroundStyle(theme.palette.registerSecondaryText.color)
+                .labelStyle(.titleAndIcon)
+            content()
+        }
     }
 
     private func splitSummary(_ t: Transaction) -> some View {
@@ -246,6 +312,7 @@ struct TransactionInspector: View {
         loadedID = t?.uid
         guard let t else {
             entry = RegisterEntry.empty(date: entry.date)
+            income = false
             original = nil
             complex = false
             wasReconciled = false
@@ -255,6 +322,7 @@ struct TransactionInspector: View {
         if let e = RegisterEntry.from(t, context: context) {
             entry = e
             original = e
+            income = e.isIncome
             complex = false
         } else {
             original = nil
@@ -326,5 +394,62 @@ struct TransactionInspector: View {
             self.error = error.localizedDescription
             return false
         }
+    }
+}
+
+/// Choix Dépense / Revenu en deux pastilles colorées.
+private struct KindToggle: View {
+    @Binding var income: Bool
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 4) {
+            pill("Dépense", "arrow.up.right", selected: !income, color: theme.palette.debit.color) { income = false }
+            pill("Revenu", "arrow.down.left", selected: income, color: theme.palette.credit.color) { income = true }
+        }
+    }
+
+    private func pill(_ title: String, _ symbol: String, selected: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(theme.font(12, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .foregroundStyle(selected ? Color.white : theme.palette.registerSecondaryText.color)
+                .background(Capsule().fill(selected ? color : theme.palette.paper.color))
+                .overlay(Capsule().strokeBorder(selected ? color : theme.palette.fieldBorder.color))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Statut en pastilles : Non pointée, Pointée, Rapprochée (seulement pour une opération déjà rapprochée).
+private struct StatusPills: View {
+    @Binding var status: TransactionStatus
+    var showsReconciled: Bool
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 4) {
+            pill("Non pointée", "circle", .none)
+            pill("Pointée", "checkmark.circle.fill", .cleared)
+            if showsReconciled { pill("Rapprochée", "lock.fill", .reconciled) }
+        }
+    }
+
+    private func pill(_ title: String, _ symbol: String, _ value: TransactionStatus) -> some View {
+        let selected = status == value
+        let color = value == .none ? theme.palette.registerSecondaryText.color : theme.palette.credit.color
+        return Button { status = value } label: {
+            Label(title, systemImage: symbol)
+                .font(theme.font(11, weight: selected ? .semibold : .regular))
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .foregroundStyle(selected ? Color.white : theme.palette.registerSecondaryText.color)
+                .background(Capsule().fill(selected ? color : Color.clear))
+                .overlay(Capsule().strokeBorder(selected ? color : theme.palette.fieldBorder.color))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
