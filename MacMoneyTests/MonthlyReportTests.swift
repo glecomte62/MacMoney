@@ -44,11 +44,11 @@ final class MonthlyReportTests: XCTestCase {
         let container = try ModelContainer(for: Schema(SchemaModels.all), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         try Self.fixture(container.mainContext)
         let accounts = try container.mainContext.fetch(FetchDescriptor<Account>())
-        let roots = try container.mainContext.fetch(FetchDescriptor<MacMoney.Category>()).filter { $0.parent == nil }
+        let categories = try container.mainContext.fetch(FetchDescriptor<MacMoney.Category>())
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mm-pdf-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = dir.appendingPathComponent("MacMoney.store")
-        let url = try MonthlyReport.make(month: ReportMonth(year: 2026, month: 11), accounts: accounts, roots: roots,
+        let url = try MonthlyReport.make(month: ReportMonth(year: 2026, month: 11), accounts: accounts, categories: categories,
                                          theme: ResolvedTheme.make(.ledger, dark: false), storeURL: store, today: Day.make(2026, 12, 12))
         XCTAssertEqual(url.lastPathComponent, "Rapport 2026-11.pdf")
         XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, "Rapports")
@@ -58,6 +58,8 @@ final class MonthlyReportTests: XCTestCase {
         let text = doc.string ?? ""
         XCTAssertTrue(text.contains("Rapport de novembre 2026"), text.prefix(200).description)
         XCTAssertFalse(text.contains("Virement épargne"), "les virements entre comptes sont exclus")
+        XCTAssertTrue(text.contains("Revenus par catégorie"))
+        XCTAssertTrue(text.contains("Loyer"), "regroupement par sous-catégorie")
     }
 
     func testFolderFallsBackWithoutStore() {

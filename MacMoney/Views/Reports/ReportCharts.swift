@@ -1,8 +1,8 @@
 import Charts
 import SwiftUI
 
-/// Couleur de chaque catégorie principale dans les rapports : la sienne, sinon une teinte fixe attribuée dans
-/// l'ordre des catégories (stable d'une période à l'autre) ; « Autres » et « Sans catégorie » en gris.
+/// Couleur de chaque catégorie du rapport : la sienne, sinon une teinte fixe attribuée dans l'ordre donné des
+/// catégories (stable d'une période à l'autre) ; « Autres » et « Sans catégorie » en gris.
 struct ReportColors {
     static let light: [UInt32] = [0x257DE0, 0xF47230, 0x00B894, 0xF2A600, 0xEE7FAC, 0x008A17, 0x6A4CE2, 0xEC4647]
     static let dark: [UInt32] = [0x338CED, 0xE76624, 0x00A888, 0xD28E05, 0xE24D8B, 0x0AAC23, 0x9887EF, 0xEB6263]
@@ -12,7 +12,7 @@ struct ReportColors {
     init(roots: [Category], dark: Bool) {
         let fallback = dark ? Self.dark : Self.light
         var slot = 0
-        for c in roots.sorted(by: { ($0.order, $0.name) < ($1.order, $1.name) }) {
+        for c in roots where byName[c.name] == nil {
             if let own = c.displayColorHex { byName[c.name] = own } else { byName[c.name] = fallback[slot % fallback.count]; slot += 1 }
         }
         gray = dark ? 0x8A8A8A : 0xA8A8A8
@@ -30,6 +30,7 @@ struct ReportData {
     var previous: Reports.Totals?
     var average: Reports.Totals?
     var categories: [Reports.CategoryLine]
+    var incomes: [Reports.CategoryLine] = []
     var monthly: [Reports.MonthTotals]
     var wealth: [ReportSource.WealthPoint]
     var accounts: [ReportSource.AccountLine]
@@ -39,11 +40,15 @@ struct ReportData {
     var symbols: [String: String]
 
     var expenseTotal: Int { categories.reduce(0) { $0 + $1.amountCents } }
+    var incomeTotal: Int { incomes.reduce(0) { $0 + $1.amountCents } }
 
+    /// `categories` : toutes les catégories ; les lignes suivent `grouping`.
     @MainActor
-    static func make(accounts all: [Account], roots: [Category], months: [ReportMonth], dark: Bool, today: Date = Date()) -> ReportData {
+    static func make(accounts all: [Account], categories: [Category], grouping: ReportGrouping, months: [ReportMonth],
+                     dark: Bool, today: Date = Date()) -> ReportData {
         let accounts = ReportSource.accounts(all)
-        let entries = ReportSource.entries(accounts: accounts)
+        let entries = ReportSource.entries(accounts: accounts, grouping: grouping)
+        let lineCategories = ReportSource.lineCategories(categories, grouping: grouping)
         let first = months.first ?? ReportMonth(containing: today), last = months.last ?? first
         let trend = last.lastMonths(12)
         let single = months.count == 1
@@ -53,13 +58,14 @@ struct ReportData {
             previous: single ? Reports.totals(entries, months: [first.previous]) : nil,
             average: single ? Reports.average(entries, months: first.previous.lastMonths(12)) : nil,
             categories: Reports.expensesByCategory(entries, from: first.start, to: last.end),
+            incomes: Reports.incomesByCategory(entries, from: first.start, to: last.end),
             monthly: Reports.monthly(entries, months: single ? trend : months),
             wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today),
             accounts: ReportSource.accountLines(accounts, month: last),
             largest: Reports.largestExpenses(entries, from: first.start, to: last.end),
             payees: Reports.topPayees(entries, from: first.start, to: last.end),
-            colors: ReportColors(roots: roots, dark: dark),
-            symbols: Dictionary(roots.map { ($0.name, $0.displaySymbol) }, uniquingKeysWith: { a, _ in a }))
+            colors: ReportColors(roots: lineCategories, dark: dark),
+            symbols: Dictionary(lineCategories.map { ($0.name, $0.displaySymbol) }, uniquingKeysWith: { a, _ in a }))
     }
 }
 
@@ -182,6 +188,8 @@ private struct AngleSelection: ViewModifier {
 /// Tableau des catégories (sous-catégories dépliables à l'écran, toutes affichées dans le PDF).
 struct CategoryTable: View {
     var data: ReportData
+    /// Revenus au lieu des dépenses.
+    var income = false
     var expandAll = false
     var limit: Int?
     @State private var expanded: Set<String> = []
@@ -194,8 +202,9 @@ struct CategoryTable: View {
 
     var body: some View {
         let p = theme.palette
-        let total = max(data.expenseTotal, 1)
-        let lines = limit.map { Array(data.categories.prefix($0)) } ?? data.categories
+        let source = income ? data.incomes : data.categories
+        let total = max(income ? data.incomeTotal : data.expenseTotal, 1)
+        let lines = limit.map { Array(source.prefix($0)) } ?? source
         var rows: [Row] = []
         for (i, line) in lines.enumerated() {
             let open = expandAll || expanded.contains(line.name)
@@ -222,7 +231,10 @@ struct CategoryTable: View {
                     .font(.system(size: line.children.isEmpty || expandAll ? 5 : 9, weight: .semibold))
                     .foregroundStyle(p.registerSecondaryText.color).frame(width: 12)
                 CategoryIconView(symbol: data.symbols[line.name] ?? CategoryIcons.neutral, colorHex: data.colors.byName[line.name])
-                Text(line.name).fontWeight(.medium)
+                Text(line.name).fontWeight(.medium).lineLimit(1)
+                if let parent = line.parent {
+                    Text(parent).font(theme.font(9)).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)
+                }
             } else {
                 Spacer().frame(width: 40)
                 Text(line.name).foregroundStyle(p.registerSecondaryText.color)

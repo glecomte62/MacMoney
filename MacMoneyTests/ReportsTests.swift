@@ -35,6 +35,16 @@ final class ReportsTests: XCTestCase {
         XCTAssertEqual(t.net, 242_000)
     }
 
+    /// Reprise iCompta : un salaire dans une catégorie typée « dépense » doit compter en revenus.
+    func testPositiveCategoryCountsAsIncome() {
+        let entries = [e(2026, 3, 1, 250_000, "Salaire"), e(2026, 3, 2, -10_000, "Courses"), e(2026, 3, 3, 1_000, "Courses")]
+        let m = ReportMonth(year: 2026, month: 3)
+        XCTAssertEqual(Reports.totals(entries, months: [m]), Reports.Totals(income: 250_000, expense: 9_000))
+        XCTAssertEqual(Reports.incomesByCategory(entries, from: m.start, to: m.end).map(\.name), ["Salaire"])
+        XCTAssertEqual(Reports.expensesByCategory(entries, from: m.start, to: m.end).map(\.amountCents), [9_000])
+        XCTAssertTrue(Reports.largestExpenses(entries, from: m.start, to: m.end).allSatisfy { $0.root == "Courses" })
+    }
+
     func testMonthlyAndAverage() {
         let months = ReportMonth(year: 2026, month: 3).lastMonths(3)
         let entries = [e(2026, 1, 5, -3_000), e(2026, 3, 5, -1_000)]

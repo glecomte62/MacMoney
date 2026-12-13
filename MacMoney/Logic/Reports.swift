@@ -5,16 +5,35 @@ struct ReportEntry: Equatable {
     var date: Date
     /// Montant signé de la ventilation (négatif = sortie d'argent).
     var amountCents: Int
+    /// Type de la catégorie : `.income` force la ligne en revenus ; sinon le sens se décide sur la période
+    /// (une catégorie qui rapporte plus qu'elle ne coûte, comme un salaire mal typé, passe en revenus).
     var kind: CategoryKind
-    /// Catégorie principale (« Sans catégorie » si aucune) et sous-catégorie éventuelle (chemin sous la principale).
+    /// Catégorie du rapport (« Sans catégorie » si aucune) et détail éventuel (chemin sous elle).
     var root: String
     var sub: String?
     var payee: String
     var account: String
+    /// Catégorie principale quand la ligne est une sous-catégorie (regroupement par sous-catégorie).
+    var parent: String? = nil
 
-    /// Part de dépense : positive pour une dépense, négative pour un remboursement ; 0 pour un revenu.
-    var expenseCents: Int { kind == .expense ? -amountCents : 0 }
-    var incomeCents: Int { kind == .income ? amountCents : 0 }
+    /// Montant vu comme une dépense (positif = sortie) ou comme un revenu.
+    var expenseCents: Int { -amountCents }
+    var incomeCents: Int { amountCents }
+}
+
+/// Niveau de regroupement des rapports.
+enum ReportGrouping: String, CaseIterable, Identifiable {
+    /// Sous-catégories de premier niveau (Courses, Crédits…) ; une principale sans sous-catégorie reste telle quelle.
+    case sub
+    /// Catégories principales.
+    case main
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .sub: "Par sous-catégorie"
+        case .main: "Par catégorie principale"
+        }
+    }
 }
 
 /// Mois civil.
@@ -92,6 +111,7 @@ enum Reports {
         var name: String
         var amountCents: Int
         var children: [CategoryLine] = []
+        var parent: String? = nil
         var id: String { name }
     }
 
@@ -109,15 +129,28 @@ enum Reports {
     }
 
     static let uncategorized = "Sans catégorie"
+    static let uncategorizedIncome = "Revenus sans catégorie"
     static let others = "Autres"
     static let direct = "Sans sous-catégorie"
 
     static func inRange(_ e: ReportEntry, _ start: Date, _ end: Date) -> Bool { e.date >= start && e.date < end }
 
+    /// Catégories du rapport qui sont des revenus sur les opérations données : type « revenu », ou montant net positif.
+    static func incomeRoots(_ entries: [ReportEntry]) -> Set<String> {
+        var net: [String: Int] = [:]
+        var forced: Set<String> = []
+        for e in entries {
+            net[e.root, default: 0] += e.amountCents
+            if e.kind == .income { forced.insert(e.root) }
+        }
+        return forced.union(net.filter { $0.value > 0 }.map(\.key))
+    }
+
     static func totals(_ entries: [ReportEntry], from start: Date, to end: Date) -> Totals {
-        entries.filter { inRange($0, start, end) }.reduce(into: Totals()) {
-            $0.income += $1.incomeCents
-            $0.expense += $1.expenseCents
+        let items = entries.filter { inRange($0, start, end) }
+        let income = incomeRoots(items)
+        return items.reduce(into: Totals()) {
+            if income.contains($1.root) { $0.income += $1.incomeCents } else { $0.expense += $1.expenseCents }
         }
     }
 
@@ -138,21 +171,31 @@ enum Reports {
         return Totals(income: Int((Double(t.income) / n).rounded()), expense: Int((Double(t.expense) / n).rounded()))
     }
 
-    /// Dépenses par catégorie principale (montant net des remboursements ; seules les catégories en dépense
-    /// positive sont gardées), décroissantes ; sous-catégories détaillées quand il y en a.
+    /// Dépenses par catégorie (montant net des remboursements), décroissantes ; détail quand il y en a.
     static func expensesByCategory(_ entries: [ReportEntry], from start: Date, to end: Date) -> [CategoryLine] {
-        let expenses = entries.filter { $0.kind == .expense && inRange($0, start, end) }
-        let byRoot = Dictionary(grouping: expenses, by: \.root)
-        let lines: [CategoryLine] = byRoot.map { root, items in
-            let total = items.reduce(0) { $0 + $1.expenseCents }
+        breakdown(entries, from: start, to: end, income: false)
+    }
+
+    /// Revenus par catégorie (montant net), décroissants.
+    static func incomesByCategory(_ entries: [ReportEntry], from start: Date, to end: Date) -> [CategoryLine] {
+        breakdown(entries, from: start, to: end, income: true)
+    }
+
+    private static func breakdown(_ entries: [ReportEntry], from start: Date, to end: Date, income: Bool) -> [CategoryLine] {
+        let inPeriod = entries.filter { inRange($0, start, end) }
+        let incomeSet = incomeRoots(inPeriod)
+        let items = inPeriod.filter { incomeSet.contains($0.root) == income }
+        let value: (ReportEntry) -> Int = { income ? $0.incomeCents : $0.expenseCents }
+        let lines: [CategoryLine] = Dictionary(grouping: items, by: \.root).map { root, group in
+            let total = group.reduce(0) { $0 + value($1) }
             var children: [CategoryLine] = []
-            if items.contains(where: { $0.sub != nil }) {
-                children = Dictionary(grouping: items, by: { $0.sub ?? direct })
-                    .map { CategoryLine(name: $0.key, amountCents: $0.value.reduce(0) { $0 + $1.expenseCents }) }
+            if group.contains(where: { $0.sub != nil }) {
+                children = Dictionary(grouping: group, by: { $0.sub ?? direct })
+                    .map { CategoryLine(name: $0.key, amountCents: $0.value.reduce(0) { $0 + value($1) }) }
                     .filter { $0.amountCents != 0 }
                     .sorted(by: descending)
             }
-            return CategoryLine(name: root, amountCents: total, children: children)
+            return CategoryLine(name: root, amountCents: total, children: children, parent: group[0].parent)
         }
         return lines.filter { $0.amountCents > 0 }.sorted(by: descending)
     }
@@ -166,14 +209,18 @@ enum Reports {
     }
 
     static func largestExpenses(_ entries: [ReportEntry], from start: Date, to end: Date, limit: Int = 10) -> [ReportEntry] {
-        Array(entries.filter { inRange($0, start, end) && $0.expenseCents > 0 }
+        let inPeriod = entries.filter { inRange($0, start, end) }
+        let income = incomeRoots(inPeriod)
+        return Array(inPeriod.filter { $0.amountCents < 0 && !income.contains($0.root) }
             .sorted { $0.expenseCents != $1.expenseCents ? $0.expenseCents > $1.expenseCents : $0.date < $1.date }
             .prefix(limit))
     }
 
     /// Bénéficiaires auxquels on a le plus payé (dépenses nettes), regroupés sans casse ni accents.
     static func topPayees(_ entries: [ReportEntry], from start: Date, to end: Date, limit: Int = 8) -> [PayeeLine] {
-        let items = entries.filter { inRange($0, start, end) && $0.kind == .expense && !$0.payee.isEmpty }
+        let inPeriod = entries.filter { inRange($0, start, end) }
+        let income = incomeRoots(inPeriod)
+        let items = inPeriod.filter { !income.contains($0.root) && !$0.payee.isEmpty }
         let groups = Dictionary(grouping: items, by: { CategoryPath.key($0.payee) })
         return groups.values.map { g in
             PayeeLine(payee: g[0].payee, amountCents: g.reduce(0) { $0 + $1.expenseCents }, count: g.count)

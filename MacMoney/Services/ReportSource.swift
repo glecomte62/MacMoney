@@ -7,33 +7,48 @@ enum ReportSource {
     /// Comptes pris en compte : ceux inclus dans le total.
     static func accounts(_ all: [Account]) -> [Account] { all.filter(\.includedInTotal) }
 
-    static func entries(accounts: [Account]) -> [ReportEntry] {
+    static func entries(accounts: [Account], grouping: ReportGrouping = .main) -> [ReportEntry] {
         var result: [ReportEntry] = []
         for account in accounts {
             for t in account.transactions where !t.isPlanned {
                 for s in t.splits where s.transferAccount == nil {
                     // Virement non lié (sans compte en face) : opération d'un groupe de virement sans catégorie.
                     if t.transferGroupID != nil && s.category == nil { continue }
-                    result.append(entry(s, t, account))
+                    result.append(entry(s, t, account, grouping: grouping))
                 }
             }
         }
         return result
     }
 
-    static func entry(_ s: Split, _ t: Transaction, _ account: Account) -> ReportEntry {
+    static func entry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping = .main) -> ReportEntry {
         guard let c = s.category else {
-            return ReportEntry(date: t.date, amountCents: s.amountCents, kind: s.amountCents >= 0 ? .income : .expense,
-                               root: Reports.uncategorized, sub: nil, payee: t.payee, account: account.name)
+            let income = s.amountCents >= 0
+            return ReportEntry(date: t.date, amountCents: s.amountCents, kind: income ? .income : .expense,
+                               root: income ? Reports.uncategorizedIncome : Reports.uncategorized, sub: nil,
+                               payee: t.payee, account: account.name)
         }
         var chain: [Category] = [c]
         var p = c.parent
         var guardCount = 0
         while let current = p, guardCount < 30 { chain.insert(current, at: 0); p = current.parent; guardCount += 1 }
         let root = chain[0]
-        let sub = chain.count > 1 ? chain.dropFirst().map(\.name).joined(separator: " › ") : nil
-        return ReportEntry(date: t.date, amountCents: s.amountCents, kind: root.kind, root: root.name, sub: sub,
-                           payee: t.payee, account: account.name)
+        // Par sous-catégorie : la ligne est la sous-catégorie de premier niveau (ou la principale employée seule).
+        let level = grouping == .sub && chain.count > 1 ? 1 : 0
+        let line = chain[level]
+        let sub = chain.count > level + 1 ? chain.dropFirst(level + 1).map(\.name).joined(separator: " › ") : nil
+        let kind: CategoryKind = chain.contains { $0.kind == .income } ? .income : .expense
+        return ReportEntry(date: t.date, amountCents: s.amountCents, kind: kind, root: line.name, sub: sub,
+                           payee: t.payee, account: account.name, parent: level == 1 ? root.name : nil)
+    }
+
+    /// Catégories qui forment les lignes du rapport selon le regroupement (couleurs et icônes).
+    static func lineCategories(_ all: [Category], grouping: ReportGrouping) -> [Category] {
+        let roots = all.filter { $0.parent == nil }
+        guard grouping == .sub else { return roots }
+        return roots.sorted { ($0.order, $0.name) < ($1.order, $1.name) }.flatMap { r in
+            r.children.isEmpty ? [r] : r.children.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
+        }
     }
 
     /// Solde du compte au début du jour `date` (opérations antérieures, prévues exclues) ; prêt avec tableau :

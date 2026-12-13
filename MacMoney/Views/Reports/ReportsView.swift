@@ -9,15 +9,16 @@ struct ReportsView: View {
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(sort: \Category.name) private var categories: [Category]
     @AppStorage("reports.period") private var periodRaw = ReportPeriod.thisMonth.rawValue
+    @AppStorage("reports.grouping") private var groupingRaw = ReportGrouping.sub.rawValue
     @State private var showPDF = false
 
     private var period: ReportPeriod { ReportPeriod(rawValue: periodRaw) ?? .thisMonth }
-    private var roots: [Category] { categories.filter { $0.parent == nil } }
+    private var grouping: ReportGrouping { ReportGrouping(rawValue: groupingRaw) ?? .sub }
 
     var body: some View {
         let p = theme.palette
         let months = period.months()
-        let data = ReportData.make(accounts: accounts, roots: roots, months: months, dark: theme.isDark)
+        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: months, dark: theme.isDark)
         let single = months.count == 1
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -28,6 +29,10 @@ struct ReportsView: View {
                         ForEach(ReportPeriod.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                     .labelsHidden().frame(width: 170)
+                    Picker("Regroupement", selection: $groupingRaw) {
+                        ForEach(ReportGrouping.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .labelsHidden().frame(width: 200)
                     Button("Rapport PDF du mois…") { showPDF = true }
                         .buttonStyle(ThemedButtonStyle(prominent: true))
                 }
@@ -38,9 +43,16 @@ struct ReportsView: View {
                     } else {
                         CategoryDonut(data: data)
                         Divider()
-                        Text("Cliquez une catégorie pour voir ses sous-catégories.")
+                        Text("Cliquez une catégorie pour voir son détail.")
                             .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
                         CategoryTable(data: data)
+                    }
+                }
+                ReportCard(title: "Revenus par catégorie") {
+                    if data.incomes.isEmpty {
+                        Text("Aucun revenu sur la période.").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                    } else {
+                        CategoryTable(data: data, income: true)
                     }
                 }
                 HStack(alignment: .top, spacing: 12) {
@@ -64,7 +76,7 @@ struct ReportsView: View {
         }
         .themedSurface(.window)
         .navigationTitle("Rapports")
-        .sheet(isPresented: $showPDF) { MonthlyReportSheet(storeURL: storeURL) }
+        .sheet(isPresented: $showPDF) { MonthlyReportSheet(storeURL: storeURL, grouping: grouping) }
     }
 
     private func title(_ months: [ReportMonth]) -> String {

@@ -25,8 +25,13 @@ enum MonthlyReport {
                 }
                 ReportCard(title: "Revenus et dépenses, 12 derniers mois") { MonthlyBars(data: data, interactive: false).frame(height: 210) }
             }),
-            AnyView(ReportCard(title: "Détail des dépenses par catégorie") {
-                if data.categories.isEmpty { Text("Aucune dépense ce mois-ci.") } else { CategoryTable(data: data, expandAll: true, maxRows: 40) }
+            AnyView(VStack(alignment: .leading, spacing: 12) {
+                ReportCard(title: "Revenus par catégorie") {
+                    if data.incomes.isEmpty { Text("Aucun revenu ce mois-ci.") } else { CategoryTable(data: data, income: true, maxRows: 6) }
+                }
+                ReportCard(title: "Détail des dépenses par catégorie") {
+                    if data.categories.isEmpty { Text("Aucune dépense ce mois-ci.") } else { CategoryTable(data: data, expandAll: true, maxRows: 32) }
+                }
             }),
             AnyView(VStack(alignment: .leading, spacing: 12) {
                 ReportCard(title: "Soldes des comptes, début et fin de \(month.label)") { AccountBalancesTable(data: data) }
@@ -61,9 +66,9 @@ enum MonthlyReport {
     }
 
     /// Crée le PDF du mois et renvoie son adresse.
-    static func make(month: ReportMonth, accounts: [Account], roots: [Category], theme: ResolvedTheme, storeURL: URL?,
-                     today: Date = Date()) throws -> URL {
-        let data = ReportData.make(accounts: accounts, roots: roots, months: [month], dark: false, today: today)
+    static func make(month: ReportMonth, accounts: [Account], categories: [Category], grouping: ReportGrouping = .sub,
+                     theme: ResolvedTheme, storeURL: URL?, today: Date = Date()) throws -> URL {
+        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: [month], dark: false, today: today)
         let url = folder(storeURL: storeURL).appendingPathComponent(fileName(month))
         try write(pages(data, month: month, theme: theme, generated: today), title: "Rapport de \(month.label)", to: url)
         return url
@@ -107,6 +112,7 @@ struct ReportPage<Content: View>: View {
 /// Choix du mois puis création du PDF, ouvert dans Aperçu.
 struct MonthlyReportSheet: View {
     var storeURL: URL?
+    var grouping: ReportGrouping = .sub
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @Environment(AppPreferences.self) private var prefs
@@ -147,7 +153,7 @@ struct MonthlyReportSheet: View {
         let light = ResolvedTheme.make(theme.id, dark: false, accent: prefs.accentHex(for: theme.id),
                                        density: theme.density, alternatingRows: theme.alternatingRows)
         do {
-            let url = try MonthlyReport.make(month: month, accounts: accounts, roots: categories.filter { $0.parent == nil },
+            let url = try MonthlyReport.make(month: month, accounts: accounts, categories: categories, grouping: grouping,
                                              theme: light, storeURL: storeURL)
             NSWorkspace.shared.open(url)
             dismiss()

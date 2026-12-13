@@ -37,7 +37,25 @@ final class ReportSourceTests: XCTestCase {
         XCTAssertEqual(entries.first { $0.payee == "Employeur fictif" }?.incomeCents, 200_000)
         let divers = entries.filter { $0.payee == "Divers" }
         XCTAssertEqual(divers.map(\.kind).sorted { $0.rawValue < $1.rawValue }, [.expense, .income])
-        XCTAssertTrue(divers.allSatisfy { $0.root == Reports.uncategorized })
+        XCTAssertEqual(Set(divers.map(\.root)), [Reports.uncategorized, Reports.uncategorizedIncome])
+    }
+
+    func testGroupingBySubcategory() throws {
+        let a = Account(name: "Courant fictif", kind: .checking, group: nil, order: 0); ctx.insert(a)
+        let vie = MacMoney.Category(name: "Reste à vivre"); ctx.insert(vie)
+        let courses = MacMoney.Category(name: "Courses", parent: vie); ctx.insert(courses)
+        let bio = MacMoney.Category(name: "Bio", parent: courses); ctx.insert(bio)
+        let paie = MacMoney.Category(name: "Paie"); ctx.insert(paie)
+        _ = tx(a, Day.make(2026, 3, 1), "Épicerie fictive", [(-4_000, bio)])
+        _ = tx(a, Day.make(2026, 3, 2), "Employeur fictif", [(300_000, paie)])
+        try ctx.save()
+        let entries = ReportSource.entries(accounts: [a], grouping: .sub)
+        let e = try XCTUnwrap(entries.first { $0.payee == "Épicerie fictive" })
+        XCTAssertEqual(e.root, "Courses"); XCTAssertEqual(e.sub, "Bio"); XCTAssertEqual(e.parent, "Reste à vivre")
+        XCTAssertEqual(entries.first { $0.payee == "Employeur fictif" }?.root, "Paie")
+        let lines = ReportSource.lineCategories([vie, courses, bio, paie], grouping: .sub).map(\.name)
+        XCTAssertEqual(Set(lines), ["Courses", "Paie"])
+        XCTAssertEqual(ReportSource.entries(accounts: [a]).first { $0.payee == "Épicerie fictive" }?.root, "Reste à vivre")
     }
 
     func testBalancesAndWealth() throws {

@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.13 — décembre 2026 — Rapports : dépenses et revenus par catégorie
+
+- regroupement « Par sous-catégorie » (par défaut) : Courses, Crédits, Assurances… au lieu des seules catégories
+  principales ; « Par catégorie principale » reste au choix ;
+- une catégorie qui rapporte plus qu'elle ne coûte sur la période compte en revenus (salaire repris d'iCompta
+  typé « dépense » : les revenus restaient à 0 et le salaire était déduit des dépenses) ;
+- nouvel encadré « Revenus par catégorie », aussi dans le PDF ; opérations sans catégorie séparées en revenus et dépenses.
+
 ## 2.12.3 — décembre 2026 — Banques : dernière réception affichée
 
 - sous chaque compte relié, « Dernière réception » rappelle ce que la banque a envoyé à la dernière synchronisation
