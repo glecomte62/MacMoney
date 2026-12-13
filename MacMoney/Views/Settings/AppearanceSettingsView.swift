@@ -27,13 +27,19 @@ struct AppearanceSettingsView: View {
                 } minimumValueLabel: { Text("A").font(.system(size: 10)) } maximumValueLabel: { Text("A").font(.system(size: 16)) }
                 Toggle("Lignes alternées dans le registre", isOn: $prefs.alternatingRows)
                 Toggle("Soldes dans la barre latérale", isOn: $prefs.showSidebarBalances)
+                Picker("Comptes", selection: $prefs.sidebarBalance) {
+                    ForEach(SidebarBalance.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+                .disabled(!prefs.showSidebarBalances)
+                .help("Solde validé : solde initial et opérations pointées ou rapprochées seulement")
                 Toggle("Afficher les comptes cachés", isOn: $prefs.showHiddenAccounts)
                 Toggle("Fiche de l'opération sous le registre", isOn: $prefs.inspectorVisible)
             }
             .formStyle(.grouped)
             .tabItem { Label("Apparence", systemImage: "paintpalette") }
         }
-        .frame(width: 520, height: 420)
+        .frame(width: 540, height: 500)
     }
 
     private var accentBinding: Binding<Color> {

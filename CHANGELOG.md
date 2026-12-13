@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.18 — décembre 2026 — Solde validé (option d'iCompta)
+
+- Réglages (⌘,) › Apparence › Comptes : « Afficher le solde », « Afficher le solde validé » ou « Afficher le
+  solde et le solde validé » dans la barre latérale, comme dans iCompta ;
+- solde validé = solde initial + opérations pointées ou rapprochées (quelle que soit leur date, échéances non
+  validées exclues) ; en mode « solde validé », les totaux des groupes et « Tous les comptes » le suivent.
+
 ## 2.17 — décembre 2026 — Copier, coller, dupliquer une opération
 
 - registre : ⌘C / ⌘V (menu Édition) copient et collent l'opération sélectionnée quand le registre a le focus ;

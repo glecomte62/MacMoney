@@ -10,6 +10,7 @@ final class DataCache {
     /// Lu par chaque accès : les vues qui s'en servent sont redessinées quand le cache est vidé.
     private(set) var generation = 0
     @ObservationIgnored private var balances: [PersistentIdentifier: Int] = [:]
+    @ObservationIgnored private var clearedBalances: [PersistentIdentifier: Int] = [:]
     @ObservationIgnored private var memo: [String: Any] = [:]
     @ObservationIgnored private var day = Day.normalize(Date())
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -27,6 +28,7 @@ final class DataCache {
 
     func invalidate() {
         balances.removeAll()
+        clearedBalances.removeAll()
         memo.removeAll()
         generation += 1
     }
@@ -38,6 +40,16 @@ final class DataCache {
         if let v = balances[account.persistentModelID] { return v }
         let v = AccountBalance.current(account, today: day)
         balances[account.persistentModelID] = v
+        return v
+    }
+
+    /// Solde validé du compte (voir `AccountBalance.cleared`).
+    func clearedBalance(_ account: Account) -> Int {
+        _ = generation
+        rollDay()
+        if let v = clearedBalances[account.persistentModelID] { return v }
+        let v = AccountBalance.cleared(account, today: day)
+        clearedBalances[account.persistentModelID] = v
         return v
     }
 
@@ -53,6 +65,6 @@ final class DataCache {
 
     private func rollDay() {
         let today = Day.normalize(Date())
-        if today != day { balances.removeAll(); memo.removeAll(); day = today }
+        if today != day { balances.removeAll(); clearedBalances.removeAll(); memo.removeAll(); day = today }
     }
 }

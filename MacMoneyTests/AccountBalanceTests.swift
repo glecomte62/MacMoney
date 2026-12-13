@@ -72,4 +72,25 @@ final class AccountBalanceTests: XCTestCase {
         ctx.insert(LoanTerms(account: a, parameters: terms))
         XCTAssertEqual(AccountBalance.remainingPrincipal(a, today: Day.make(2027, 2, 20)), 100_996)
     }
+
+    func testClearedBalanceCountsOnlyClearedOrReconciled() {
+        let a = Account(name: "Courant fictif", kind: .checking); ctx.insert(a)
+        a.openingBalanceCents = 10_000
+        addTransaction(a, -2_500, Day.make(2027, 1, 10))                        // non pointée
+        addTransaction(a, -1_000, Day.make(2027, 1, 11)); a.transactions.last?.status = .cleared
+        addTransaction(a, -500, Day.make(2027, 3, 1)); a.transactions.last?.status = .reconciled   // future, comptée
+        addTransaction(a, -300, Day.make(2027, 1, 12))
+        a.transactions.last?.status = .cleared; a.transactions.last?.isPlanned = true            // échéance : jamais
+        XCTAssertEqual(AccountBalance.cleared(a, today: Day.make(2027, 2, 1)), 8_500)
+        XCTAssertEqual(AccountBalance.current(a, today: Day.make(2027, 2, 1)), 6_500)
+    }
+
+    func testSidebarBalancePreferenceIsKept() {
+        let suite = "mm-sidebar-\(UUID().uuidString)"
+        let prefs = AppPreferences(defaults: UserDefaults(suiteName: suite)!)
+        XCTAssertEqual(prefs.sidebarBalance, .balance)
+        prefs.sidebarBalance = .both
+        XCTAssertEqual(AppPreferences(defaults: UserDefaults(suiteName: suite)!).sidebarBalance, .both)
+        UserDefaults().removePersistentDomain(forName: suite)
+    }
 }

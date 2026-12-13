@@ -32,6 +32,15 @@ final class RegisterPreviewExportTests: XCTestCase {
         var rows = model.rows.sorted { $0.order > $1.order }
         for i in rows.indices { rows[i].stripe = i % 2 == 1 }
         let prefs = AppPreferences(defaults: UserDefaults(suiteName: "mm-preview-\(UUID().uuidString)")!)
+        a.transactions.prefix(5).forEach { $0.status = .cleared }
+        try ctx.save()
+        prefs.sidebarBalance = .both
+        let sidebar = SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {})
+            .environment(prefs).environment(DataCache(observe: false)).environment(\.theme, ResolvedTheme.make(.ledger, dark: false))
+            .modelContainer(container)
+        let srep = try XCTUnwrap(ThemedComponentsTests.render(sidebar, size: CGSize(width: 320, height: 420)))
+        try XCTUnwrap(srep.representation(using: .png, properties: [:]))
+            .write(to: URL(fileURLWithPath: out).appendingPathComponent("barre-laterale.png"))
         for (name, dark) in [("clair", false), ("sombre", true)] {
             let theme = ResolvedTheme.make(.ledger, dark: dark)
             let view = VStack(spacing: 0) {

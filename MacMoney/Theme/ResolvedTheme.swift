@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// Solde des comptes dans la barre latérale (option « Comptes » d'iCompta).
+enum SidebarBalance: String, CaseIterable, Identifiable {
+    case balance, cleared, both
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .balance: "Afficher le solde"
+        case .cleared: "Afficher le solde validé"
+        case .both: "Afficher le solde et le solde validé"
+        }
+    }
+}
+
 enum Density: String, CaseIterable, Identifiable {
     case compact, normal, comfortable
     var id: String { rawValue }

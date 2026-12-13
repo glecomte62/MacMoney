@@ -35,6 +35,7 @@ final class AppPreferences {
         static let alternatingRows = "alternatingRows", showSidebarBalances = "showSidebarBalances"
         static let showHiddenAccounts = "showHiddenAccounts", collapsedGroups = "collapsedGroups"
         static let inspectorVisible = "inspectorVisible", inspectorHeight = "inspectorHeight"
+        static let sidebarBalance = "sidebarBalance"
         static let showPlannedInRegister = "showPlannedInRegister", homeHiddenGroups = "homeHiddenGroups"
         static func accent(_ t: ThemeID) -> String { "accent.\(t.rawValue)" }
         static func columns(_ account: String) -> String { "columns.\(account)" }
@@ -49,6 +50,8 @@ final class AppPreferences {
     var textScale: Double { didSet { defaults.set(textScale, forKey: Key.textScale) } }
     var alternatingRows: Bool { didSet { defaults.set(alternatingRows, forKey: Key.alternatingRows) } }
     var showSidebarBalances: Bool { didSet { defaults.set(showSidebarBalances, forKey: Key.showSidebarBalances) } }
+    /// Solde, solde validé (opérations pointées) ou les deux, dans la barre latérale.
+    var sidebarBalance: SidebarBalance { didSet { defaults.set(sidebarBalance.rawValue, forKey: Key.sidebarBalance) } }
     var showHiddenAccounts: Bool { didSet { defaults.set(showHiddenAccounts, forKey: Key.showHiddenAccounts) } }
     /// Titres des groupes repliés dans la barre latérale.
     var collapsedGroups: Set<String> { didSet { defaults.set(Array(collapsedGroups).sorted(), forKey: Key.collapsedGroups) } }
@@ -96,6 +99,7 @@ final class AppPreferences {
         alternatingRows = bool(Key.alternatingRows, true)
         showSidebarBalances = bool(Key.showSidebarBalances, true)
         showHiddenAccounts = bool(Key.showHiddenAccounts, false)
+        sidebarBalance = defaults.string(forKey: Key.sidebarBalance).flatMap(SidebarBalance.init(rawValue:)) ?? .balance
         collapsedGroups = Set(defaults.stringArray(forKey: Key.collapsedGroups) ?? [])
         inspectorVisible = bool(Key.inspectorVisible, true)
         showPlannedInRegister = bool(Key.showPlannedInRegister, false)

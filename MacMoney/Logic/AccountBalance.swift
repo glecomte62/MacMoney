@@ -9,6 +9,13 @@ enum AccountBalance {
         return account.openingBalanceCents + account.transactions.reduce(0) { !$1.isPlanned && $1.date <= limit ? $0 + $1.amountCents : $0 }
     }
 
+    /// Solde validé (comme iCompta) : solde initial + opérations pointées ou rapprochées, quelle que soit leur date.
+    /// Prêt avec tableau : − capital restant dû, comme le solde.
+    static func cleared(_ account: Account, today: Date = Date()) -> Int {
+        if let remaining = remainingPrincipal(account, today: today) { return -remaining }
+        return account.openingBalanceCents + account.transactions.reduce(0) { !$1.isPlanned && $1.status != .none ? $0 + $1.amountCents : $0 }
+    }
+
     /// Capital restant dû selon le tableau ; nil si le compte n'a pas de tableau utilisable.
     static func remainingPrincipal(_ account: Account, today: Date = Date()) -> Int? {
         guard account.hasLoanSchedule, let p = account.loanTerms?.parameters else { return nil }

@@ -28,7 +28,7 @@ struct SidebarView: View {
                 ForEach(Destination.navigation, id: \.self) { d in navRow(d) }
                 Divider().overlay(p.sidebarSecondaryText.color.opacity(0.4)).padding(.vertical, 6)
                 ForEach(SidebarModel.sections(accounts: accounts, groups: groups, showHidden: prefs.showHiddenAccounts,
-                                                  balance: cache.balance)) { section in
+                                                  balance: totalBalance)) { section in
                     sectionView(section)
                 }
                 if let error { Text(error).font(theme.font(11)).foregroundStyle(p.debit.color).padding(6) }
@@ -40,7 +40,7 @@ struct SidebarView: View {
                 HStack {
                     Text("Tous les comptes").font(theme.font(12, weight: .semibold)).foregroundStyle(p.sidebarText.color)
                     Spacer()
-                    totalBadge(SidebarModel.grandTotal(accounts: accounts, balance: cache.balance))
+                    totalBadge(SidebarModel.grandTotal(accounts: accounts, balance: totalBalance))
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(p.sidebarBottom.color)
@@ -129,7 +129,6 @@ struct SidebarView: View {
     private func accountRow(_ a: Account, group: AccountGroup?, list: [Account]) -> some View {
         let p = theme.palette
         let selected = destination == .account(a.key)
-        let balance = prefs.showSidebarBalances ? cache.balance(a) : 0
         return Button { destination = .account(a.key) } label: {
             HStack(spacing: 7) {
                 Circle().fill(a.displayColorHex.color).frame(width: 9, height: 9)
@@ -143,8 +142,20 @@ struct SidebarView: View {
                         .accessibilityLabel("\(a.pendingCount) à valider")
                 }
                 if prefs.showSidebarBalances {
-                    Text(Money.format(balance)).monospacedDigit()
-                        .foregroundStyle((selected ? p.sidebarSelectionText : (balance < 0 ? p.sidebarNegative : p.sidebarSecondaryText)).color)
+                    switch prefs.sidebarBalance {
+                    case .balance: amount(cache.balance(a), selected: selected)
+                    case .cleared: amount(cache.clearedBalance(a), selected: selected)
+                    case .both:
+                        VStack(alignment: .trailing, spacing: 0) {
+                            amount(cache.balance(a), selected: selected)
+                            HStack(spacing: 2) {
+                                Image(systemName: "checkmark").font(.system(size: 7, weight: .bold))
+                                amount(cache.clearedBalance(a), selected: selected)
+                            }
+                            .font(theme.font(10))
+                            .help("Solde validé (opérations pointées)")
+                        }
+                    }
                 }
             }
             .font(theme.font(12, weight: selected ? .semibold : .regular))
@@ -220,6 +231,17 @@ struct SidebarView: View {
     }
 
     /// Pastille du total : verte si positif ou nul, rouge si négatif (comme iCompta), chiffres lisibles sur les deux.
+    /// Solde utilisé pour les totaux des groupes et « Tous les comptes » : le validé s'il est seul affiché.
+    private func totalBalance(_ a: Account) -> Int {
+        prefs.sidebarBalance == .cleared ? cache.clearedBalance(a) : cache.balance(a)
+    }
+
+    private func amount(_ cents: Int, selected: Bool) -> some View {
+        let p = theme.palette
+        return Text(Money.format(cents)).monospacedDigit()
+            .foregroundStyle((selected ? p.sidebarSelectionText : (cents < 0 ? p.sidebarNegative : p.sidebarSecondaryText)).color)
+    }
+
     private func totalBadge(_ cents: Int) -> some View {
         Text(Money.format(cents, currency: true))
             .font(theme.font(10.5, weight: .bold)).monospacedDigit()
