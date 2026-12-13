@@ -40,6 +40,12 @@ final class LedgerTests: XCTestCase {
         let s = Ledger.summary(opening: 200000, entries: list, today: Day.make(2026, 12, 6))
         XCTAssertEqual(s.today, 426980)          // prévue passée non validée : hors du solde du jour
         XCTAssertEqual(s.final, 420980)          // mais dans le solde final projeté
+        XCTAssertEqual(s.unclearedCount, 2)      // et pas « à pointer »
+        let planned = list.last!.id
+        let real = Ledger.runningBalances(opening: 200000, entries: list, includePlanned: false)
+        XCTAssertEqual(real[c], 426980)          // l'échéance du 4 ne pèse pas sur le cumul réel
+        XCTAssertEqual(real[planned], 436580)
+        XCTAssertEqual(Ledger.runningBalances(opening: 200000, entries: list)[c], 421980)
     }
 
     func testEmpty() {

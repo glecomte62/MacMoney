@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.9.4 — décembre 2026 — Registre : plus récentes d'abord, échéances masquées
+
+- registre trié par défaut des opérations **les plus récentes aux plus anciennes** (clic sur « Date » pour inverser) ;
+- **échéances masquées** par défaut ; case **Échéances (n)** dans la barre du bas pour les afficher (choix
+  mémorisé) ; colonne Solde : solde réel quand elles sont masquées, projection quand elles sont affichées ;
+- bandeau quand des échéances sont **arrivées** sans être validées : **Afficher**, **Tout valider** ;
+  clic droit sur une échéance : **Valider l'échéance** ou **Supprimer l'échéance…** ;
+- les échéances ne comptent plus dans « à pointer ».
+
 ## 2.9.3 — décembre 2026 — Soldes comme iCompta, totaux par groupe
 
 - les **opérations prévues** non validées (échéances) ne comptent plus dans le solde du compte ni dans

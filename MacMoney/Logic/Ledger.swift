@@ -23,11 +23,13 @@ enum Ledger {
         entries.sorted { ($0.date, $0.sortIndex, $0.id.uuidString) < ($1.date, $1.sortIndex, $1.id.uuidString) }
     }
 
-    static func runningBalances(opening: Int, entries: [Entry]) -> [UUID: Int] {
+    /// Solde après chaque ligne. Sans `includePlanned`, les opérations prévues ne s'ajoutent pas au cumul (leur
+    /// ligne montre le solde réel à cette date) : c'est le solde affiché quand les échéances sont masquées.
+    static func runningBalances(opening: Int, entries: [Entry], includePlanned: Bool = true) -> [UUID: Int] {
         var balance = opening
         var result: [UUID: Int] = [:]
         for e in sorted(entries) {
-            balance += e.amountCents
+            if includePlanned || !e.isPlanned { balance += e.amountCents }
             result[e.id] = balance
         }
         return result
@@ -39,6 +41,7 @@ enum Ledger {
         for e in entries {
             s.final += e.amountCents
             if e.date <= limit && !e.isPlanned { s.today += e.amountCents }
+            if e.isPlanned { continue }  // une échéance non validée ne se pointe pas
             if e.status == .none { s.unclearedCount += 1 } else { s.cleared += e.amountCents }
         }
         return s

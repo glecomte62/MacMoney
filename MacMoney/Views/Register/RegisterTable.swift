@@ -9,6 +9,7 @@ struct RegisterTable: View {
     @Binding var customization: TableColumnCustomization<RegisterRowData>
     var onToggleCleared: (UUID) -> Void
     var onDelete: (UUID) -> Void
+    var onValidate: (UUID) -> Void = { _ in }
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -61,9 +62,15 @@ struct RegisterTable: View {
         .background(PaperBackground())
         .contextMenu(forSelectionType: UUID.self) { ids in
             if let id = ids.first {
-                Button("Pointer / dépointer") { onToggleCleared(id) }
-                Divider()
-                Button("Supprimer…", role: .destructive) { onDelete(id) }
+                if rows.first(where: { $0.id == id })?.isPlanned == true {
+                    Button("Valider l'échéance") { onValidate(id) }
+                    Divider()
+                    Button("Supprimer l'échéance…", role: .destructive) { onDelete(id) }
+                } else {
+                    Button("Pointer / dépointer") { onToggleCleared(id) }
+                    Divider()
+                    Button("Supprimer…", role: .destructive) { onDelete(id) }
+                }
             }
         }
     }

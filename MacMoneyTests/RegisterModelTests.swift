@@ -97,4 +97,17 @@ final class RegisterCategoryIconTests: XCTestCase {
         model.reload(account: a, context: ctx)
         XCTAssertEqual(model.rows.first { $0.id == simple.uid }?.categorySymbol, "fuelpump.fill")
     }
+
+    func testPlannedHiddenUnlessShownAndArrivedOnly() {
+        func row(_ day: Int, planned: Bool) -> RegisterRowData {
+            RegisterRowData(id: UUID(), date: Day.make(2026, 12, day), number: "", payee: "Fictif", category: "", memo: "",
+                            amountCents: -100, status: .none, balanceCents: 0, isPlanned: planned)
+        }
+        let rows = [row(1, planned: false), row(5, planned: true), row(20, planned: true)]
+        XCTAssertEqual(RegisterModel.filter(rows, query: "", showPlanned: false).count, 1)
+        XCTAssertEqual(RegisterModel.filter(rows, query: "", showPlanned: true).count, 3)
+        var p = row(7, planned: true); p.balanceCents = 10; p.projectedBalanceCents = 99
+        XCTAssertEqual(RegisterModel.filter([p], query: "", showPlanned: true).first?.balanceCents, 99)
+        XCTAssertEqual(RegisterModel.arrivedPlanned(rows, today: Day.make(2026, 12, 13)).map(\.date), [Day.make(2026, 12, 5)])
+    }
 }

@@ -23,6 +23,7 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertTrue(p.alternatingRows)
         XCTAssertTrue(p.showSidebarBalances)
         XCTAssertFalse(p.showHiddenAccounts)
+        XCTAssertFalse(p.showPlannedInRegister)
         XCTAssertTrue(p.inspectorVisible)
         XCTAssertEqual(p.inspectorHeight, AppPreferences.defaultInspectorHeight)
         XCTAssertNil(p.accentHex(for: .ledger))

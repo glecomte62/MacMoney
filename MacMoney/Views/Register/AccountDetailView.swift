@@ -9,7 +9,8 @@ struct AccountDetailView: View {
     @Environment(AppPreferences.self) private var prefs
     @State private var model = RegisterModel()
     @State private var selection: UUID?
-    @State private var sortOrder = [KeyPathComparator(\RegisterRowData.order)]
+    /// Les plus récentes en premier par défaut.
+    @State private var sortOrder = [KeyPathComparator(\RegisterRowData.order, order: .reverse)]
     @State private var search = ""
     @State private var customization = TableColumnCustomization<RegisterRowData>()
     @State private var editingSplits: Transaction?
@@ -60,8 +61,9 @@ struct AccountDetailView: View {
         let s = model.summary
         return VStack(spacing: 0) {
             InboxSection(account: account, onChanged: reload)
+            plannedBanner
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
-                          onToggleCleared: toggle, onDelete: askDelete)
+                          onToggleCleared: toggle, onDelete: askDelete, onValidate: validate)
                 .overlay {
                     if model.rows.isEmpty && account.pendingCount == 0 {
                         EmptyStateView(title: "Aucune opération",
@@ -87,6 +89,10 @@ struct AccountDetailView: View {
                 "Aujourd'hui : \(Money.format(s.today, currency: true))",
                 "Solde final : \(Money.format(s.final, currency: true))",
             ] + loanCells, trailing: AnyView(HStack {
+                Toggle("Échéances (\(plannedCount))", isOn: Binding(get: { prefs.showPlannedInRegister },
+                                                                    set: { prefs.showPlannedInRegister = $0 }))
+                    .toggleStyle(.checkbox)
+                    .help("Afficher les opérations prévues (échéances non encore validées)")
                 Button(prefs.inspectorVisible ? "Masquer la fiche" : "Afficher la fiche") { prefs.inspectorVisible.toggle() }
                     .buttonStyle(ThemedButtonStyle())
                 Button("Rapprocher…", action: startReconcile).buttonStyle(ThemedButtonStyle())
@@ -105,6 +111,7 @@ struct AccountDetailView: View {
         }
         .onChange(of: search) { updateVisibleRows() }
         .onChange(of: sortOrder) { updateVisibleRows() }
+        .onChange(of: prefs.showPlannedInRegister) { updateVisibleRows() }
         .onChange(of: customization) { prefs.setColumnCustomization(customization, forAccount: account.key) }
         .onChange(of: account.transactions.count) { reload() }
         // ⌘Z / ⇧⌘Z : le registre est un instantané, relu après chaque annulation ou rétablissement.
@@ -133,6 +140,33 @@ struct AccountDetailView: View {
         .alert("Erreur", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(errorMessage ?? "") }
+    }
+
+    private var plannedCount: Int { model.rows.filter(\.isPlanned).count }
+
+    /// Échéances arrivées à date et non validées : signalées même quand les échéances sont masquées.
+    @ViewBuilder private var plannedBanner: some View {
+        let arrived = RegisterModel.arrivedPlanned(model.rows)
+        if !arrived.isEmpty {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar.badge.exclamationmark").foregroundStyle(Color(red: 0.85, green: 0.55, blue: 0.10))
+                Text("\(arrived.count) échéance(s) arrivée(s), non comptée(s) dans le solde tant qu'elle(s) ne sont pas validée(s).")
+                    .font(theme.font(12)).foregroundStyle(theme.palette.registerText.color)
+                Spacer()
+                if !prefs.showPlannedInRegister {
+                    Button("Afficher") { prefs.showPlannedInRegister = true }.buttonStyle(ThemedButtonStyle())
+                }
+                Button("Tout valider") { arrived.forEach { validate($0.id) } }.buttonStyle(ThemedButtonStyle())
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Color(red: 0.98, green: 0.90, blue: 0.70).opacity(0.55))
+        }
+    }
+
+    private func validate(_ id: UUID) {
+        guard let t = model.byID[id], t.isPlanned else { return }
+        do { try ScheduleEngine.validate(t, context: context) } catch { context.rollback(); errorMessage = error.localizedDescription }
+        reload()
     }
 
     /// Cellule « Capital restant dû » d'un prêt dont les conditions sont saisies.
@@ -181,7 +215,7 @@ struct AccountDetailView: View {
     }
 
     private func updateVisibleRows() {
-        visibleRows = RegisterModel.filter(model.rows, query: search).sorted(using: sortOrder)
+        visibleRows = RegisterModel.filter(model.rows, query: search, showPlanned: prefs.showPlannedInRegister).sorted(using: sortOrder)
     }
 
     private func toggle(_ id: UUID) {

@@ -11,8 +11,10 @@ struct RegisterRowData: Identifiable, Equatable {
     var memo: String
     var amountCents: Int
     var status: TransactionStatus
+    /// Solde réel (sans les échéances) ; `projectedBalanceCents` les compte (affiché quand elles sont visibles).
     var balanceCents: Int
     var isPlanned: Bool
+    var projectedBalanceCents = 0
     var valueDate: Date? = nil
     /// Rang dans l'ordre du livre (date, ordre du jour) : tri par défaut du registre.
     var order: Int = 0
@@ -32,7 +34,8 @@ final class RegisterModel {
     func reload(account: Account, context: ModelContext, today: Date = Date()) {
         let txs = account.transactions
         let entries = txs.map(\.ledgerEntry)
-        let balances = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries)
+        let balances = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries, includePlanned: false)
+        let projected = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries)
         let lookup = Dictionary(txs.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
         // Un seul chargement, limité aux groupes de virement de ce compte, pour trouver l'autre côté.
         let groupIDs = Set(txs.compactMap(\.transferGroupID))
@@ -53,6 +56,7 @@ final class RegisterModel {
                                    payee: t.payee, category: Self.categoryLabel(t, peers: peers), memo: t.memo,
                                    amountCents: t.amountCents, status: t.status,
                                    balanceCents: balances[t.uid] ?? 0, isPlanned: t.isPlanned,
+                                   projectedBalanceCents: projected[t.uid] ?? 0,
                                    valueDate: t.valueDate, order: i,
                                    categorySymbol: icon.symbol, categoryColorHex: icon.colorHex)
         }
@@ -87,6 +91,20 @@ final class RegisterModel {
 
     /// Recherche sans tenir compte des majuscules ni des accents, dans le bénéficiaire, la catégorie,
     /// le mémo, le numéro et le montant affiché.
+    /// Opérations prévues retirées si l'utilisateur ne veut pas les voir.
+    /// Échéances visibles : le solde affiché les compte (projection) ; masquées : solde réel seulement.
+    nonisolated static func filter(_ rows: [RegisterRowData], query: String, showPlanned: Bool) -> [RegisterRowData] {
+        let shown = showPlanned ? rows.map { r in var r = r; r.balanceCents = r.projectedBalanceCents; return r }
+                                : rows.filter { !$0.isPlanned }
+        return filter(shown, query: query)
+    }
+
+    /// Opérations prévues dont la date est arrivée (à valider ou non).
+    nonisolated static func arrivedPlanned(_ rows: [RegisterRowData], today: Date = Date()) -> [RegisterRowData] {
+        let limit = Day.normalize(today)
+        return rows.filter { $0.isPlanned && $0.date <= limit }
+    }
+
     nonisolated static func filter(_ rows: [RegisterRowData], query: String) -> [RegisterRowData] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return rows }
