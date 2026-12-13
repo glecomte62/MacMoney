@@ -107,6 +107,7 @@ struct MainWindow: View {
         .toolbarBackground(.visible, for: .windowToolbar)
         .toolbarColorScheme(theme.palette.toolbarIsDark ? .dark : .light, for: .windowToolbar)
         .background(TitlebarAppearance(dark: theme.palette.toolbarIsDark))
+        .background(TitlebarDoubleClick())
         .safeAreaInset(edge: .top, spacing: 0) {
             if let backupWarning {
                 Text(backupWarning).font(theme.font(11)).foregroundStyle(theme.palette.debit.color)

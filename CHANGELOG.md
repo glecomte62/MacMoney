@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.9.1 — décembre 2026 — Double-clic sur la barre d'outils
+
+- double-cliquer dans la zone colorée de la barre d'outils (brune dans le Livre coloré) agrandit de nouveau la
+  fenêtre, ou la place dans le Dock, selon Réglages Système › Bureau et Dock ; sans effet sur les boutons.
+
 ## 2.9 — décembre 2026 — Synchronisation bancaire (Enable Banking)
 
 - bouton **Banques** de la barre d'outils : assistant de configuration (application Enable Banking, clé privée
