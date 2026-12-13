@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.12.2 — décembre 2026 — Synchro : réservations de carte et diagnostic
+
+- les opérations au statut HOLD (montant réservé, autorisation de carte) ou OTHR sont reçues comme « en cours » ;
+- chaque synchronisation relit les 10 derniers jours (au lieu de 3) : une opération comptabilisée en retard n'est
+  plus manquée ;
+- le message de synchronisation indique ce que la banque a envoyé : nombre d'opérations par statut et date de la plus
+  récente (sans montant).
+
 ## 2.12.1 — décembre 2026 — Opérations « en cours » de la banque
 
 - la synchronisation reçoit aussi les opérations pas encore comptabilisées (paiements par carte des derniers jours),

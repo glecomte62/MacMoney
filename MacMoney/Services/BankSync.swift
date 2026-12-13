@@ -85,17 +85,24 @@ enum BankSync {
         var duplicates = 0
         var recognized = 0
         var inProgress = 0
+        /// Ce que la banque a envoyé (sans montant), pour comprendre une opération absente.
+        var received = ""
         var error: String?
     }
 
-    /// Une liaison : opérations depuis la dernière synchronisation (moins 3 jours ; 90 jours la première fois), soldes.
+    /// Une banque peut comptabiliser une opération plusieurs jours après sa date : on relit les 10 derniers jours
+    /// (les lignes déjà connues sont écartées).
+    static let overlapDays = 10
+
+    /// Une liaison : opérations depuis la dernière synchronisation (moins `overlapDays` ; 90 jours la première fois), soldes.
     static func sync(_ link: BankLink, client: EnableBankingClient, context: ModelContext, today: Date = Date()) async -> Outcome {
         var outcome = Outcome(account: link.account?.name ?? link.label)
         guard let account = link.account else { outcome.error = "Compte Mac Money supprimé."; return outcome }
         let first = link.lastSync == nil
-        let from = Calendar.current.date(byAdding: .day, value: first ? -90 : -3, to: link.lastSync ?? today) ?? today
+        let from = Calendar.current.date(byAdding: .day, value: first ? -90 : -overlapDays, to: link.lastSync ?? today) ?? today
         do {
             let transactions = try await client.transactions(account: link.accountUID, from: from, longest: first)
+            outcome.received = BankStatement.summary(transactions)
             let report = try ImportInbox.stage(BankStatement.lines(transactions), into: account, origin: .bank, context: context, now: today)
             outcome.added = report.added
             outcome.duplicates = report.duplicates
@@ -138,6 +145,7 @@ enum BankSync {
                 + (o.duplicates > 0 ? " (\(o.duplicates) doublon(s) probable(s))" : "")
             if o.recognized > 0 { text += " ; \(o.recognized) déjà au registre, reliée(s) à la banque" }
             if o.inProgress > 0 { text += " ; dont \(o.inProgress) en cours (pas encore comptabilisée(s))" }
+            if !o.received.isEmpty { text += "\n    (\(o.received))" }
             return text
         }.joined(separator: "\n")
     }
