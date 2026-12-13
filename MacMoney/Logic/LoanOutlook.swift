@@ -2,7 +2,8 @@ import Foundation
 
 /// Projection d'un prêt dans le temps (Accueil : durée restante et diminution de la charge mensuelle).
 /// Exacte si les conditions du prêt sont saisies (tableau d'amortissement) ; sinon estimée d'après les
-/// remboursements reçus par le compte de prêt les 6 derniers mois (capital seulement, mensualité constante).
+/// mois de fin saisi sur le compte (capital restant réparti), ou à défaut d'après les remboursements reçus par le
+/// compte de prêt les 6 derniers mois (capital seulement, mensualité constante).
 @MainActor
 enum LoanOutlook {
     struct Point: Equatable {
@@ -21,6 +22,8 @@ enum LoanOutlook {
         var monthlyCents: Int
         var endMonth: Date?
         var isEstimated: Bool
+        /// Durée tirée du mois de fin saisi sur le compte (mensualité = capital restant / mois restants).
+        var hasEndMonth: Bool = false
         var points: [Point]
         var id: String { key }
         var monthsLeft: Int { points.count }
@@ -53,6 +56,21 @@ enum LoanOutlook {
         }
         let remaining = -AccountBalance.fromTransactions(account, today: day)
         guard remaining > 0 else { return nil }
+        let current = monthStart(day)
+        if let end = account.loanEndMonth.map(monthStart), end > current,
+           let n = Day.calendar.dateComponents([.month], from: current, to: end).month, n > 0 {
+            let base = remaining / n
+            var left = remaining
+            let points: [Point] = (1...n).map { i in
+                let pay = i == n ? left : base
+                left -= pay
+                return Point(month: Day.calendar.date(byAdding: .month, value: i, to: current) ?? end,
+                             paymentCents: pay, remainingCents: left)
+            }
+            return Projection(key: account.key, name: account.name, colorIndex: colorIndex, remainingCents: remaining,
+                              monthlyCents: points[0].paymentCents, endMonth: points.last?.month,
+                              isEstimated: true, hasEndMonth: true, points: points)
+        }
         let monthly = estimatedMonthlyCents(account, today: day)
         var points: [Point] = []
         if monthly > 0 {

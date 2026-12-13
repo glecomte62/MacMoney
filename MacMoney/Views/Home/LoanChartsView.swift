@@ -19,8 +19,8 @@ struct LoanChartsView: View {
         VStack(alignment: .leading, spacing: 14) {
             ReportCard(title: "Durée restante des prêts") { durationChart }
             ReportCard(title: "Charge mensuelle des prêts") { chargeChart }
-            if projections.contains(where: \.isEstimated) {
-                Text("Estimé : d'après les remboursements des 6 derniers mois (capital seulement). Pour un calcul exact, saisissez les conditions du prêt (clic droit sur le compte › Modifier… › Conditions du prêt…).")
+            if projections.contains(where: { $0.isEstimated && !$0.hasEndMonth }) {
+                Text("Estimé : d'après les remboursements des 6 derniers mois (capital seulement). Indiquez le mois de fin, ou les conditions du prêt pour un calcul exact (clic droit sur le compte › Modifier…).")
                     .font(theme.font(11)).foregroundStyle(theme.palette.registerSecondaryText.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -37,7 +37,7 @@ struct LoanChartsView: View {
                 Chart(dated) { loan in
                     BarMark(xStart: .value("Début", start), xEnd: .value("Fin", loan.endMonth ?? start),
                             y: .value("Prêt", loan.name), height: .fixed(12))
-                        .foregroundStyle(color(loan).opacity(loan.isEstimated ? 0.7 : 1))
+                        .foregroundStyle(color(loan).opacity(loan.isEstimated && !loan.hasEndMonth ? 0.7 : 1))
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                         .annotation(position: .top, alignment: .leading, spacing: 3) {
                             Text(loan.name).font(theme.font(11, weight: .medium)).foregroundStyle(p.registerText.color)
@@ -59,7 +59,7 @@ struct LoanChartsView: View {
                 .frame(height: CGFloat(dated.count) * 40 + 30)
             }
             ForEach(undated) { loan in
-                Text("\(loan.name) : durée inconnue (aucun remboursement ces 6 derniers mois) — saisissez les conditions du prêt.")
+                Text("\(loan.name) : durée inconnue (aucun remboursement ces 6 derniers mois) — indiquez le mois de fin du prêt (clic droit sur le compte › Modifier…).")
                     .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
             }
         }
@@ -70,7 +70,7 @@ struct LoanChartsView: View {
         let years = loan.monthsLeft / 12, months = loan.monthsLeft % 12
         var duration = years > 0 ? "\(years) an\(years > 1 ? "s" : "")" : ""
         if months > 0 { duration += (duration.isEmpty ? "" : " ") + "\(months) mois" }
-        return "fin \(end.formatted(.dateTime.month(.twoDigits).year())) · \(duration)" + (loan.isEstimated ? " (estimé)" : "")
+        return "fin \(end.formatted(.dateTime.month(.twoDigits).year())) · \(duration)" + (loan.isEstimated && !loan.hasEndMonth ? " (estimé)" : "")
     }
 
     private var lastMonth: Date { dated.compactMap(\.endMonth).max() ?? today }

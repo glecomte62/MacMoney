@@ -113,6 +113,9 @@ enum CategoryKind: String, Codable { case expense, income }
 
     /// Conditions de prêt (comptes de type « Prêt ») ; supprimées avec le compte.
     @Relationship(deleteRule: .cascade, inverse: \LoanTerms.account) var loanTerms: LoanTerms?
+    /// Mois de la dernière mensualité (1er du mois) saisi sans les conditions du prêt : l'Accueil répartit le
+    /// capital restant dû jusqu'à ce mois. Ignoré si les conditions sont saisies.
+    var loanEndMonth: Date?
 
     /// Vrai si le compte est un prêt dont le tableau d'amortissement est connu.
     var hasLoanSchedule: Bool { kind == .loan && loanTerms != nil }

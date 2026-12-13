@@ -23,6 +23,10 @@ struct AccountEditorSheet: View {
     @State private var deleteMessage = ""
     @State private var error: String?
     @State private var editingLoanTerms = false
+    @State private var hasLoanEnd = false
+    @State private var loanEndMonth = 1
+    @State private var loanEndYear = Calendar.current.component(.year, from: Date()) + 1
+    private static let monthNames = DateFormatter().standaloneMonthSymbols.map { $0.capitalized }
 
     /// Calculé une seule fois, à l'appui sur « Supprimer… » (pas à chaque rendu).
     private func makeDeleteMessage() -> String {
@@ -66,6 +70,26 @@ struct AccountEditorSheet: View {
                         }
                     }
                 }
+                if kind == .loan {
+                    GridRow {
+                        Text("Fin du prêt")
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Toggle("Dernière mensualité :", isOn: $hasLoanEnd)
+                                Picker("", selection: $loanEndMonth) {
+                                    ForEach(1...12, id: \.self) { Text(Self.monthNames[$0 - 1]).tag($0) }
+                                }.labelsHidden().frame(width: 120).disabled(!hasLoanEnd)
+                                Picker("", selection: $loanEndYear) {
+                                    ForEach(loanEndYears, id: \.self) { Text(String($0)).tag($0) }
+                                }.labelsHidden().frame(width: 80).disabled(!hasLoanEnd)
+                            }
+                            Text(account?.loanTerms != nil
+                                 ? "Les conditions du prêt sont saisies : leur tableau d'amortissement donne la fin."
+                                 : "Les graphiques de l'Accueil répartissent le capital restant dû jusqu'à ce mois.")
+                                .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                        }
+                    }
+                }
                 GridRow { Text("Numéro (IBAN)"); ThemedField(placeholder: "", text: $number) }
                 GridRow { Text(""); Toggle("Caché", isOn: $hidden) }
                 GridRow { Text(""); Toggle("Inclus dans le total", isOn: $includedInTotal) }
@@ -104,12 +128,22 @@ struct AccountEditorSheet: View {
             includedInTotal = a.includedInTotal; opening = Money.format(a.openingBalanceCents); number = a.number
             warning = a.warningBalanceCents.map { Money.format($0) } ?? ""
             colorHex = a.colorHex.flatMap(Hex.parse); symbolName = a.symbolName; iconImageData = a.iconImageData
+            if let end = a.loanEndMonth {
+                let c = Day.calendar.dateComponents([.year, .month], from: end)
+                hasLoanEnd = true; loanEndYear = c.year ?? loanEndYear; loanEndMonth = c.month ?? 1
+            }
         }
     }
 
     private var valid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty && Money.parse(opening) != nil
             && (warning.trimmingCharacters(in: .whitespaces).isEmpty || Money.parse(warning) != nil)
+    }
+
+    /// Années proposées : de l'an dernier à 40 ans, plus l'année déjà saisie si elle sort de cette plage.
+    private var loanEndYears: [Int] {
+        let now = Calendar.current.component(.year, from: Date())
+        return Array(Set(Array((now - 1)...(now + 40)) + [loanEndYear])).sorted()
     }
 
     /// Pastille de couleur ; nil = automatique.
@@ -144,6 +178,7 @@ struct AccountEditorSheet: View {
         a.colorHex = colorHex.map(Hex.format)
         a.symbolName = symbolName
         a.iconImageData = iconImageData
+        a.loanEndMonth = kind == .loan && hasLoanEnd ? Day.make(loanEndYear, loanEndMonth, 1) : nil
         do { try context.save(); dismiss() }
         catch { context.rollback(); self.error = error.localizedDescription }
     }

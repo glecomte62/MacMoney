@@ -79,4 +79,33 @@ final class LoanOutlookTests: XCTestCase {
         XCTAssertEqual(cells.count, 2)
         XCTAssertEqual(cells.reduce(0) { $0 + $1.paymentCents }, 15_000)
     }
+
+    func testEndMonthSpreadsRemainingEvenly() throws {
+        let a = Account(name: "Prêt fictif", kind: .loan); ctx.insert(a)
+        a.openingBalanceCents = -100_001
+        add(a, 10_000, Day.make(2026, 11, 5))            // l'historique serait 10 000/mois : la fin saisie l'emporte
+        a.loanEndMonth = Day.make(2027, 3, 1)            // janv., févr., mars → 3 mois pour 90 001
+        let p = try XCTUnwrap(LoanOutlook.project(a, today: Day.make(2026, 12, 13)))
+        XCTAssertTrue(p.isEstimated)
+        XCTAssertTrue(p.hasEndMonth)
+        XCTAssertEqual(p.monthsLeft, 3)
+        XCTAssertEqual(p.monthlyCents, 30_000)
+        XCTAssertEqual(p.points.map(\.paymentCents), [30_000, 30_000, 30_001])
+        XCTAssertEqual(p.points.last?.remainingCents, 0)
+        XCTAssertEqual(p.endMonth, Day.make(2027, 3, 1))
+
+        a.loanEndMonth = Day.make(2026, 12, 1)           // fin passée ou ce mois-ci : retour à l'estimation
+        let q = try XCTUnwrap(LoanOutlook.project(a, today: Day.make(2026, 12, 13)))
+        XCTAssertFalse(q.hasEndMonth)
+        XCTAssertEqual(q.monthlyCents, 10_000)
+    }
+
+    func testEndMonthWithoutHistory() throws {
+        let a = Account(name: "Prêt fictif", kind: .loan); ctx.insert(a)
+        a.openingBalanceCents = -24_000
+        a.loanEndMonth = Day.make(2028, 12, 1)
+        let p = try XCTUnwrap(LoanOutlook.project(a, today: Day.make(2026, 12, 13)))
+        XCTAssertEqual(p.monthsLeft, 24)
+        XCTAssertEqual(p.monthlyCents, 1_000)
+    }
 }

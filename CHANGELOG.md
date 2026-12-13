@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.15 — décembre 2026 — Fin des prêts
+
+- fiche d'un compte de prêt : « Fin du prêt » (mois et année de la dernière mensualité) ;
+- sans conditions de prêt saisies, l'Accueil répartit le capital restant dû jusqu'à ce mois : durée restante et
+  charge mensuelle suivent la date saisie au lieu de l'estimation sur 6 mois (qui reste le repli sans date).
+
 ## 2.14.3 — décembre 2026 — PDF économe à l'impression
 
 - PDF du mois sur fond blanc : pages et encadrés blancs, sans ombre ni lignes alternées ;
