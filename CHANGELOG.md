@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.10.2 — décembre 2026 — Réordonner les comptes à la souris
+
+- barre latérale : en glissant un compte, une **ligne repère** montre où il sera déposé ; moitié haute d'une
+  ligne = avant, moitié basse = après (fin de groupe possible) ;
+- clic droit sur un compte : **Monter** / **Descendre**.
+
 ## 2.10.1 — décembre 2026 — Accueil par groupes, sans les archives
 
 - Accueil organisé comme la barre latérale : une liste et un total par groupe (Comptes, Epargne, Cartes, Prêts),

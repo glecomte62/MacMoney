@@ -16,6 +16,9 @@ struct SidebarView: View {
     @State private var iconAccount: Account?
     @State private var deletingAccount: Account?
     @State private var deleteMessage = ""
+    /// Endroit où le compte glissé sera déposé (ligne visée, avant ou après), pour la ligne repère.
+    @State private var dropIndicator: AccountDropIndicator?
+    @State private var rowHeight: CGFloat = 26
 
     var body: some View {
         let p = theme.palette
@@ -117,11 +120,11 @@ struct SidebarView: View {
             Button("Nouveau groupe") { addGroup() }
         }
         if !collapsed {
-            ForEach(section.accounts) { a in accountRow(a, group: section.group) }
+            ForEach(section.accounts) { a in accountRow(a, group: section.group, list: section.accounts) }
         }
     }
 
-    private func accountRow(_ a: Account, group: AccountGroup?) -> some View {
+    private func accountRow(_ a: Account, group: AccountGroup?, list: [Account]) -> some View {
         let p = theme.palette
         let selected = destination == .account(a.key)
         let balance = prefs.showSidebarBalances ? SidebarModel.balance(a) : 0
@@ -149,10 +152,24 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
+        .overlay(alignment: dropIndicator?.after == true ? .bottom : .top) {
+            if dropIndicator?.key == a.key { DropLine(color: theme.accent.color) }
+        }
         .draggable(a.key)
-        .dropDestination(for: String.self) { keys, _ in drop(keys, before: a, into: group) }
+        .onDrop(of: [.plainText], delegate: AccountRowDropDelegate(
+            key: a.key, height: rowHeight, indicator: $dropIndicator,
+            perform: { key, after in
+                _ = drop([key], before: after ? Self.next(after: a, in: list) : a, into: group)
+            }))
         .contextMenu {
             Button("Modifier…") { onEditAccount(a) }
+            if let i = list.firstIndex(where: { $0.key == a.key }) {
+                Button("Monter") { _ = drop([a.key], before: list[i - 1], into: group) }.disabled(i == 0)
+                Button("Descendre") {
+                    _ = drop([a.key], before: i + 2 < list.count ? list[i + 2] : nil, into: group)
+                }.disabled(i == list.count - 1)
+            }
             Button("Changer l'icône…") { iconAccount = a }
             Button(a.hidden ? "Afficher" : "Cacher") { a.hidden.toggle(); save() }
             if group != nil {
@@ -180,6 +197,13 @@ struct SidebarView: View {
         }
     }
 
+    /// Compte suivant dans la liste affichée (nil : le compte est le dernier, dépôt en fin de groupe).
+    static func next(after a: Account, in list: [Account]) -> Account? {
+        guard let i = list.firstIndex(where: { $0.key == a.key }), i + 1 < list.count else { return nil }
+        return list[i + 1]
+    }
+
+    /// `target` nil : en fin de groupe.
     private func drop(_ keys: [String], before target: Account?, into group: AccountGroup?) -> Bool {
         guard let key = keys.first, let moving = accounts.first(where: { $0.key == key }) else { return false }
         if target?.key == key { return false }
@@ -228,5 +252,56 @@ struct SidebarView: View {
 
     private func save() {
         do { try context.save(); error = nil } catch { context.rollback(); self.error = error.localizedDescription }
+    }
+}
+
+/// Ligne visée par un glisser de compte, et côté (après si le pointeur est dans la moitié basse).
+struct AccountDropIndicator: Equatable {
+    var key: String
+    var after: Bool
+}
+
+/// Repère de dépôt : trait de l'accent avec une pastille à gauche.
+private struct DropLine: View {
+    var color: Color
+    var body: some View {
+        HStack(spacing: 0) {
+            Circle().stroke(color, lineWidth: 2).frame(width: 7, height: 7)
+            Rectangle().fill(color).frame(height: 2)
+        }
+        .padding(.horizontal, 4)
+        .offset(y: 0)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Glisser-déposer d'un compte sur une ligne : position suivie en direct (repère avant / après), puis déplacement.
+struct AccountRowDropDelegate: DropDelegate {
+    var key: String
+    var height: CGFloat
+    @Binding var indicator: AccountDropIndicator?
+    var perform: (String, Bool) -> Void
+
+    private func after(_ info: DropInfo) -> Bool { info.location.y > height / 2 }
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText]) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let new = AccountDropIndicator(key: key, after: after(info))
+        if indicator != new { indicator = new }
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) { if indicator?.key == key { indicator = nil } }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let after = after(info)
+        indicator = nil
+        guard let provider = info.itemProviders(for: [.plainText]).first else { return false }
+        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard let moved = object as? String else { return }
+            DispatchQueue.main.async { perform(moved, after) }
+        }
+        return true
     }
 }
