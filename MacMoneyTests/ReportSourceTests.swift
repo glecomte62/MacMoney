@@ -112,4 +112,30 @@ final class ReportSourceTests: XCTestCase {
         // Le mois en cours s'arrête à aujourd'hui : l'opération du 10 n'est pas encore passée le 5.
         XCTAssertEqual(ReportSource.wealth(accounts, months: [march], today: Day.make(2026, 3, 5)).first?.cents, 80_000)
     }
+
+    func testChoiceInEntryFormOverridesAutomaticRule() throws {
+        let a = Account(name: "Courant fictif", kind: .checking, order: 0); ctx.insert(a)
+        let b = Account(name: "Épargne fictive", kind: .savings, order: 1); ctx.insert(b)
+        let loan = Account(name: "Prêt fictif", kind: .loan, order: 2); ctx.insert(loan)
+        let food = MacMoney.Category(name: "Alimentation"); ctx.insert(food)
+        func transfer(_ to: Account, _ cents: Int, _ counts: Bool?) throws -> Transaction {
+            let d = TransactionDraft(date: Day.make(2026, 3, 1), payee: "Virement fictif", number: "", method: "", memo: "",
+                                     status: .none, splits: [.init(amountCents: cents, category: nil, memo: "")],
+                                     transferAccount: to, countsInReports: counts)
+            return try TransactionStore.create(d, in: a, context: ctx)
+        }
+        _ = try transfer(loan, -30_000, false)          // remboursement exclu à la main
+        _ = try transfer(b, -10_000, true)              // virement vers l'épargne compté à la main
+        _ = try transfer(b, -5_000, nil)                // règle automatique : exclu
+        let excluded = tx(a, Day.make(2026, 3, 2), "Dépense exclue", [(-700, food)]); excluded.countsInReports = false
+        _ = tx(a, Day.make(2026, 3, 3), "Dépense", [(-800, food)])
+        try ctx.save()
+        let entries = ReportSource.entries(accounts: [a, b, loan])
+        XCTAssertEqual(entries.map(\.amountCents).sorted(), [-10_000, -800])
+        XCTAssertEqual(entries.first { $0.amountCents == -10_000 }?.root, Reports.transfers)
+        // Le choix est porté par les deux côtés du virement.
+        let sides = try ctx.fetch(FetchDescriptor<Transaction>()).filter { $0.payee == "Virement fictif" }
+        XCTAssertEqual(sides.filter { $0.countsInReports == false }.count, 2)
+        XCTAssertEqual(sides.filter { $0.countsInReports == true }.count, 2)
+    }
 }

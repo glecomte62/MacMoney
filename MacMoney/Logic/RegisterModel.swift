@@ -21,6 +21,8 @@ struct RegisterRowData: Identifiable, Equatable {
     /// Icône de la colonne Catégorie (nil : pas de catégorie) et sa couleur (nil : couleur du thème).
     var categorySymbol: String? = nil
     var categoryColorHex: UInt32? = nil
+    /// Une ligne sur deux dans l'ordre affiché (fond rayé du registre), fixé après filtre et tri.
+    var stripe = false
 }
 
 @MainActor @Observable
@@ -88,16 +90,29 @@ final class RegisterModel {
     static func categoryDisplay(_ t: Transaction, peers: [UUID: [Transaction]],
                                 known: inout [PersistentIdentifier: CategoryDisplay]) -> CategoryDisplay {
         if let g = t.transferGroupID, let peer = peers[g]?.first(where: { $0.uid != t.uid }) {
-            return CategoryDisplay(label: "[\(peer.account?.name ?? "?")]", symbol: "arrow.left.arrow.right")
+            return CategoryDisplay(label: "[\(peer.account?.name ?? "?")]", symbol: "arrow.left.arrow.right",
+                                   colorHex: peer.account?.displayColorHex)
         }
         let splits = t.orderedSplits
         if splits.count > 1 { return CategoryDisplay(label: "— Ventilée (\(splits.count)) —", symbol: "rectangle.split.3x1") }
-        if let other = splits.first?.transferAccount { return CategoryDisplay(label: "[\(other.name)]", symbol: "arrow.left.arrow.right") }
+        if let other = splits.first?.transferAccount {
+            return CategoryDisplay(label: "[\(other.name)]", symbol: "arrow.left.arrow.right", colorHex: other.displayColorHex)
+        }
         guard let c = splits.first?.category else { return CategoryDisplay(label: "") }
         if let d = known[c.persistentModelID] { return d }
-        let d = CategoryDisplay(label: c.path, symbol: c.displaySymbol, colorHex: c.displayColorHex)
+        let d = CategoryDisplay(label: c.path, symbol: c.displaySymbol, colorHex: c.displayColorHex ?? automaticColor(c))
         known[c.persistentModelID] = d
         return d
+    }
+
+    /// Catégorie sans couleur choisie : couleur stable tirée du nom de sa catégorie principale (même famille, même couleur).
+    static func automaticColor(_ c: Category) -> UInt32 {
+        var root = c
+        var guardCount = 0
+        while let p = root.parent, guardCount < 20 { root = p; guardCount += 1 }
+        let key = CategoryPath.key(root.name)
+        let hash = key.unicodeScalars.reduce(UInt32(2166136261)) { ($0 ^ $1.value) &* 16777619 }
+        return CategoryPalette.automatic[Int(hash % UInt32(CategoryPalette.automatic.count))]
     }
 
     /// « [Compte] » pour un virement (opération liée, ou ventilation unique dont l'autre côté est connu),
@@ -153,4 +168,12 @@ final class RegisterModel {
                 || squeeze(Money.format(abs(r.amountCents))).contains(amountQuery)
         }
     }
+}
+
+/// Couleurs automatiques des catégories du registre : soutenues, lisibles en clair comme en sombre.
+enum CategoryPalette {
+    static let automatic: [UInt32] = [
+        0x2E86DE, 0x10AC84, 0xEE5253, 0xF39C12, 0x8E44AD, 0x16A085,
+        0xD35400, 0x2C3E91, 0xC2185B, 0x7CB342, 0x0097A7, 0x6D4C41,
+    ]
 }

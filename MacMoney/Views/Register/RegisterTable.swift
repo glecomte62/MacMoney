@@ -23,14 +23,7 @@ struct RegisterTable: View {
                     .width(min: 30, ideal: 60, max: 120).customizationID("number")
                 TableColumn("Bénéficiaire", value: \.payee) { text($0.payee, $0) }
                     .width(min: 120, ideal: 220).customizationID("payee")
-                TableColumn("Catégorie", value: \.category) { r in
-                    HStack(spacing: 4) {
-                        if let s = r.categorySymbol {
-                            CategoryIconView(symbol: s, colorHex: r.categoryColorHex, size: 11).opacity(r.isPlanned ? 0.55 : 1)
-                        }
-                        text(r.category, r, color: theme.palette.registerSecondaryText)
-                    }
-                }
+                TableColumn("Catégorie", value: \.category) { r in categoryCell(r) }
                 .width(min: 100, ideal: 190).customizationID("category")
             }
             Group {
@@ -48,7 +41,7 @@ struct RegisterTable: View {
                     amount(Money.format(r.amountCents), r.amountCents < 0 ? theme.palette.debit : theme.palette.credit, r)
                 }
                 .width(min: 60, ideal: 90, max: 130).customizationID("amount").defaultVisibility(.hidden)
-                TableColumn("✓") { r in statusButton(r) }
+                TableColumn("✓") { r in statusButton(r).background(stripe(r)) }
                 .width(26).customizationID("status")
                 TableColumn("Solde", value: \.balanceCents) { r in
                     amount(Money.format(r.balanceCents), r.balanceCents < 0 ? theme.palette.debit : theme.palette.registerText, r)
@@ -57,7 +50,8 @@ struct RegisterTable: View {
             }
         }
         .font(theme.bodyFont)
-        .alternatingRowBackgrounds(theme.alternatingRows ? .enabled : .disabled)
+        // Bandes dessinées par les cellules (`stripe`), plus marquées que celles du système.
+        .alternatingRowBackgrounds(.disabled)
         .scrollContentBackground(.hidden)
         .background(PaperBackground())
         .contextMenu(forSelectionType: UUID.self) { ids in
@@ -94,12 +88,47 @@ struct RegisterTable: View {
         Text(s).lineLimit(1)
             .foregroundStyle((color ?? theme.palette.registerText).color.opacity(r.isPlanned ? 0.55 : 1))
             .padding(.vertical, theme.rowPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(stripe(r))
     }
 
     private func amount(_ s: String, _ color: UInt32, _ r: RegisterRowData) -> some View {
         Text(s).monospacedDigit().lineLimit(1)
             .foregroundStyle(color.color.opacity(r.isPlanned ? 0.55 : 1))
-            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.vertical, theme.rowPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            .background(stripe(r))
+    }
+
+    /// Catégorie en pastille de sa couleur (virement : couleur du compte en face).
+    private func categoryCell(_ r: RegisterRowData) -> some View {
+        let p = theme.palette
+        let tint = (r.categoryColorHex ?? p.registerSecondaryText).color
+        return HStack(spacing: 4) {
+            if !r.category.isEmpty {
+                HStack(spacing: 4) {
+                    if let s = r.categorySymbol { CategoryIconView(symbol: s, colorHex: r.categoryColorHex, size: 11) }
+                    Text(r.category).lineLimit(1).foregroundStyle(p.registerText.color)
+                }
+                .padding(.horizontal, 7).padding(.vertical, 1)
+                .background(Capsule().fill(tint.opacity(theme.isDark ? 0.30 : 0.18)))
+                .overlay(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 1))
+                .opacity(r.isPlanned ? 0.55 : 1)
+            }
+        }
+        .padding(.vertical, theme.rowPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(stripe(r))
+    }
+
+    /// Fond d'une ligne sur deux, débordant sur l'espace entre colonnes pour former une bande continue.
+    @ViewBuilder private func stripe(_ r: RegisterRowData) -> some View {
+        if theme.alternatingRows && r.stripe {
+            ZStack {
+                theme.palette.paperLine.color
+                theme.accent.color.opacity(theme.isDark ? 0.10 : 0.07)
+            }
+            .padding(.horizontal, -8).padding(.vertical, -3)
+        }
     }
 }

@@ -366,6 +366,9 @@ enum PendingOrigin: String { case file, bank }
     /// Les deux côtés d'un virement partagent le même identifiant.
     var transferGroupID: UUID?
     var sourceID: String?
+    /// Choix fait dans la fiche : compter (vrai) ou non (faux) l'opération dans les rapports ; nil = règle
+    /// automatique (`ReportSource.countsByDefault`). Les deux côtés d'un virement portent le même choix.
+    var countsInReports: Bool?
     @Relationship(deleteRule: .cascade, inverse: \Split.transaction) var splits: [Split] = []
 
     var status: TransactionStatus {

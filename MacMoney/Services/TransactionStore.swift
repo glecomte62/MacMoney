@@ -29,6 +29,8 @@ struct TransactionDraft {
     var transferAccount: Account?
     /// Catégorie saisie mais pas encore créée ; résolue (et créée) par `TransactionStore` à l'enregistrement.
     var pendingCategoryPath: String?
+    /// Compter dans les rapports (voir `Transaction.countsInReports`) ; nil = règle automatique.
+    var countsInReports: Bool? = nil
 
     var amountCents: Int { splits.reduce(0) { $0 + $1.amountCents } }
 }
@@ -215,7 +217,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
                              .init(amountCents: $0.amountCents, category: $0.category, memo: $0.memo,
                                    transferAccount: linked ? nil : $0.transferAccount)
                          },
-                         transferAccount: peerAccount)
+                         transferAccount: peerAccount, countsInReports: t.countsInReports)
     }
 
     // MARK: - Interne
@@ -227,6 +229,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
         t.method = d.method
         t.memo = d.memo
         t.status = d.status
+        t.countsInReports = d.countsInReports
         t.setSplits(d.splits.map { ($0.amountCents, d.transferAccount == nil ? $0.category : nil, $0.memo) })
         // Le compte de l'autre côté suit le virement lié ; sinon il n'est gardé que si la catégorie reste vide.
         for (split, part) in zip(t.orderedSplits, d.splits) {
@@ -240,6 +243,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
         peer.number = draft.number
         peer.method = draft.method
         peer.memo = draft.memo
+        peer.countsInReports = draft.countsInReports
         peer.setSplits([(-draft.amountCents, nil, "")])
     }
 

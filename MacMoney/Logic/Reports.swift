@@ -150,6 +150,7 @@ enum Reports {
 
     static let uncategorized = "Sans catégorie"
     static let loanRepayment = "Remboursements de prêts"
+    static let transfers = "Virements"
     static let others = "Autres"
     static let direct = "Sans sous-catégorie"
 

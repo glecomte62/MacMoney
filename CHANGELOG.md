@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.16 — décembre 2026 — Virements, registre rayé, catégories en couleur
+
+- fiche de l'opération : Dépense / Revenu / **Virement** ; en virement, sens « Vers → » / « ← Depuis », choix
+  du compte dans une liste par groupe (plus besoin de taper « [Compte] ») ;
+- case « Ne pas compter dans les rapports » (cochée par défaut, sauf remboursement d'un prêt) ; le choix vaut
+  pour les deux côtés du virement ; un virement compté l'est une fois, en dépense du compte qui paie
+  (« Virements » ou « Remboursements de prêts ») ;
+- registre : une ligne sur deux nettement teintée (réglage « Lignes alternées ») ;
+- colonne Catégorie en pastilles de couleur : couleur de la catégorie, sinon couleur automatique par catégorie
+  principale ; virement : couleur du compte en face.
+
 ## 2.15.1 — décembre 2026 — Plus rapide au clic
 
 - soldes des comptes, totaux des groupes, projections des prêts et charges fixes de l'Accueil gardés en mémoire

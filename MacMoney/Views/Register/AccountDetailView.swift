@@ -218,7 +218,9 @@ struct AccountDetailView: View {
     }
 
     private func updateVisibleRows() {
-        visibleRows = RegisterModel.filter(model.rows, query: search, showPlanned: prefs.showPlannedInRegister).sorted(using: sortOrder)
+        var rows = RegisterModel.filter(model.rows, query: search, showPlanned: prefs.showPlannedInRegister).sorted(using: sortOrder)
+        for i in rows.indices { rows[i].stripe = i % 2 == 1 }
+        visibleRows = rows
     }
 
     private func toggle(_ id: UUID) {

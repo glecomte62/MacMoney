@@ -13,22 +13,38 @@ enum ReportSource {
         // Comptes de prêt ignorés (capital emprunté à l'ouverture, contreparties) : les remboursements sont
         // comptés du côté du compte qui paie.
         for account in accounts where account.kind != .loan {
-            for t in account.transactions where !t.isPlanned {
+            for t in account.transactions where !t.isPlanned && t.countsInReports != false {
                 for s in t.splits {
                     if let other = s.transferAccount {
-                        // Remboursement d'un prêt (capital versé au compte de prêt) : une vraie dépense, comptée
-                        // du côté du compte qui paie ; déblocage d'un prêt et virements entre autres comptes exclus.
-                        guard other.kind == .loan, account.kind != .loan, s.amountCents < 0 else { continue }
-                        result.append(entry(s, t, account, grouping: grouping, fallback: Reports.loanRepayment))
+                        // Compté (choix de la fiche ou règle) : seulement du côté qui paie, jamais deux fois.
+                        guard s.amountCents < 0, t.countsInReports ?? countsByDefault(s, account: account) else { continue }
+                        let fallback = other.kind == .loan && s.amountCents < 0 ? Reports.loanRepayment : Reports.transfers
+                        result.append(entry(s, t, account, grouping: grouping, fallback: fallback))
                         continue
                     }
                     // Virement non lié (sans compte en face) : opération d'un groupe de virement sans catégorie.
-                    if t.transferGroupID != nil && s.category == nil { continue }
+                    if t.transferGroupID != nil && s.category == nil {
+                        if t.countsInReports == true, s.amountCents < 0 { result.append(entry(s, t, account, grouping: grouping, fallback: Reports.transfers)) }
+                        continue
+                    }
                     result.append(entry(s, t, account, grouping: grouping))
                 }
             }
         }
         return result
+    }
+
+    /// Règle automatique pour une ventilation de virement : seul le remboursement d'un prêt (capital versé au compte
+    /// de prêt) compte, comme une dépense du compte qui paie ; déblocage d'un prêt et virements entre comptes exclus.
+    static func countsByDefault(_ s: Split, account: Account) -> Bool {
+        guard let other = s.transferAccount else { return true }
+        return other.kind == .loan && account.kind != .loan && s.amountCents < 0
+    }
+
+    /// Même règle, pour la fiche de saisie (virement pas encore enregistré).
+    static func transferCountsByDefault(from account: Account, to other: Account?, amountCents: Int) -> Bool {
+        guard let other else { return false }
+        return other.kind == .loan && account.kind != .loan && amountCents < 0
     }
 
     static func entry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping = .main,

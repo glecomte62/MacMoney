@@ -20,6 +20,7 @@ struct TransactionInspector: View {
     var onFlushed: (Bool) -> Void = { _ in }
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
+    @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @State private var entry = RegisterEntry.empty()
     @State private var original: RegisterEntry?
     @State private var loaded: Transaction?
@@ -29,8 +30,10 @@ struct TransactionInspector: View {
     @State private var wasReconciled = false
     @State private var unlocked = false
     @State private var error: String?
-    /// Sens choisi (Dépense / Revenu) : reste valable pendant que le montant est vide.
+    /// Sens choisi (Dépense / Revenu ; pour un virement : entrant / sortant) : reste valable pendant que le montant est vide.
     @State private var income = false
+    /// Virement vers / depuis un autre compte (la catégorie est alors « [Compte] »).
+    @State private var isTransfer = false
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case amount }
@@ -186,15 +189,21 @@ struct TransactionInspector: View {
                         field("Date", "calendar") { dateControl }.frame(width: 300, alignment: .leading)
                     }
                     GridRow {
-                        field("Catégorie ou [Compte] pour un virement", "tag.fill") {
-                            CategoryField(text: $entry.category, excluding: account)
+                        if isTransfer {
+                            field(income ? "Depuis le compte" : "Vers le compte", income ? "arrow.down.left" : "arrow.up.right") {
+                                transferAccountPicker
+                            }
+                        } else {
+                            field("Catégorie", "tag.fill") {
+                                CategoryField(text: $entry.category, excluding: account)
+                            }
                         }
                         field("N° / chèque", "number") { ThemedField(placeholder: "facultatif", text: $entry.number).frame(width: 140) }
                             .frame(width: 300, alignment: .leading)
                     }
                     GridRow {
                         field("Mémo", "text.alignleft") { ThemedField(placeholder: "Note libre", text: $entry.memo) }
-                            .gridCellColumns(2)
+                        if isTransfer { reportToggle.frame(width: 300, alignment: .leading) } else { Color.clear.frame(width: 300, height: 1) }
                     }
                 }
             }
@@ -207,12 +216,15 @@ struct TransactionInspector: View {
     /// Sens (Dépense / Revenu) et montant en grand, en couleur.
     private var amountCard: some View {
         let p = theme.palette
-        let color = (income ? p.credit : p.debit).color
+        let color = isTransfer ? theme.accent.color : (income ? p.credit : p.debit).color
         return VStack(alignment: .leading, spacing: 8) {
-            KindToggle(income: Binding(get: { income }, set: { value in
-                income = value
-                entry.switchKind(toIncome: value)
-            }))
+            KindToggle(mode: Binding(get: { isTransfer ? .transfer : (income ? .income : .expense) }, set: setMode))
+            if isTransfer {
+                DirectionToggle(incoming: Binding(get: { income }, set: { value in
+                    income = value
+                    entry.switchKind(toIncome: value)
+                }), color: color)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(income ? "+" : "−").font(theme.font(22, weight: .semibold)).foregroundStyle(color)
                 TextField("", text: Binding(get: { entry.amountText(income: income) },
@@ -236,6 +248,75 @@ struct TransactionInspector: View {
         .frame(width: 250)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(color.opacity(0.08)))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(color.opacity(0.35)))
+    }
+
+    /// Dépense / Revenu / Virement. Quitter le virement efface le compte choisi et le choix des rapports.
+    private func setMode(_ mode: EntryKind) {
+        switch mode {
+        case .transfer:
+            if !isTransfer, RegisterEntry.transferName(entry.category) == nil { entry.category = "" }
+            isTransfer = true
+        case .expense, .income:
+            if isTransfer {
+                if RegisterEntry.transferName(entry.category) != nil { entry.category = "" }
+                entry.countsInReports = nil
+            }
+            isTransfer = false
+            income = mode == .income
+            entry.switchKind(toIncome: income)
+        }
+    }
+
+    /// Autres comptes (cachés seulement s'il s'agit du compte déjà choisi), par groupe.
+    private var transferTargets: [Account] {
+        let chosen = selectedTransferAccount?.persistentModelID
+        return accounts.filter { $0.persistentModelID != account.persistentModelID && (!$0.hidden || $0.persistentModelID == chosen) }
+    }
+
+    private var selectedTransferAccount: Account? {
+        guard let name = RegisterEntry.transferName(entry.category) else { return nil }
+        let key = CategoryPath.key(name)
+        return accounts.first { CategoryPath.key($0.name) == key }
+    }
+
+    private var transferAccountPicker: some View {
+        let groups = Dictionary(grouping: transferTargets) { $0.group?.name ?? SidebarModel.ungroupedTitle }
+        let order = transferTargets.reduce(into: [String]()) { list, a in
+            let g = a.group?.name ?? SidebarModel.ungroupedTitle
+            if !list.contains(g) { list.append(g) }
+        }
+        return HStack(spacing: 6) {
+            if let a = selectedTransferAccount { AccountIconView(account: a, size: 16) }
+            Picker("", selection: Binding<String?>(
+                get: { selectedTransferAccount?.key },
+                set: { key in entry.category = accounts.first { $0.key == key }.map { "[\($0.name)]" } ?? "" })) {
+                Text("Choisir un compte…").tag(String?.none)
+                ForEach(order, id: \.self) { g in
+                    Section(g) {
+                        ForEach(groups[g] ?? []) { a in Text(a.name).tag(Optional(a.key)) }
+                    }
+                }
+            }
+            .labelsHidden()
+        }
+    }
+
+    /// Case « Ne pas compter dans les rapports » ; cochée par défaut sauf pour le remboursement d'un prêt.
+    private var reportToggle: some View {
+        let p = theme.palette
+        let auto = ReportSource.transferCountsByDefault(from: account, to: selectedTransferAccount, amountCents: income ? 1 : -1)
+        let counts = entry.countsInReports ?? auto
+        return VStack(alignment: .leading, spacing: 2) {
+            Toggle("Ne pas compter dans les rapports", isOn: Binding(get: { !counts }, set: { entry.countsInReports = !$0 }))
+                .toggleStyle(.checkbox)
+                .font(theme.font(12, weight: .medium))
+            Text(!counts ? "Simple mouvement entre vos comptes : ni dépense ni revenu."
+                 : income ? "Compté comme dépense du compte d'où part l'argent."
+                 : "Compté en dépense (« \(selectedTransferAccount?.kind == .loan ? Reports.loanRepayment : Reports.transfers) »).")
+                .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 12)
     }
 
     /// Date : champ, jour précédent / suivant, « Aujourd'hui ».
@@ -313,6 +394,7 @@ struct TransactionInspector: View {
         guard let t else {
             entry = RegisterEntry.empty(date: entry.date)
             income = false
+            isTransfer = false
             original = nil
             complex = false
             wasReconciled = false
@@ -323,6 +405,7 @@ struct TransactionInspector: View {
             entry = e
             original = e
             income = e.isIncome
+            isTransfer = RegisterEntry.transferName(e.category) != nil
             complex = false
         } else {
             original = nil
@@ -386,7 +469,7 @@ struct TransactionInspector: View {
         do {
             let draft = try entry.draft(account: account, context: context)
             let t = try TransactionStore.create(draft, in: account, context: context)
-            entry = RegisterEntry.empty(date: entry.date)
+            entry = RegisterEntry.empty(date: entry.date)   // le mode (virement…) et le sens restent choisis
             error = nil
             onSaved(t.uid)
             return true
@@ -397,22 +480,27 @@ struct TransactionInspector: View {
     }
 }
 
-/// Choix Dépense / Revenu en deux pastilles colorées.
+enum EntryKind { case expense, income, transfer }
+
+/// Choix Dépense / Revenu / Virement en pastilles colorées.
 private struct KindToggle: View {
-    @Binding var income: Bool
+    @Binding var mode: EntryKind
     @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: 4) {
-            pill("Dépense", "arrow.up.right", selected: !income, color: theme.palette.debit.color) { income = false }
-            pill("Revenu", "arrow.down.left", selected: income, color: theme.palette.credit.color) { income = true }
+            pill("Dépense", "arrow.up.right", selected: mode == .expense, color: theme.palette.debit.color) { mode = .expense }
+            pill("Revenu", "arrow.down.left", selected: mode == .income, color: theme.palette.credit.color) { mode = .income }
+            pill("Virement", "arrow.left.arrow.right", selected: mode == .transfer, color: theme.accent.color) { mode = .transfer }
         }
     }
 
     private func pill(_ title: String, _ symbol: String, selected: Bool, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(theme.font(12, weight: .semibold))
+                .labelStyle(.titleOnly)
+                .font(theme.font(11.5, weight: .semibold))
+                .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
                 .foregroundStyle(selected ? Color.white : theme.palette.registerSecondaryText.color)
@@ -421,6 +509,35 @@ private struct KindToggle: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Sens d'un virement : vers un autre compte (sortie) ou depuis un autre compte (entrée).
+private struct DirectionToggle: View {
+    @Binding var incoming: Bool
+    var color: Color
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 4) {
+            pill("Vers →", selected: !incoming) { incoming = false }
+            pill("← Depuis", selected: incoming) { incoming = true }
+        }
+    }
+
+    private func pill(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(theme.font(11, weight: selected ? .semibold : .regular))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
+                .foregroundStyle(selected ? color : theme.palette.registerSecondaryText.color)
+                .background(RoundedRectangle(cornerRadius: 5).fill(selected ? color.opacity(0.15) : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? color : theme.palette.fieldBorder.color))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title.contains("Vers") ? "L'argent sort de ce compte vers l'autre" : "L'argent arrive dans ce compte depuis l'autre")
     }
 }
 
