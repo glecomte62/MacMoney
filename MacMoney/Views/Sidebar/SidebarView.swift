@@ -109,6 +109,9 @@ struct SidebarView: View {
         .contextMenu {
             if let g = section.group {
                 Button("Renommer…") { newName = g.name; renaming = g }
+                Toggle("Afficher dans l'Accueil", isOn: Binding(
+                    get: { !prefs.isHiddenOnHome(g.name) },
+                    set: { prefs.setHiddenOnHome(g.name, !$0, allGroups: groups.map(\.name)) }))
                 Button("Supprimer le groupe", role: .destructive) { deleteGroup(g) }
             }
             Button("Nouveau groupe") { addGroup() }
@@ -209,6 +212,7 @@ struct SidebarView: View {
         let name = newName.trimmingCharacters(in: .whitespaces)
         if let g = renaming, !name.isEmpty {
             if prefs.collapsedGroups.remove(g.name) != nil { prefs.collapsedGroups.insert(name) }
+            if prefs.homeHiddenGroups?.remove(g.name) != nil { prefs.homeHiddenGroups?.insert(name) }
             g.name = name
             save()
         }

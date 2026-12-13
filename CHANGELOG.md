@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.10.1 — décembre 2026 — Accueil par groupes, sans les archives
+
+- Accueil organisé comme la barre latérale : une liste et un total par groupe (Comptes, Epargne, Cartes, Prêts),
+  chaque total aussi en tête de l'Accueil, puis le net ;
+- groupes d'archives masqués de l'Accueil (par défaut, tout groupe dont le nom contient « archive ») ; clic droit
+  sur un groupe dans la barre latérale : **Afficher dans l'Accueil** ;
+- les sections sans compte compté dans le total (titulaire repris d'iCompta) ne sont plus listées.
+
 ## 2.10 — décembre 2026 — Accueil : comptes et prêts séparés, graphiques des prêts
 
 - Accueil : totaux **Comptes**, **Prêts (capital restant dû)** et **Net** séparés ; deux listes (Comptes, Prêts),

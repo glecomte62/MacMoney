@@ -70,4 +70,20 @@ final class SidebarModelTests: XCTestCase {
         XCTAssertEqual(sections.last?.total, 40)
         XCTAssertEqual(SidebarModel.grandTotal(accounts: [a, b, c, excluded], today: Day.make(2026, 12, 12)), 790)
     }
+
+    func testHomeSectionsSkipArchivesAndUncountedSections() {
+        let courant = AccountGroup(name: "COMPTES", order: 0); ctx.insert(courant)
+        let archives = AccountGroup(name: "GRP - ARCHIVES", order: 1); ctx.insert(archives)
+        let a = Account(name: "A fictif", kind: .checking); ctx.insert(a); a.group = courant
+        let old = Account(name: "Ancien fictif", kind: .checking); ctx.insert(old); old.group = archives
+        let owner = Account(name: "Titulaire fictif", kind: .other); ctx.insert(owner); owner.includedInTotal = false
+        let prefs = AppPreferences(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let titles = { SidebarModel.homeSections(accounts: [a, old, owner], groups: [courant, archives],
+                                                 hiddenOnHome: prefs.isHiddenOnHome).map(\.title) }
+        XCTAssertEqual(titles(), ["COMPTES"])
+        prefs.setHiddenOnHome("GRP - ARCHIVES", false, allGroups: ["COMPTES", "GRP - ARCHIVES"])
+        XCTAssertEqual(titles(), ["COMPTES", "GRP - ARCHIVES"])
+        prefs.setHiddenOnHome("COMPTES", true, allGroups: ["COMPTES", "GRP - ARCHIVES"])
+        XCTAssertEqual(titles(), ["GRP - ARCHIVES"])
+    }
 }

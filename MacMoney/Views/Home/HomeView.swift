@@ -16,14 +16,15 @@ struct HomeView: View {
     @Query(filter: #Predicate<Transaction> { $0.isPlanned }, sort: \Transaction.date) private var planned: [Transaction]
     @Query private var schedules: [ScheduledTransaction]
     @State private var contentWidth: CGFloat = 1200
+    @Query(sort: \AccountGroup.order) private var groups: [AccountGroup]
+    @Environment(AppPreferences.self) private var prefs
 
     var body: some View {
         let visible = accounts.filter { !$0.hidden }
-        let balances = Dictionary(visible.map { ($0.key, SidebarModel.balance($0)) }, uniquingKeysWith: { x, _ in x })
-        let money = visible.filter { $0.kind != .loan }
-        let loans = visible.filter { $0.kind == .loan }
-        let accountsTotal = Self.sum(money, balances), loansTotal = Self.sum(loans, balances)
-        let projections = LoanOutlook.projections(visible)
+        let sections = SidebarModel.homeSections(accounts: accounts, groups: groups, hiddenOnHome: prefs.isHiddenOnHome)
+        let shown = sections.flatMap(\.accounts)
+        let balances = Dictionary(shown.map { ($0.key, SidebarModel.balance($0)) }, uniquingKeysWith: { x, _ in x })
+        let projections = LoanOutlook.projections(shown)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if visible.isEmpty {
@@ -32,10 +33,9 @@ struct HomeView: View {
                                    value: 20)
                         .frame(minHeight: 320)
                 } else {
-                    header(accounts: accountsTotal, loans: loansTotal, hasLoans: !loans.isEmpty)
+                    header(sections)
                     let wide = contentWidth >= 560 + 24 + 440
-                    let left = leftColumn(money: money, loans: loans, balances: balances, accountsTotal: accountsTotal,
-                                          loansTotal: loansTotal, projections: projections)
+                    let left = leftColumn(sections: sections, balances: balances, projections: projections)
                     if wide {
                         HStack(alignment: .top, spacing: 24) {
                             left.frame(width: 560)
@@ -58,28 +58,33 @@ struct HomeView: View {
         .navigationTitle("Accueil")
     }
 
-    static func sum(_ list: [Account], _ balances: [String: Int]) -> Int {
-        list.filter(\.includedInTotal).reduce(0) { $0 + (balances[$1.key] ?? 0) }
-    }
-
-    /// Comptes (argent disponible) et prêts (capital restant dû) séparés, puis le net.
-    private func header(accounts: Int, loans: Int, hasLoans: Bool) -> some View {
+    /// Un chiffre par groupe affiché (fonctionnel, épargne…), les groupes de prêts réunis en « Prêts », puis le net.
+    private func header(_ sections: [SidebarModel.Section]) -> some View {
         let p = theme.palette
+        let loanSections = sections.filter { s in s.accounts.allSatisfy { $0.kind == .loan } }
+        let moneySections = sections.filter { s in !s.accounts.allSatisfy { $0.kind == .loan } }
+        let loans = loanSections.reduce(0) { $0 + $1.total }
+        let net = SidebarModel.grandTotal(accounts: accounts)
         return HStack(alignment: .center, spacing: 24) {
-            BanknoteStackView(tier: Banknotes.tier(totalCents: accounts), width: 150)
+            BanknoteStackView(tier: Banknotes.tier(totalCents: moneySections.first?.total ?? 0), width: 150)
             VStack(alignment: .leading, spacing: 6) {
                 ThemedTitle(text: "Soldes au \(Day.format(Date()))")
                 HStack(alignment: .lastTextBaseline, spacing: 28) {
-                    figure("Comptes", accounts, size: 28)
-                    if hasLoans {
-                        figure("Prêts (capital restant dû)", loans, size: 22)
-                        figure("Net", accounts + loans, size: 16)
+                    ForEach(Array(moneySections.enumerated()), id: \.element.id) { i, s in
+                        figure(Self.label(s.title), s.total, size: i == 0 ? 28 : 20)
                     }
+                    if !loanSections.isEmpty { figure("Prêts (capital restant dû)", loans, size: 20) }
+                    figure("Net", net, size: 16)
                 }
             }
         }
         .padding(.bottom, 4)
         .foregroundStyle(p.registerText.color)
+    }
+
+    /// « EPARGNE » → « Epargne » : titres de groupe lisibles hors de la barre latérale.
+    static func label(_ title: String) -> String {
+        title.prefix(1).uppercased() + title.dropFirst().lowercased()
     }
 
     private func figure(_ label: String, _ cents: Int, size: CGFloat) -> some View {
@@ -93,15 +98,16 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func leftColumn(money: [Account], loans: [Account], balances: [String: Int], accountsTotal: Int, loansTotal: Int,
-                            projections: [LoanOutlook.Projection]) -> some View {
+    private func leftColumn(sections: [SidebarModel.Section], balances: [String: Int], projections: [LoanOutlook.Projection]) -> some View {
         let p = theme.palette
         let byKey = Dictionary(projections.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         VStack(alignment: .leading, spacing: 12) {
-            if !money.isEmpty { listCard(title: "Comptes", accounts: money, balances: balances, total: accountsTotal, loans: [:]) }
-            if !loans.isEmpty { listCard(title: "Prêts", accounts: loans, balances: balances, total: loansTotal, loans: byKey) }
-            Text("Cliquez sur un compte pour ouvrir son registre.")
+            ForEach(sections) { s in
+                listCard(title: Self.label(s.title), accounts: s.accounts, balances: balances, total: s.total, loans: byKey)
+            }
+            Text("Cliquez sur un compte pour ouvrir son registre. Clic droit sur un groupe de la barre latérale : « Afficher dans l'Accueil ».")
                 .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                .fixedSize(horizontal: false, vertical: true)
             UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
             if !bankLinks.isEmpty { BanksHomeCard(links: bankLinks, onOpen: onOpenBanks) }
             if !fixedCharges.isEmpty, let r = try? FixedChargeSource.compute(year: Calendar.current.component(.year, from: Date()), context: context) {
@@ -144,7 +150,7 @@ struct HomeView: View {
                 .buttonStyle(.plain)
             }
             HStack {
-                Text("Total \(title.lowercased())").font(theme.font(13, weight: .semibold))
+                Text("Total").font(theme.font(13, weight: .semibold))
                 Spacer()
                 Text(Money.format(total, currency: true)).font(theme.font(13, weight: .semibold)).monospacedDigit()
                     .foregroundStyle((total < 0 ? p.debit : p.registerText).color)

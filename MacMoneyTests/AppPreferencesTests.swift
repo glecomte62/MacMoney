@@ -24,6 +24,9 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertTrue(p.showSidebarBalances)
         XCTAssertFalse(p.showHiddenAccounts)
         XCTAssertFalse(p.showPlannedInRegister)
+        XCTAssertNil(p.homeHiddenGroups)
+        XCTAssertTrue(p.isHiddenOnHome("GRP - Archivés"))
+        XCTAssertFalse(p.isHiddenOnHome("EPARGNE"))
         XCTAssertTrue(p.inspectorVisible)
         XCTAssertEqual(p.inspectorHeight, AppPreferences.defaultInspectorHeight)
         XCTAssertNil(p.accentHex(for: .ledger))
@@ -100,5 +103,13 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertEqual(t.id, .modern)
         XCTAssertEqual(t.accent, 0x123456)
         XCTAssertEqual(p.resolvedTheme(dark: true).palette, ThemeID.modern.palette(dark: true))
+    }
+
+    func testHomeHiddenGroupsPersist() {
+        let p = AppPreferences(defaults: defaults)
+        p.setHiddenOnHome("EPARGNE", true, allGroups: ["EPARGNE", "GRP - ARCHIVES"])
+        let q = AppPreferences(defaults: defaults)
+        XCTAssertEqual(q.homeHiddenGroups, ["EPARGNE", "GRP - ARCHIVES"])   // la règle des archives est conservée
+        XCTAssertTrue(q.isHiddenOnHome("EPARGNE"))
     }
 }

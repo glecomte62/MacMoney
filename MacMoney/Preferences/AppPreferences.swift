@@ -34,7 +34,7 @@ final class AppPreferences {
         static let alternatingRows = "alternatingRows", showSidebarBalances = "showSidebarBalances"
         static let showHiddenAccounts = "showHiddenAccounts", collapsedGroups = "collapsedGroups"
         static let inspectorVisible = "inspectorVisible", inspectorHeight = "inspectorHeight"
-        static let showPlannedInRegister = "showPlannedInRegister"
+        static let showPlannedInRegister = "showPlannedInRegister", homeHiddenGroups = "homeHiddenGroups"
         static func accent(_ t: ThemeID) -> String { "accent.\(t.rawValue)" }
         static func columns(_ account: String) -> String { "columns.\(account)" }
     }
@@ -53,6 +53,27 @@ final class AppPreferences {
     var collapsedGroups: Set<String> { didSet { defaults.set(Array(collapsedGroups).sorted(), forKey: Key.collapsedGroups) } }
     /// Registre : afficher les opérations prévues (échéances non validées). Masquées par défaut.
     var showPlannedInRegister: Bool { didSet { defaults.set(showPlannedInRegister, forKey: Key.showPlannedInRegister) } }
+    /// Groupes masqués de l'Accueil ; nil tant que l'utilisateur n'a rien choisi (règle : groupes d'archives).
+    var homeHiddenGroups: Set<String>? {
+        didSet {
+            if let homeHiddenGroups { defaults.set(Array(homeHiddenGroups).sorted(), forKey: Key.homeHiddenGroups) }
+            else { defaults.removeObject(forKey: Key.homeHiddenGroups) }
+        }
+    }
+
+    /// Un groupe dont le nom contient « archive » (ex. « GRP - ARCHIVES ») est masqué de l'Accueil par défaut.
+    nonisolated static func looksArchived(_ name: String) -> Bool {
+        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains("archiv")
+    }
+
+    func isHiddenOnHome(_ group: String) -> Bool { homeHiddenGroups?.contains(group) ?? Self.looksArchived(group) }
+
+    func setHiddenOnHome(_ group: String, _ hidden: Bool, allGroups: [String]) {
+        var set = homeHiddenGroups ?? Set(allGroups.filter(Self.looksArchived))
+        if hidden { set.insert(group) } else { set.remove(group) }
+        homeHiddenGroups = set
+    }
+
     var inspectorVisible: Bool { didSet { defaults.set(inspectorVisible, forKey: Key.inspectorVisible) } }
     /// Bornée à la lecture ; la poignée de la fiche passe par `clampedInspectorHeight`.
     var inspectorHeight: Double { didSet { defaults.set(inspectorHeight, forKey: Key.inspectorHeight) } }
@@ -77,6 +98,7 @@ final class AppPreferences {
         collapsedGroups = Set(defaults.stringArray(forKey: Key.collapsedGroups) ?? [])
         inspectorVisible = bool(Key.inspectorVisible, true)
         showPlannedInRegister = bool(Key.showPlannedInRegister, false)
+        homeHiddenGroups = defaults.stringArray(forKey: Key.homeHiddenGroups).map(Set.init)
         inspectorHeight = Self.clampedInspectorHeight(double(Key.inspectorHeight, Self.defaultInspectorHeight))
         var a: [ThemeID: UInt32] = [:]
         for t in ThemeID.allCases { if let v = defaults.string(forKey: Key.accent(t)).flatMap(Hex.parse) { a[t] = v } }

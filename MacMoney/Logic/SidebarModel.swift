@@ -30,6 +30,15 @@ enum SidebarModel {
         return result
     }
 
+    /// Accueil : sections de la barre latérale sans les groupes masqués de l'Accueil (archives), ni les comptes
+    /// cachés, ni les sections dont aucun compte ne compte dans le total (ex. titulaire repris d'iCompta).
+    static func homeSections(accounts: [Account], groups: [AccountGroup], hiddenOnHome: (String) -> Bool,
+                             today: Date = Date()) -> [Section] {
+        sections(accounts: accounts, groups: groups, showHidden: false, today: today).filter { s in
+            !(s.group.map { hiddenOnHome($0.name) } ?? false) && s.accounts.contains(where: \.includedInTotal)
+        }
+    }
+
     /// Total de tous les comptes inclus dans le total (« Tous les comptes » d'iCompta).
     static func grandTotal(accounts: [Account], today: Date = Date()) -> Int {
         accounts.filter(\.includedInTotal).reduce(0) { $0 + balance($1, today: today) }
