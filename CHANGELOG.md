@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.17 — décembre 2026 — Copier, coller, dupliquer une opération
+
+- registre : ⌘C / ⌘V (menu Édition) copient et collent l'opération sélectionnée quand le registre a le focus ;
+  dans un champ, ils copient le texte comme avant ;
+- clic droit sur une opération : Copier, Coller, Dupliquer ; menu Opérations › Dupliquer l'opération (⌘D) ;
+- la copie garde la date, le bénéficiaire, le mémo, les ventilations et catégories, le virement et le choix des
+  rapports ; elle repart « non pointée » ; collée dans un autre compte, elle y est créée (un virement collé dans
+  le compte d'en face est retourné) ;
+- l'opération collée est sélectionnée : la fiche permet aussitôt de changer la date, le montant ou la
+  ventilation (« Ventiler… »). Le presse-papiers du système reçoit aussi la ligne en texte.
+
 ## 2.16.1 — décembre 2026 — Ligne sélectionnée lisible
 
 - registre : la ligne sélectionnée a un fond plein à la couleur d'accent et son texte passe en blanc (avant :

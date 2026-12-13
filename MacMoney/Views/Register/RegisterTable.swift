@@ -10,6 +10,10 @@ struct RegisterTable: View {
     var onToggleCleared: (UUID) -> Void
     var onDelete: (UUID) -> Void
     var onValidate: (UUID) -> Void = { _ in }
+    var onCopy: (UUID) -> Void = { _ in }
+    var onPaste: () -> Void = {}
+    var onDuplicate: (UUID) -> Void = { _ in }
+    var canPaste: () -> Bool = { false }
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -56,6 +60,10 @@ struct RegisterTable: View {
         .background(PaperBackground())
         .contextMenu(forSelectionType: UUID.self) { ids in
             if let id = ids.first {
+                Button("Copier") { onCopy(id) }
+                Button("Coller") { onPaste() }.disabled(!canPaste())
+                Button("Dupliquer") { onDuplicate(id) }
+                Divider()
                 if rows.first(where: { $0.id == id })?.isPlanned == true {
                     Button("Valider l'échéance") { onValidate(id) }
                     Divider()
@@ -65,8 +73,11 @@ struct RegisterTable: View {
                     Divider()
                     Button("Supprimer…", role: .destructive) { onDelete(id) }
                 }
+            } else {
+                Button("Coller") { onPaste() }.disabled(!canPaste())
             }
         }
+
     }
 
     private func statusButton(_ r: RegisterRowData) -> some View {

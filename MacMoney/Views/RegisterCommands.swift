@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import SwiftUI
 
@@ -8,6 +9,26 @@ final class RegisterCommands {
     var newTransaction = 0
     var toggleCleared = 0
     var reconcile = 0
+    var duplicate = 0
+    var copy = 0
+    var paste = 0
+}
+
+/// Copier / Coller du menu Édition : sur l'opération quand le registre (un tableau) a le focus, sinon l'action
+/// habituelle envoyée au champ actif (texte de la fiche, d'une feuille…).
+@MainActor
+enum EditRouting {
+    static func targetsRegister(firstResponder: NSResponder?, registerShown: Bool) -> Bool {
+        registerShown && firstResponder is NSTableView
+    }
+
+    static func perform(_ action: Selector, register: (RegisterCommands) -> Void, commands: RegisterCommands?) {
+        if let commands, targetsRegister(firstResponder: NSApp.keyWindow?.firstResponder, registerShown: true) {
+            register(commands)
+        } else {
+            NSApp.sendAction(action, to: nil, from: nil)
+        }
+    }
 }
 
 extension FocusedValues {
@@ -21,12 +42,26 @@ struct RegisterMenuCommands: Commands {
     @FocusedValue(\.registerCommands) private var commands
 
     var body: some Commands {
+        CommandGroup(replacing: .pasteboard) {
+            Button("Couper") { NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil) }
+                .keyboardShortcut("x", modifiers: .command)
+            Button("Copier") { EditRouting.perform(#selector(NSText.copy(_:)), register: { $0.copy += 1 }, commands: commands) }
+                .keyboardShortcut("c", modifiers: .command)
+            Button("Coller") { EditRouting.perform(#selector(NSText.paste(_:)), register: { $0.paste += 1 }, commands: commands) }
+                .keyboardShortcut("v", modifiers: .command)
+            Button("Supprimer") { NSApp.sendAction(#selector(NSText.delete(_:)), to: nil, from: nil) }
+            Button("Tout sélectionner") { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+                .keyboardShortcut("a", modifiers: .command)
+        }
         CommandMenu("Opérations") {
             Button("Nouvelle opération") { commands?.newTransaction += 1 }
                 .keyboardShortcut("n", modifiers: .command)
                 .disabled(commands == nil)
             Button("Pointer / dépointer") { commands?.toggleCleared += 1 }
                 .keyboardShortcut("k", modifiers: .command)
+                .disabled(commands == nil)
+            Button("Dupliquer l'opération") { commands?.duplicate += 1 }
+                .keyboardShortcut("d", modifiers: .command)
                 .disabled(commands == nil)
             Divider()
             Button("Rapprocher…") { commands?.reconcile += 1 }

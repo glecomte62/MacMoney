@@ -64,7 +64,9 @@ struct AccountDetailView: View {
             InboxSection(account: account, onChanged: reload)
             plannedBanner
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
-                          onToggleCleared: toggle, onDelete: askDelete, onValidate: validate)
+                          onToggleCleared: toggle, onDelete: askDelete, onValidate: validate,
+                          onCopy: copy, onPaste: paste, onDuplicate: duplicate,
+                          canPaste: { TransactionClipboard.pending() != nil })
                 .overlay {
                     if model.rows.isEmpty && account.pendingCount == 0 {
                         EmptyStateView(title: "Aucune opération",
@@ -124,6 +126,10 @@ struct AccountDetailView: View {
         .onChange(of: commands.newTransaction) { selection = nil; prefs.inspectorVisible = true }
         .onChange(of: commands.toggleCleared) { if let id = selection { toggle(id) } }
         .onChange(of: commands.reconcile) { startReconcile() }
+        .onChange(of: commands.duplicate) { if let id = selection { duplicate(id) } }
+        // ⌘C / ⌘V quand le registre a le focus (menu Édition, voir `EditRouting`).
+        .onChange(of: commands.copy) { if let id = selection { copy(id) } }
+        .onChange(of: commands.paste) { paste() }
     }
 
     /// Feuilles, confirmation de suppression et alertes.
@@ -228,6 +234,29 @@ struct AccountDetailView: View {
         TransactionStore.toggleCleared(t)
         do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
         reload()
+    }
+
+    /// Copie l'opération (mémoire de l'app + texte dans le presse-papiers du système).
+    private func copy(_ id: UUID) {
+        guard let t = model.byID[id] else { return }
+        TransactionClipboard.copy(t, context: context)
+    }
+
+    /// Colle la dernière opération copiée dans ce compte et la sélectionne : la fiche permet aussitôt de changer
+    /// la date, le montant, la ventilation…
+    private func paste() {
+        guard let copied = TransactionClipboard.pending() else { return }
+        do {
+            let t = try TransactionClipboard.paste(copied, into: account, context: context)
+            reload()
+            selection = t.uid
+            prefs.inspectorVisible = true
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    private func duplicate(_ id: UUID) {
+        copy(id)
+        paste()
     }
 
     private func askDelete(_ id: UUID) {
