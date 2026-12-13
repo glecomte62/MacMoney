@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.9.3 — décembre 2026 — Soldes comme iCompta, totaux par groupe
+
+- les **opérations prévues** non validées (échéances) ne comptent plus dans le solde du compte ni dans
+  « Aujourd'hui », même quand leur date est passée : soldes identiques à iCompta (elles restent dans le solde
+  final projeté) ;
+- **total de chaque groupe** dans son en-tête (pastille verte ou rouge) et **Tous les comptes** en bas de la
+  barre latérale ;
+- import iCompta : le titulaire (compte « sans groupe » qui porte des opérations) n'est plus compté dans le total.
+
 ## 2.9.2 — décembre 2026 — Barre d'outils et suppression de compte
 
 - **barre d'outils** redessinée : chaque bouton montre une icône colorée et son nom (Comptes, Nouvelle, Pointer,

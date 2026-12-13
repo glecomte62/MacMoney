@@ -233,9 +233,10 @@ final class IComptaImporterTests: XCTestCase {
     }
 
     func testPersonHoldingTransactionsIsImportedAsAccount() throws {
-        // P1 (classe ICPerson) porte des opérations : importé comme compte « Autre », visible, sans groupe.
+        // P1 (classe ICPerson) porte des opérations : importé comme compte « Autre », visible, sans groupe,
+        // hors du total même sans réglage (NULL), comme dans iCompta.
         try useFile(extraSQL: """
-        UPDATE ICAccount SET hidden=1, includedInTotal=0 WHERE ID='P1';
+        UPDATE ICAccount SET hidden=1, includedInTotal=NULL WHERE ID='P1';
         INSERT INTO ICTransaction VALUES (20,'T20','P1','2026-12-02',NULL,0,'Chez le titulaire',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
         INSERT INTO ICTransactionSplit (sqlID,ID,"transaction","index",amount,category) VALUES (20,'S20','T20',0,'-7.5','C4');
         """)
@@ -254,7 +255,8 @@ final class IComptaImporterTests: XCTestCase {
         XCTAssertEqual(r.lines.first { $0.sourceAccountID == "P1" }?.importedCount, 1)
     }
 
-    func testPersonIncludedInTotalDefaultsToTrue() throws {
+    /// Constaté sur la vraie base (2026-12-13) : « Tous les comptes » d'iCompta ne compte pas le titulaire.
+    func testPersonIsNeverIncludedInTotal() throws {
         try useFile(extraSQL: """
         UPDATE ICAccount SET includedInTotal=NULL WHERE ID='P1';
         INSERT INTO ICTransaction VALUES (20,'T20','P1','2026-12-02',NULL,0,'Chez le titulaire',NULL,1,NULL,NULL,NULL,NULL,'ICTransactionStatus.ClearedStatus');
@@ -262,7 +264,7 @@ final class IComptaImporterTests: XCTestCase {
         """)
         _ = try importNow()
         let p = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Account>()).first { $0.sourceID == "P1" })
-        XCTAssertTrue(p.includedInTotal)
+        XCTAssertFalse(p.includedInTotal)
     }
 
     func testUnknownCategoryIsWarningOnly() throws {

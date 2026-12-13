@@ -2,10 +2,11 @@ import Foundation
 
 /// Solde affiché d'un compte : barre latérale, accueil, total.
 enum AccountBalance {
-    /// Solde initial + opérations jusqu'à aujourd'hui (opérations futures exclues).
+    /// Solde initial + opérations réelles jusqu'à aujourd'hui. Comme iCompta, les opérations prévues (échéances non
+    /// validées) sont exclues, même passées : elles ne comptent qu'une fois validées.
     static func fromTransactions(_ account: Account, today: Date = Date()) -> Int {
         let limit = Day.normalize(today)
-        return account.openingBalanceCents + account.transactions.reduce(0) { $1.date <= limit ? $0 + $1.amountCents : $0 }
+        return account.openingBalanceCents + account.transactions.reduce(0) { !$1.isPlanned && $1.date <= limit ? $0 + $1.amountCents : $0 }
     }
 
     /// Capital restant dû selon le tableau ; nil si le compte n'a pas de tableau utilisable.

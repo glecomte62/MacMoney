@@ -30,6 +30,18 @@ struct SidebarView: View {
             }
             .padding(8)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if prefs.showSidebarBalances {
+                HStack {
+                    Text("Tous les comptes").font(theme.font(12, weight: .semibold)).foregroundStyle(p.sidebarText.color)
+                    Spacer()
+                    totalBadge(SidebarModel.grandTotal(accounts: accounts))
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(p.sidebarBottom.color)
+                .overlay(alignment: .top) { Divider().overlay(p.sidebarSecondaryText.color.opacity(0.4)) }
+            }
+        }
         .background(theme.sidebarGradient)
         .sheet(item: $iconAccount) { AccountIconSheet(account: $0) }
         .confirmationDialog(deleteMessage, isPresented: Binding(get: { deletingAccount != nil }, set: { if !$0 { deletingAccount = nil } }),
@@ -86,6 +98,7 @@ struct SidebarView: View {
                 Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .bold))
                 Text(section.title.uppercased()).font(theme.font(10, weight: .semibold))
                 Spacer()
+                if prefs.showSidebarBalances { totalBadge(section.total) }
             }
             .foregroundStyle(p.sidebarSecondaryText.color)
             .padding(.top, 8).padding(.horizontal, 4)
@@ -175,6 +188,16 @@ struct SidebarView: View {
             self.error = error.localizedDescription
             return false
         }
+    }
+
+    /// Pastille du total : verte si positif ou nul, rouge si négatif (comme iCompta), chiffres lisibles sur les deux.
+    private func totalBadge(_ cents: Int) -> some View {
+        Text(Money.format(cents, currency: true))
+            .font(theme.font(10.5, weight: .bold)).monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Capsule().fill(cents < 0 ? Color(red: 0.86, green: 0.24, blue: 0.22) : Color(red: 0.24, green: 0.66, blue: 0.32)))
+            .lineLimit(1).fixedSize()
     }
 
     private func addGroup() {

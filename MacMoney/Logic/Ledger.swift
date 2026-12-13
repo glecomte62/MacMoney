@@ -8,6 +8,8 @@ enum Ledger {
         var sortIndex: Int
         var amountCents: Int
         var status: TransactionStatus
+        /// Opération prévue non validée : hors du solde « Aujourd'hui » (mais dans le solde final projeté).
+        var isPlanned = false
     }
 
     struct Summary: Equatable {
@@ -36,7 +38,7 @@ enum Ledger {
         var s = Summary(final: opening, today: opening, cleared: opening, unclearedCount: 0)
         for e in entries {
             s.final += e.amountCents
-            if e.date <= limit { s.today += e.amountCents }
+            if e.date <= limit && !e.isPlanned { s.today += e.amountCents }
             if e.status == .none { s.unclearedCount += 1 } else { s.cleared += e.amountCents }
         }
         return s
@@ -45,6 +47,6 @@ enum Ledger {
 
 extension Transaction {
     var ledgerEntry: Ledger.Entry {
-        Ledger.Entry(id: uid, date: date, sortIndex: sortIndex, amountCents: amountCents, status: status)
+        Ledger.Entry(id: uid, date: date, sortIndex: sortIndex, amountCents: amountCents, status: status, isPlanned: isPlanned)
     }
 }

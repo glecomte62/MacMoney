@@ -207,7 +207,8 @@ enum IComptaImporter {
             let account = Account(name: a.name, kind: a.isPerson ? .other : kind(a.type),
                                   group: a.isPerson ? nil : groups[a.parentID], order: i)
             account.hidden = a.isPerson ? false : a.hidden
-            account.includedInTotal = a.includedInTotal
+            // Titulaire : iCompta ne compte jamais ses opérations dans « Tous les comptes ».
+            account.includedInTotal = a.isPerson ? false : a.includedInTotal
             account.comment = a.comment ?? ""
             account.number = a.number ?? ""
             if let w = Money.cents(decimalString: a.warningBalance), w != 0 { account.warningBalanceCents = w }

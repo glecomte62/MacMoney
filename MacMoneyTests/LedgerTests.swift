@@ -34,6 +34,14 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(s.unclearedCount, 2)
     }
 
+    func testPlannedPastExcludedFromToday() {
+        var list = entries()
+        list.append(E(id: UUID(), date: Day.make(2026, 12, 4), sortIndex: 0, amountCents: -5000, status: .none, isPlanned: true))
+        let s = Ledger.summary(opening: 200000, entries: list, today: Day.make(2026, 12, 6))
+        XCTAssertEqual(s.today, 426980)          // prévue passée non validée : hors du solde du jour
+        XCTAssertEqual(s.final, 420980)          // mais dans le solde final projeté
+    }
+
     func testEmpty() {
         let s = Ledger.summary(opening: 500, entries: [], today: Day.make(2026, 1, 1))
         XCTAssertEqual(s.final, 500); XCTAssertEqual(s.today, 500); XCTAssertEqual(s.cleared, 500)

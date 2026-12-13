@@ -45,4 +45,29 @@ final class SidebarModelTests: XCTestCase {
         future.setSplits([(-500, nil, "")])
         XCTAssertEqual(SidebarModel.balance(a, today: Day.make(2026, 12, 12)), 700)
     }
+
+    func testPlannedPastExcludedFromBalance() throws {
+        let a = Account(name: "A fictif", kind: .checking); ctx.insert(a)
+        let real = Transaction(account: a, date: Day.make(2026, 12, 1), payee: "Réelle"); ctx.insert(real)
+        real.setSplits([(1000, nil, "")])
+        let planned = Transaction(account: a, date: Day.make(2026, 12, 5), payee: "Prévue passée"); ctx.insert(planned)
+        planned.setSplits([(-3000, nil, "")])
+        planned.isPlanned = true
+        XCTAssertEqual(SidebarModel.balance(a, today: Day.make(2026, 12, 12)), 1000)
+    }
+
+    func testGroupTotalsAndGrandTotal() throws {
+        let g = AccountGroup(name: "Groupe fictif", order: 0); ctx.insert(g)
+        let a = Account(name: "A fictif", kind: .checking); ctx.insert(a); a.group = g; a.openingBalanceCents = 1000
+        let b = Account(name: "B fictif", kind: .checking); ctx.insert(b); b.group = g; b.openingBalanceCents = -250
+        b.hidden = true
+        let c = Account(name: "C fictif", kind: .checking); ctx.insert(c); c.openingBalanceCents = 40
+        let excluded = Account(name: "D fictif", kind: .checking); ctx.insert(excluded); excluded.group = g
+        excluded.openingBalanceCents = 99_999; excluded.includedInTotal = false
+        let sections = SidebarModel.sections(accounts: [a, b, c, excluded], groups: [g], showHidden: false,
+                                             today: Day.make(2026, 12, 12))
+        XCTAssertEqual(sections.first?.total, 750)   // compte caché compté, compte exclu du total ignoré
+        XCTAssertEqual(sections.last?.total, 40)
+        XCTAssertEqual(SidebarModel.grandTotal(accounts: [a, b, c, excluded], today: Day.make(2026, 12, 12)), 790)
+    }
 }
