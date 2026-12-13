@@ -76,7 +76,7 @@ struct RegisterTable: View {
         return Button { onToggleCleared(r.id) } label: {
             Text(none ? "·" : r.status.mark)
                 .font(theme.font(12, weight: .bold))
-                .foregroundStyle(color)
+                .foregroundStyle(selected(r) ? Color.white : color)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
@@ -86,7 +86,7 @@ struct RegisterTable: View {
 
     private func text(_ s: String, _ r: RegisterRowData, color: UInt32? = nil) -> some View {
         Text(s).lineLimit(1)
-            .foregroundStyle((color ?? theme.palette.registerText).color.opacity(r.isPlanned ? 0.55 : 1))
+            .foregroundStyle(ink((color ?? theme.palette.registerText).color, r))
             .padding(.vertical, theme.rowPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(stripe(r))
@@ -94,7 +94,7 @@ struct RegisterTable: View {
 
     private func amount(_ s: String, _ color: UInt32, _ r: RegisterRowData) -> some View {
         Text(s).monospacedDigit().lineLimit(1)
-            .foregroundStyle(color.color.opacity(r.isPlanned ? 0.55 : 1))
+            .foregroundStyle(ink(color.color, r))
             .padding(.vertical, theme.rowPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             .background(stripe(r))
@@ -108,11 +108,11 @@ struct RegisterTable: View {
             if !r.category.isEmpty {
                 HStack(spacing: 4) {
                     if let s = r.categorySymbol { CategoryIconView(symbol: s, colorHex: r.categoryColorHex, size: 11) }
-                    Text(r.category).lineLimit(1).foregroundStyle(p.registerText.color)
+                    Text(r.category).lineLimit(1).foregroundStyle(selected(r) ? Color.white : p.registerText.color)
                 }
                 .padding(.horizontal, 7).padding(.vertical, 1)
-                .background(Capsule().fill(tint.opacity(theme.isDark ? 0.30 : 0.18)))
-                .overlay(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 1))
+                .background(Capsule().fill(selected(r) ? Color.white.opacity(0.22) : tint.opacity(theme.isDark ? 0.30 : 0.18)))
+                .overlay(Capsule().strokeBorder(selected(r) ? Color.white.opacity(0.7) : tint.opacity(0.55), lineWidth: 1))
                 .opacity(r.isPlanned ? 0.55 : 1)
             }
         }
@@ -121,9 +121,19 @@ struct RegisterTable: View {
         .background(stripe(r))
     }
 
-    /// Fond d'une ligne sur deux, débordant sur l'espace entre colonnes pour former une bande continue.
+    /// Ligne sélectionnée : fond de sélection du système (foncé), texte en blanc.
+    private func selected(_ r: RegisterRowData) -> Bool { selection == r.id }
+
+    private func ink(_ color: Color, _ r: RegisterRowData) -> Color {
+        selected(r) ? .white : color.opacity(r.isPlanned ? 0.55 : 1)
+    }
+
+    /// Fond de cellule : sélection (couleur d'accent, même quand le tableau n'a pas le focus, ex. saisie dans la
+    /// fiche) ou bande d'une ligne sur deux, débordant sur l'espace entre colonnes.
     @ViewBuilder private func stripe(_ r: RegisterRowData) -> some View {
-        if theme.alternatingRows && r.stripe {
+        if selected(r) {
+            theme.accent.color.padding(.horizontal, -8).padding(.vertical, -3)
+        } else if theme.alternatingRows && r.stripe {
             ZStack {
                 theme.palette.paperLine.color
                 theme.accent.color.opacity(theme.isDark ? 0.10 : 0.07)

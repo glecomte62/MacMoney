@@ -35,7 +35,7 @@ final class RegisterPreviewExportTests: XCTestCase {
         for (name, dark) in [("clair", false), ("sombre", true)] {
             let theme = ResolvedTheme.make(.ledger, dark: dark)
             let view = VStack(spacing: 0) {
-                RegisterTable(rows: rows, selection: .constant(nil), sortOrder: .constant([KeyPathComparator(\RegisterRowData.order, order: .reverse)]),
+                RegisterTable(rows: rows, selection: .constant(rows[3].id), sortOrder: .constant([KeyPathComparator(\RegisterRowData.order, order: .reverse)]),
                               customization: .constant(TableColumnCustomization()), onToggleCleared: { _ in }, onDelete: { _ in })
                 TransactionInspector(account: a, transaction: transfer, revision: 0, onSaved: { _ in }, onEditSplits: { _ in })
                     .frame(height: 240)

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.16.1 — décembre 2026 — Ligne sélectionnée lisible
+
+- registre : la ligne sélectionnée a un fond plein à la couleur d'accent et son texte passe en blanc (avant :
+  texte foncé sur fond bleu foncé) ; même rendu quand on saisit dans la fiche du bas.
+
 ## 2.16 — décembre 2026 — Virements, registre rayé, catégories en couleur
 
 - fiche de l'opération : Dépense / Revenu / **Virement** ; en virement, sens « Vers → » / « ← Depuis », choix
