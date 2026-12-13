@@ -19,18 +19,30 @@ enum FixedChargeSource {
     }
 
     static func setup(year: Int, context: ModelContext, create: Bool = false) throws -> FixedChargeYear? {
-        if let y = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == year })).first { return y }
+        if let y = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == year })).first {
+            if y.accountKey.isEmpty, let key = try defaultAccountKey(year: year, context: context) { y.accountKey = key }
+            return y
+        }
         guard create else { return nil }
         let y = FixedChargeYear(year: year)
-        // Compte des frais fixes : celui de l'année précédente, sinon un compte dont le nom contient « frais fixes ».
-        let previous = year - 1
-        if let p = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == previous })).first {
-            y.accountKey = p.accountKey
-        } else if let a = try context.fetch(FetchDescriptor<Account>()).first(where: { CategoryPath.key($0.name).contains("frais fixes") }) {
-            y.accountKey = a.key
-        }
+        y.accountKey = try defaultAccountKey(year: year, context: context) ?? ""
         context.insert(y)
         return y
+    }
+
+    /// Compte des frais fixes proposé : celui de l'année précédente, sinon un compte dont le nom contient
+    /// « frais fixes » ou « factures ».
+    static func defaultAccountKey(year: Int, context: ModelContext) throws -> String? {
+        let previous = year - 1
+        if let p = try context.fetch(FetchDescriptor<FixedChargeYear>(predicate: #Predicate { $0.year == previous })).first,
+           !p.accountKey.isEmpty {
+            return p.accountKey
+        }
+        let accounts = try context.fetch(FetchDescriptor<Account>()).sorted { ($0.order, $0.name) < ($1.order, $1.name) }
+        for word in ["frais fixes", "factures"] {
+            if let a = accounts.first(where: { CategoryPath.key($0.name).contains(word) }) { return a.key }
+        }
+        return nil
     }
 
     static func movements(_ account: Account, year: Int) -> [FixedCharges.Movement] {

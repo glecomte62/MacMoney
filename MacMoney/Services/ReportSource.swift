@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Du modèle vers les rapports : ventilations hors virements et opérations prévues, soldes, patrimoine.
+/// Du modèle vers les rapports : ventilations hors virements (sauf remboursements de prêts) et opérations prévues,
+/// soldes, patrimoine.
 @MainActor
 enum ReportSource {
     /// Comptes pris en compte : ceux inclus dans le total.
@@ -11,7 +12,14 @@ enum ReportSource {
         var result: [ReportEntry] = []
         for account in accounts {
             for t in account.transactions where !t.isPlanned {
-                for s in t.splits where s.transferAccount == nil {
+                for s in t.splits {
+                    if let other = s.transferAccount {
+                        // Remboursement d'un prêt (capital versé au compte de prêt) : une vraie dépense, comptée
+                        // du côté du compte qui paie ; déblocage d'un prêt et virements entre autres comptes exclus.
+                        guard other.kind == .loan, account.kind != .loan, s.amountCents < 0 else { continue }
+                        result.append(entry(s, t, account, grouping: grouping, fallback: Reports.loanRepayment))
+                        continue
+                    }
                     // Virement non lié (sans compte en face) : opération d'un groupe de virement sans catégorie.
                     if t.transferGroupID != nil && s.category == nil { continue }
                     result.append(entry(s, t, account, grouping: grouping))
@@ -21,8 +29,13 @@ enum ReportSource {
         return result
     }
 
-    static func entry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping = .main) -> ReportEntry {
+    static func entry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping = .main,
+                      fallback: String? = nil) -> ReportEntry {
         guard let c = s.category else {
+            if let fallback {
+                return ReportEntry(date: t.date, amountCents: s.amountCents, kind: .expense, root: fallback, sub: nil,
+                                   payee: t.payee, account: account.name)
+            }
             let income = s.amountCents >= 0
             return ReportEntry(date: t.date, amountCents: s.amountCents, kind: income ? .income : .expense,
                                root: income ? Reports.uncategorizedIncome : Reports.uncategorized, sub: nil,

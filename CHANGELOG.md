@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.13.1 — décembre 2026 — Crédits complets et compte FACTURES
+
+- rapports : le capital remboursé (virement vers un compte de prêt) compte en dépense, dans sa catégorie
+  (Crédits & emprunts) ou « Remboursements de prêts » ; avant, seuls les intérêts apparaissaient ;
+- charges fixes : sans compte choisi, le compte dont le nom contient « factures » (ou « frais fixes ») est relié,
+  y compris pour une année déjà créée par l'import FFMO.
+
 ## 2.13 — décembre 2026 — Rapports : dépenses et revenus par catégorie
 
 - regroupement « Par sous-catégorie » (par défaut) : Courses, Crédits, Assurances… au lieu des seules catégories

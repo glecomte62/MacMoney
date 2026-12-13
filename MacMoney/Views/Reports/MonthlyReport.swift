@@ -100,7 +100,7 @@ struct ReportPage<Content: View>: View {
             .overlay(alignment: .bottom) { Rectangle().fill(theme.accent.color).frame(height: 2) }
             content
             Spacer(minLength: 0)
-            Text("Créé le \(Day.format(generated)) · virements entre vos comptes et opérations prévues exclus · comptes inclus dans le total")
+            Text("Créé le \(Day.format(generated)) · virements entre vos comptes (sauf prêts) et opérations prévues exclus · comptes inclus dans le total")
                 .font(theme.font(8)).foregroundStyle(p.registerSecondaryText.color)
         }
         .padding(.horizontal, 36).padding(.vertical, 32)

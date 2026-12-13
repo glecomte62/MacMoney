@@ -40,6 +40,22 @@ final class ReportSourceTests: XCTestCase {
         XCTAssertEqual(Set(divers.map(\.root)), [Reports.uncategorized, Reports.uncategorizedIncome])
     }
 
+    func testLoanRepaymentCountsAsExpense() throws {
+        let a = Account(name: "Factures fictives", kind: .checking, group: nil, order: 0); ctx.insert(a)
+        let pret = Account(name: "Prêt fictif", kind: .loan, group: nil, order: 1); ctx.insert(pret)
+        let credits = MacMoney.Category(name: "Crédits"); ctx.insert(credits)
+        let capital = tx(a, Day.make(2026, 3, 5), "Banque fictive", [(-50_000, credits)]); capital.splits[0].transferAccount = pret
+        let mirror = tx(pret, Day.make(2026, 3, 5), "Banque fictive", [(50_000, credits)]); mirror.splits[0].transferAccount = a
+        let sansCat = tx(a, Day.make(2026, 3, 6), "Banque fictive", [(-20_000, nil)]); sansCat.splits[0].transferAccount = pret
+        let deblocage = tx(a, Day.make(2026, 3, 7), "Banque fictive", [(900_000, nil)]); deblocage.splits[0].transferAccount = pret
+        _ = tx(a, Day.make(2026, 3, 5), "Banque fictive", [(-8_000, credits)])
+        try ctx.save()
+        let entries = ReportSource.entries(accounts: [a, pret])
+        XCTAssertEqual(entries.map(\.amountCents).sorted(), [-50_000, -20_000, -8_000])
+        XCTAssertEqual(entries.filter { $0.root == "Crédits" }.reduce(0) { $0 + $1.expenseCents }, 58_000)
+        XCTAssertEqual(entries.first { $0.amountCents == -20_000 }?.root, Reports.loanRepayment)
+    }
+
     func testGroupingBySubcategory() throws {
         let a = Account(name: "Courant fictif", kind: .checking, group: nil, order: 0); ctx.insert(a)
         let vie = MacMoney.Category(name: "Reste à vivre"); ctx.insert(vie)

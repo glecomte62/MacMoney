@@ -31,4 +31,18 @@ final class FixedChargeSourceTests: XCTestCase {
         XCTAssertTrue(taxe.months.isEmpty)
         XCTAssertEqual(FixedCharges.Charge(id: "x", name: "", kind: .monthly).planned(month: 1), 0)
     }
+
+    /// Année déjà créée sans compte (import FFMO) : le compte « FACTURES » est relié à la lecture.
+    func testExistingYearWithoutAccountPicksFactures() throws {
+        let container = try ModelContainer(for: Schema(SchemaModels.all), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let ctx = container.mainContext
+        let courant = Account(name: "Banque fictive - COURANT", kind: .checking, order: 0); ctx.insert(courant)
+        let factures = Account(name: "Banque fictive - FACTURES", kind: .checking, order: 1); ctx.insert(factures)
+        let y = FixedChargeYear(year: 2026); ctx.insert(y)
+        try ctx.save()
+        XCTAssertEqual(try FixedChargeSource.compute(year: 2026, context: ctx).account?.key, factures.key)
+        XCTAssertEqual(y.accountKey, factures.key)
+        y.accountKey = courant.key
+        XCTAssertEqual(try FixedChargeSource.compute(year: 2026, context: ctx).account?.key, courant.key, "choix de l'utilisateur gardé")
+    }
 }

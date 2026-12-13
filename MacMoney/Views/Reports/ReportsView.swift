@@ -67,7 +67,7 @@ struct ReportsView: View {
                     ReportCard(title: "Plus grosses dépenses") { LargestExpensesList(data: data) }
                     ReportCard(title: "Bénéficiaires principaux") { TopPayeesList(data: data) }
                 }
-                Text("Virements entre vos comptes et opérations prévues exclus ; comptes inclus dans le total seulement.")
+                Text("Virements entre vos comptes (sauf remboursements de prêts) et opérations prévues exclus ; comptes inclus dans le total seulement.")
                     .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
             }
             .padding(20)
