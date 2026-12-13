@@ -74,34 +74,43 @@ struct MainWindow: View {
         }
         .toolbar(id: "main") {
             ToolbarItem(id: "colonne", placement: .navigation) {
-                Button {
+                tile("Comptes", "sidebar.left", ToolbarTile.Tint.neutral) {
                     withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
-                } label: { Label("Afficher ou masquer la barre latérale", systemImage: "sidebar.left") }
-                    .help("Afficher ou masquer la barre latérale")
+                }
+                .help("Afficher ou masquer la barre latérale")
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(id: "nouvelle", placement: .primaryAction) {
                 // Raccourcis portés par le menu « Opérations » : ils restent actifs si le bouton est retiré.
-                Button { commands.newTransaction += 1 } label: { Label("Nouvelle opération", systemImage: "plus.circle.fill") }
-                    .disabled(!showsAccount)
+                tile("Nouvelle", "plus.circle.fill", ToolbarTile.Tint.add) { commands.newTransaction += 1 }
+                    .help("Nouvelle opération").disabled(!showsAccount)
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(id: "pointer", placement: .primaryAction) {
-                Button { commands.toggleCleared += 1 } label: { Label("Pointer", systemImage: "checkmark.circle") }
-                    .disabled(!showsAccount)
+                tile("Pointer", "checkmark.circle.fill", ToolbarTile.Tint.check) { commands.toggleCleared += 1 }
+                    .help("Pointer l'opération").disabled(!showsAccount)
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(id: "rapprocher", placement: .primaryAction) {
-                Button { commands.reconcile += 1 } label: { Label("Rapprocher", systemImage: "scale.3d") }
-                    .disabled(!showsAccount)
+                tile("Rapprocher", "scale.3d", ToolbarTile.Tint.reconcile) { commands.reconcile += 1 }
+                    .help("Rapprocher le compte avec un relevé").disabled(!showsAccount)
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(id: "importer", placement: .primaryAction) {
-                Button { destination = .importer } label: { Label("Importer", systemImage: "tray.and.arrow.down.fill") }
+                tile("Importer", "tray.and.arrow.down.fill", ToolbarTile.Tint.importer) { destination = .importer }
+                    .help("Importer un relevé ou la base iCompta")
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(id: "banques", placement: .primaryAction) {
-                Button { showingBanks = true } label: { Label("Banques", systemImage: "arrow.triangle.2.circlepath") }
+                tile("Banques", "building.columns.fill", ToolbarTile.Tint.bank) { showingBanks = true }
                     .help("Synchroniser les comptes bancaires (Enable Banking)")
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(id: "compte", placement: .primaryAction, showsByDefault: false) {
-                Button { creatingAccount = true } label: { Label("Nouveau compte", systemImage: "folder.badge.plus") }
+                tile("Compte", "folder.fill.badge.plus", ToolbarTile.Tint.account) { creatingAccount = true }
+                    .help("Nouveau compte")
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         .toolbarBackground(theme.toolbarGradient, for: .windowToolbar)
         .toolbarBackground(.visible, for: .windowToolbar)
@@ -130,6 +139,11 @@ struct MainWindow: View {
         .onChange(of: accounts.filter { !$0.isDeleted }.map(\.key)) { _, keys in
             if case .account(let key) = destination, !keys.contains(key) { destination = .home }
         }
+    }
+
+    private func tile(_ title: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) { ToolbarTile(title: title, symbol: symbol, color: color) }
+            .buttonStyle(ToolbarTileButtonStyle())
     }
 
     @ViewBuilder private var detail: some View {

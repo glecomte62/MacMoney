@@ -14,6 +14,8 @@ struct SidebarView: View {
     @State private var newName = ""
     @State private var error: String?
     @State private var iconAccount: Account?
+    @State private var deletingAccount: Account?
+    @State private var deleteMessage = ""
 
     var body: some View {
         let p = theme.palette
@@ -30,6 +32,18 @@ struct SidebarView: View {
         }
         .background(theme.sidebarGradient)
         .sheet(item: $iconAccount) { AccountIconSheet(account: $0) }
+        .confirmationDialog(deleteMessage, isPresented: Binding(get: { deletingAccount != nil }, set: { if !$0 { deletingAccount = nil } }),
+                            titleVisibility: .visible) {
+            Button("Supprimer le compte", role: .destructive) {
+                guard let a = deletingAccount else { return }
+                deletingAccount = nil
+                do { try AccountStore.deleteAfterBackup(a, context: context, prefs: prefs); error = nil }
+                catch { self.error = error.localizedDescription }
+            }
+            Button("Annuler", role: .cancel) { deletingAccount = nil }
+        } message: {
+            Text("Une sauvegarde de la base est faite avant la suppression.")
+        }
         .contextMenu {
             Button("Nouveau compte…", action: onNewAccount)
             Button("Nouveau groupe") { addGroup() }
@@ -130,6 +144,11 @@ struct SidebarView: View {
             }
             Divider()
             Button("Nouveau compte…", action: onNewAccount)
+            Divider()
+            Button("Supprimer le compte…", role: .destructive) {
+                deleteMessage = AccountStore.deleteConfirmation(a, context: context)
+                deletingAccount = a
+            }
         }
     }
 

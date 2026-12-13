@@ -26,12 +26,8 @@ struct AccountEditorSheet: View {
 
     /// Calculé une seule fois, à l'appui sur « Supprimer… » (pas à chaque rendu).
     private func makeDeleteMessage() -> String {
-        var text = "Supprimer le compte et toutes ses opérations ?"
-        if let account, account.modelContext != nil {
-            let n = AccountStore.linkedTransferCount(account, context: context)
-            if n > 0 { text += " \(n) virement(s) vers d'autres comptes deviendront des opérations simples." }
-        }
-        return text
+        guard let account else { return "" }
+        return AccountStore.deleteConfirmation(account, context: context)
     }
 
     var body: some View {
@@ -83,21 +79,8 @@ struct AccountEditorSheet: View {
                         .confirmationDialog(deleteMessage, isPresented: $confirmDelete) {
                             Button("Supprimer", role: .destructive) {
                                 guard let account else { return }
-                                let key = account.key
                                 do {
-                                    // Sauvegarde d'abord : sans elle, pas de suppression.
-                                    if let store = context.container.configurations.first?.url,
-                                       FileManager.default.fileExists(atPath: store.path) {
-                                        do { try Backup.run(storeURL: store, reason: "avant-suppression-compte") }
-                                        catch {
-                                            self.error = "Compte non supprimé : \(error.localizedDescription)"
-                                            return
-                                        }
-                                    }
-                                    try AccountStore.delete(account, context: context)
-                                    // L'annulation viserait des opérations disparues avec le compte.
-                                    context.undoManager?.removeAllActions()
-                                    prefs.removeColumnCustomization(forAccount: key)
+                                    try AccountStore.deleteAfterBackup(account, context: context, prefs: prefs)
                                     dismiss()
                                 }
                                 catch { self.error = error.localizedDescription }

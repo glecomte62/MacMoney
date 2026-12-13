@@ -22,6 +22,38 @@ enum AccountStore {
         }.count
     }
 
+    /// Question posée avant la suppression (nombre de virements qui deviendront des opérations simples).
+    static func deleteConfirmation(_ account: Account, context: ModelContext) -> String {
+        var text = "Supprimer le compte « \(account.name) » et toutes ses opérations ?"
+        if account.modelContext != nil {
+            let n = linkedTransferCount(account, context: context)
+            if n > 0 { text += " \(n) virement(s) vers d'autres comptes deviendront des opérations simples." }
+        }
+        return text
+    }
+
+    /// Suppression depuis l'interface : sauvegarde de la base d'abord (sans elle, rien n'est supprimé), puis
+    /// suppression ; l'historique d'annulation est vidé (il viserait des opérations disparues).
+    static func deleteAfterBackup(_ account: Account, context: ModelContext, prefs: AppPreferences) throws {
+        let key = account.key
+        // Base en mémoire (URL /dev/null) : rien à sauvegarder.
+        if let store = context.container.configurations.first?.url, store.path != "/dev/null",
+           FileManager.default.fileExists(atPath: store.path) {
+            do { try Backup.run(storeURL: store, reason: "avant-suppression-compte") }
+            catch { throw DeleteError.backupFailed(error.localizedDescription) }
+        }
+        try delete(account, context: context)
+        context.undoManager?.removeAllActions()
+        prefs.removeColumnCustomization(forAccount: key)
+    }
+
+    enum DeleteError: LocalizedError {
+        case backupFailed(String)
+        var errorDescription: String? {
+            switch self { case .backupFailed(let m): "Compte non supprimé (sauvegarde impossible) : \(m)" }
+        }
+    }
+
     /// Supprime le compte et ses opérations. Les contreparties des virements, dans les autres
     /// comptes, sont conservées comme opérations simples (sans catégorie).
     static func delete(_ account: Account, context: ModelContext) throws {

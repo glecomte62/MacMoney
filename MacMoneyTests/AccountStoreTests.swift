@@ -34,6 +34,18 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(left[0].amountCents, 500)
     }
 
+    func testDeleteAfterBackupRemovesAccountAndTransactions() throws {
+        let a = Account(name: "A fictif", kind: .checking); ctx.insert(a)
+        let t = Transaction(account: a, date: Day.make(2026, 12, 3), payee: "Simple"); ctx.insert(t)
+        t.setSplits([(-100, nil, "")])
+        try ctx.save()
+        XCTAssertTrue(AccountStore.deleteConfirmation(a, context: ctx).contains("« A fictif »"))
+        let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        try AccountStore.deleteAfterBackup(a, context: ctx, prefs: AppPreferences(defaults: defaults))
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Account>()), 0)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Transaction>()), 0)
+    }
+
     func testLinkedTransferCountIgnoresSameAccountPeers() throws {
         let a = Account(name: "A fictif", kind: .checking); ctx.insert(a)
         let group = UUID()

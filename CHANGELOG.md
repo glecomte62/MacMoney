@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.9.2 — décembre 2026 — Barre d'outils et suppression de compte
+
+- **barre d'outils** redessinée : chaque bouton montre une icône colorée et son nom (Comptes, Nouvelle, Pointer,
+  Rapprocher, Importer, Banques), surlignage au survol ; boutons inutilisables estompés ;
+- clic droit sur un compte de la barre latérale : **Supprimer le compte…** (confirmation, sauvegarde de la base
+  avant).
+
 ## 2.9.1 — décembre 2026 — Double-clic sur la barre d'outils
 
 - double-cliquer dans la zone colorée de la barre d'outils (brune dans le Livre coloré) agrandit de nouveau la
