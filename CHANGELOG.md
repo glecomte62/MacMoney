@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.10 — décembre 2026 — Accueil : comptes et prêts séparés, graphiques des prêts
+
+- Accueil : totaux **Comptes**, **Prêts (capital restant dû)** et **Net** séparés ; deux listes (Comptes, Prêts),
+  chaque prêt avec sa mensualité et sa fin prévue ;
+- graphiques **Durée restante des prêts** (barre par prêt jusqu'à sa fin) et **Charge mensuelle des prêts**
+  (empilée par prêt, diminue à mesure que les prêts finissent ; détail au survol) ;
+- calcul exact si les conditions du prêt sont saisies, sinon **estimé** d'après les remboursements des 6 derniers
+  mois (capital seulement), signalé « estimé » ;
+- barre latérale : largeur réglable jusqu'à 640 points (noms des comptes lisibles en entier).
+
 ## 2.9.4 — décembre 2026 — Registre : plus récentes d'abord, échéances masquées
 
 - registre trié par défaut des opérations **les plus récentes aux plus anciennes** (clic sur « Date » pour inverser) ;

@@ -15,12 +15,15 @@ struct HomeView: View {
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(filter: #Predicate<Transaction> { $0.isPlanned }, sort: \Transaction.date) private var planned: [Transaction]
     @Query private var schedules: [ScheduledTransaction]
+    @State private var contentWidth: CGFloat = 1200
 
     var body: some View {
-        let p = theme.palette
         let visible = accounts.filter { !$0.hidden }
         let balances = Dictionary(visible.map { ($0.key, SidebarModel.balance($0)) }, uniquingKeysWith: { x, _ in x })
-        let total = visible.filter(\.includedInTotal).reduce(0) { $0 + (balances[$1.key] ?? 0) }
+        let money = visible.filter { $0.kind != .loan }
+        let loans = visible.filter { $0.kind == .loan }
+        let accountsTotal = Self.sum(money, balances), loansTotal = Self.sum(loans, balances)
+        let projections = LoanOutlook.projections(visible)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if visible.isEmpty {
@@ -29,71 +32,139 @@ struct HomeView: View {
                                    value: 20)
                         .frame(minHeight: 320)
                 } else {
-                    HStack(alignment: .center, spacing: 24) {
-                        BanknoteStackView(tier: Banknotes.tier(totalCents: total), width: 150)
-                        VStack(alignment: .leading, spacing: 4) {
-                            ThemedTitle(text: "Soldes au \(Day.format(Date()))")
-                            Text(Money.format(total, currency: true))
-                                .font(theme.font(28, weight: .semibold)).monospacedDigit()
-                                .foregroundStyle((total < 0 ? p.debit : p.registerText).color)
-                            Text("Total des comptes inclus").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                    header(accounts: accountsTotal, loans: loansTotal, hasLoans: !loans.isEmpty)
+                    let wide = contentWidth >= 560 + 24 + 440
+                    let left = leftColumn(money: money, loans: loans, balances: balances, accountsTotal: accountsTotal,
+                                          loansTotal: loansTotal, projections: projections)
+                    if wide {
+                        HStack(alignment: .top, spacing: 24) {
+                            left.frame(width: 560)
+                            if !projections.isEmpty { LoanChartsView(projections: projections).frame(maxWidth: 900) }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 16) {
+                            left.frame(maxWidth: 560)
+                            if !projections.isEmpty { LoanChartsView(projections: projections).frame(maxWidth: 900) }
                         }
                     }
-                    .padding(.bottom, 4)
-                }
-                if !visible.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(visible.enumerated()), id: \.element.key) { i, a in
-                        let b = balances[a.key] ?? 0
-                        Button { onOpenAccount(a.key) } label: {
-                            HStack(spacing: 8) {
-                                Circle().fill(a.displayColorHex.color).frame(width: 10, height: 10)
-                                AccountIconView(account: a, size: 18)
-                                Text(a.name)
-                                Spacer()
-                                Text(Money.format(b, currency: true)).monospacedDigit()
-                                    .foregroundStyle((b < 0 ? p.debit : p.registerText).color)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 4 + theme.rowPadding)
-                            .background((theme.alternatingRows && i % 2 == 1 ? p.paperAlt : p.paper).color)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    HStack {
-                        Text("Total").font(theme.font(13, weight: .semibold))
-                        Spacer()
-                        Text(Money.format(total, currency: true)).font(theme.font(13, weight: .semibold)).monospacedDigit()
-                            .foregroundStyle((total < 0 ? p.debit : p.registerText).color)
-                    }
-                    .padding(10)
-                    .background(p.paper.color)
-                    .overlay(alignment: .top) { Rectangle().fill(p.paperLine.color).frame(height: 1) }
-                }
-                .font(theme.font(13))
-                .foregroundStyle(p.registerText.color)
-                .background(PaperBackground())
-                .clipShape(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous).strokeBorder(p.fieldBorder.color))
-                .shadow(color: .black.opacity(theme.style.relief ? 0.2 : 0), radius: 3, y: 2)
-                .frame(maxWidth: 560)
-                Text("Cliquez sur un compte pour ouvrir son registre.")
-                    .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
-                UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
-                    .frame(maxWidth: 560)
-                if !bankLinks.isEmpty {
-                    BanksHomeCard(links: bankLinks, onOpen: onOpenBanks).frame(maxWidth: 560)
-                }
-                if !fixedCharges.isEmpty, let r = try? FixedChargeSource.compute(year: Calendar.current.component(.year, from: Date()), context: context) {
-                    FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges).frame(maxWidth: 560)
-                }
                 }
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        // Largeur disponible : graphiques à droite de la liste si elle le permet, sinon dessous.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 40 } action: { contentWidth = $0 }
         .themedSurface(.window)
         .navigationTitle("Accueil")
+    }
+
+    static func sum(_ list: [Account], _ balances: [String: Int]) -> Int {
+        list.filter(\.includedInTotal).reduce(0) { $0 + (balances[$1.key] ?? 0) }
+    }
+
+    /// Comptes (argent disponible) et prêts (capital restant dû) séparés, puis le net.
+    private func header(accounts: Int, loans: Int, hasLoans: Bool) -> some View {
+        let p = theme.palette
+        return HStack(alignment: .center, spacing: 24) {
+            BanknoteStackView(tier: Banknotes.tier(totalCents: accounts), width: 150)
+            VStack(alignment: .leading, spacing: 6) {
+                ThemedTitle(text: "Soldes au \(Day.format(Date()))")
+                HStack(alignment: .lastTextBaseline, spacing: 28) {
+                    figure("Comptes", accounts, size: 28)
+                    if hasLoans {
+                        figure("Prêts (capital restant dû)", loans, size: 22)
+                        figure("Net", accounts + loans, size: 16)
+                    }
+                }
+            }
+        }
+        .padding(.bottom, 4)
+        .foregroundStyle(p.registerText.color)
+    }
+
+    private func figure(_ label: String, _ cents: Int, size: CGFloat) -> some View {
+        let p = theme.palette
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(Money.format(cents, currency: true))
+                .font(theme.font(size, weight: .semibold)).monospacedDigit()
+                .foregroundStyle((cents < 0 ? p.debit : p.registerText).color)
+            Text(label).font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+        }
+    }
+
+    @ViewBuilder
+    private func leftColumn(money: [Account], loans: [Account], balances: [String: Int], accountsTotal: Int, loansTotal: Int,
+                            projections: [LoanOutlook.Projection]) -> some View {
+        let p = theme.palette
+        let byKey = Dictionary(projections.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        VStack(alignment: .leading, spacing: 12) {
+            if !money.isEmpty { listCard(title: "Comptes", accounts: money, balances: balances, total: accountsTotal, loans: [:]) }
+            if !loans.isEmpty { listCard(title: "Prêts", accounts: loans, balances: balances, total: loansTotal, loans: byKey) }
+            Text("Cliquez sur un compte pour ouvrir son registre.")
+                .font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+            UpcomingSchedulesCard(planned: planned, schedules: schedules, onOpen: onOpenSchedules)
+            if !bankLinks.isEmpty { BanksHomeCard(links: bankLinks, onOpen: onOpenBanks) }
+            if !fixedCharges.isEmpty, let r = try? FixedChargeSource.compute(year: Calendar.current.component(.year, from: Date()), context: context) {
+                FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges)
+            }
+        }
+    }
+
+    /// Liste de soldes ; pour les prêts, la mensualité et la fin prévue sous le nom.
+    private func listCard(title: String, accounts list: [Account], balances: [String: Int], total: Int,
+                          loans: [String: LoanOutlook.Projection]) -> some View {
+        let p = theme.palette
+        return VStack(spacing: 0) {
+            HStack {
+                Text(title.uppercased()).font(theme.font(11, weight: .semibold)).foregroundStyle(p.registerSecondaryText.color)
+                Spacer()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(p.paper.color)
+            ForEach(Array(list.enumerated()), id: \.element.key) { i, a in
+                let b = balances[a.key] ?? 0
+                Button { onOpenAccount(a.key) } label: {
+                    HStack(spacing: 8) {
+                        Circle().fill(a.displayColorHex.color).frame(width: 10, height: 10)
+                        AccountIconView(account: a, size: 18)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(a.name)
+                            if let l = loans[a.key], l.monthlyCents > 0 {
+                                Text(loanDetail(l)).font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+                            }
+                        }
+                        Spacer()
+                        Text(Money.format(b, currency: true)).monospacedDigit()
+                            .foregroundStyle((b < 0 ? p.debit : p.registerText).color)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 4 + theme.rowPadding)
+                    .background((theme.alternatingRows && i % 2 == 1 ? p.paperAlt : p.paper).color)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            HStack {
+                Text("Total \(title.lowercased())").font(theme.font(13, weight: .semibold))
+                Spacer()
+                Text(Money.format(total, currency: true)).font(theme.font(13, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle((total < 0 ? p.debit : p.registerText).color)
+            }
+            .padding(10)
+            .background(p.paper.color)
+            .overlay(alignment: .top) { Rectangle().fill(p.paperLine.color).frame(height: 1) }
+        }
+        .font(theme.font(13))
+        .foregroundStyle(p.registerText.color)
+        .background(PaperBackground())
+        .clipShape(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous).strokeBorder(p.fieldBorder.color))
+        .shadow(color: .black.opacity(theme.style.relief ? 0.2 : 0), radius: 3, y: 2)
+    }
+
+    private func loanDetail(_ l: LoanOutlook.Projection) -> String {
+        var text = "\(Money.format(l.monthlyCents, currency: true)) / mois"
+        if let end = l.endMonth { text += " · fin \(end.formatted(.dateTime.month(.twoDigits).year()))" }
+        return text + (l.isEstimated ? " (estimé)" : "")
     }
 }
 

@@ -66,7 +66,7 @@ struct MainWindow: View {
         NavigationSplitView(columnVisibility: $columns) {
             SidebarView(destination: $destination, onEditAccount: { editingAccount = $0 }, onNewAccount: { creatingAccount = true })
                 .id(dataVersion)
-                .navigationSplitViewColumnWidth(min: 210, ideal: 260, max: 380)
+                .navigationSplitViewColumnWidth(min: 210, ideal: 300, max: 640)
                 // Bouton système remplacé (ci-dessous) : le sien garde un fond clair illisible sur une barre sombre.
                 .toolbar(removing: .sidebarToggle)
         } detail: {
