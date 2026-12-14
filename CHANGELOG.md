@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.25 — décembre 2026 — Prêts triés par date de fin
+
+- Accueil, « Durée restante des prêts » : prêts classés du plus proche de sa fin au plus lointain (chacun garde sa
+  couleur) ;
+- l'étiquette de la barre la plus longue (« fin … · … mens. ») n'est plus coupée à droite.
+
 ## 2.24 — décembre 2026 — Registre : logo et banque du compte
 
 - en tête du registre : logo du compte (ou son symbole sur sa couleur), son nom et, dessous, la banque et le numéro ;

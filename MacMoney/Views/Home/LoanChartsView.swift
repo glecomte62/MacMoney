@@ -12,7 +12,8 @@ struct LoanChartsView: View {
 
     private var palette: [UInt32] { colorScheme == .dark ? ReportColors.dark : ReportColors.light }
     private func color(_ p: LoanOutlook.Projection) -> Color { palette[p.colorIndex % palette.count].color }
-    private var dated: [LoanOutlook.Projection] { projections.filter { $0.endMonth != nil } }
+    /// Prêts à durée connue, de celui qui finit le plus tôt à celui qui finit le plus tard.
+    private var dated: [LoanOutlook.Projection] { Self.byEnd(projections) }
     private var undated: [LoanOutlook.Projection] { projections.filter { $0.endMonth == nil } }
 
     var body: some View {
@@ -65,6 +66,13 @@ struct LoanChartsView: View {
         }
     }
 
+    /// Prêts à durée connue triés par mois de fin croissant (à fin égale : par nom).
+    static func byEnd(_ projections: [LoanOutlook.Projection]) -> [LoanOutlook.Projection] {
+        projections.filter { $0.endMonth != nil }.sorted {
+            ($0.endMonth!, $0.name.localizedLowercase) < ($1.endMonth!, $1.name.localizedLowercase)
+        }
+    }
+
     private func endLabel(_ loan: LoanOutlook.Projection) -> String {
         guard let end = loan.endMonth else { return "" }
         let years = loan.monthsLeft / 12, months = loan.monthsLeft % 12
@@ -75,10 +83,10 @@ struct LoanChartsView: View {
     }
 
     private var lastMonth: Date { dated.compactMap(\.endMonth).max() ?? today }
-    /// Place à droite pour l'étiquette de la barre la plus longue.
+    /// Place à droite pour l'étiquette de la barre la plus longue (« fin 04/2045 · 18 ans 4 mois · 220 mens. »).
     private var lastMonthPadded: Date {
         let span = max(1, Day.calendar.dateComponents([.month], from: today, to: lastMonth).month ?? 1)
-        return Day.calendar.date(byAdding: .month, value: max(6, span / 3), to: lastMonth) ?? lastMonth
+        return Day.calendar.date(byAdding: .month, value: max(8, span / 2), to: lastMonth) ?? lastMonth
     }
     private var yearStride: Int {
         let years = (Day.calendar.dateComponents([.year], from: today, to: lastMonth).year ?? 0)
