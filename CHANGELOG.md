@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 2.22.1 — décembre 2026 — Logos de banque
+
+- les adresses d'icônes contenant « &amp; » (Caisse d'Épargne…) sont décodées : le serveur répondait « introuvable » ;
+- une image unie (favicon tout blanc, carré transparent) n'est plus prise pour un logo.
+
 ## 2.22 — décembre 2026 — Banques : type de solde
 
 - à chaque synchronisation, tous les soldes envoyés par la banque sont notés (comptable, disponible,

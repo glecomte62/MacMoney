@@ -10,6 +10,7 @@ final class BankLogoTests: XCTestCase {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
         NSColor.blue.setFill(); NSRect(x: 0, y: 0, width: side, height: side).fill()
+        NSColor.red.setFill(); NSRect(x: 0, y: 0, width: side / 2, height: side / 2).fill()
         NSGraphicsContext.restoreGraphicsState()
         return rep.representation(using: .png, properties: [:])!
     }
@@ -66,6 +67,41 @@ final class BankLogoTests: XCTestCase {
             return d
         }
         XCTAssertNotNil(data)
+    }
+
+    func plain(_ side: Int, _ color: NSColor) -> Data {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        color.setFill(); NSRect(x: 0, y: 0, width: side, height: side).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])!
+    }
+
+    /// Cas réel (caisse-epargne.fr) : adresses d'icônes avec « &amp; » et favicon.ico tout blanc.
+    func testDecodesEntitiesAndSkipsBlankFavicon() async {
+        let html = #"<link rel="apple-touch-icon" href="https://cdn.exemple.test/logo.png?func=bound&amp;w=100&amp;h=100" />"#
+        XCTAssertEqual(BankLogo.iconLinks(html: html, base: URL(string: "https://www.banque-fictive.test/")!).map(\.absoluteString),
+                       ["https://cdn.exemple.test/logo.png?func=bound&w=100&h=100"])
+        let pages: [String: Data] = [
+            "https://www.banque-fictive.test/": Data(html.utf8),
+            "https://cdn.exemple.test/logo.png?func=bound&w=100&h=100": png(100),
+            "https://www.banque-fictive.test/favicon.ico": plain(16, .white),
+        ]
+        let data = await BankLogo.find(domain: "banque-fictive.test") { url in
+            guard let d = pages[url.absoluteString] else { throw URLError(.fileDoesNotExist) }
+            return d
+        }
+        XCTAssertNotNil(data)
+        XCTAssertFalse(BankLogo.isBlank(data!))
+        XCTAssertTrue(BankLogo.isBlank(AccountIcon.thumbnail(from: plain(16, .white))!))
+        XCTAssertTrue(BankLogo.isBlank(AccountIcon.thumbnail(from: plain(16, .clear))!))
+        let onlyBlank = await BankLogo.find(domain: "banque-fictive.test") { url in
+            guard url.absoluteString.hasSuffix("favicon.ico") else { throw URLError(.fileDoesNotExist) }
+            return self.plain(16, .white)
+        }
+        XCTAssertNil(onlyBlank, "un favicon blanc n'est pas un logo")
     }
 
     func testFindReturnsNilWhenNothing() async {

@@ -32,6 +32,7 @@ enum BankLogo {
                 }.first ?? ""
                 attrs[name] = value
             }
+            attrs = attrs.mapValues(decodeEntities)
             let rels = (attrs["rel"] ?? "").lowercased().split(separator: " ").map(String.init)
             let apple = rels.contains { $0.hasPrefix("apple-touch-icon") }
             guard apple || rels.contains("icon"), let href = attrs["href"], !href.isEmpty,
@@ -47,6 +48,32 @@ enum BankLogo {
                 return a.offset < b.offset
             }
             .map(\.element.url)
+    }
+
+    /// Entités HTML d'un attribut (« &amp; » dans les adresses d'icônes : sans décodage, le serveur répond 404).
+    static func decodeEntities(_ s: String) -> String {
+        guard s.contains("&") else { return s }
+        var out = s
+        for (entity, char) in [("&quot;", "\""), ("&#34;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"),
+                               ("&#38;", "&"), ("&#x26;", "&"), ("&amp;", "&")] {
+            out = out.replacingOccurrences(of: entity, with: char, options: .caseInsensitive)
+        }
+        return out
+    }
+
+    /// Vrai si l'image n'a rien à montrer : entièrement transparente ou d'une seule couleur (favicon blanc, carré vide).
+    static func isBlank(_ data: Data) -> Bool {
+        guard let rep = NSBitmapImageRep(data: data)?.converting(to: .deviceRGB, renderingIntent: .default) else { return true }
+        var first: (Int, Int, Int)?
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
+                guard let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.1 else { continue }
+                let v = (Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+                guard let f = first else { first = v; continue }
+                if abs(v.0 - f.0) > 12 || abs(v.1 - f.1) > 12 || abs(v.2 - f.2) > 12 { return false }
+            }
+        }
+        return true
     }
 
     /// Plus grande dimension en pixels d'une image lisible ; nil sinon.
@@ -75,7 +102,8 @@ enum BankLogo {
             candidates += ["apple-touch-icon.png", "apple-touch-icon-precomposed.png", "favicon.ico"]
                 .compactMap { URL(string: $0, relativeTo: root)?.absoluteURL }
             for url in candidates {
-                guard let data = await get(url), let px = sourcePixels(data), let thumb = AccountIcon.thumbnail(from: data) else { continue }
+                guard let data = await get(url), let px = sourcePixels(data), let thumb = AccountIcon.thumbnail(from: data),
+                      !isBlank(thumb) else { continue }
                 if px >= 32 { return thumb }
                 if fallback == nil { fallback = thumb }
             }
