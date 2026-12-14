@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.26 — décembre 2026 — Accueil : soldes en tuiles
+
+- en-tête de l'Accueil repensé : une tuile par total (Comptes, Épargne, Cartes, Prêts, Net), de même taille, avec
+  icône colorée, montant et détail (nombre de comptes ; pour les prêts, la mensualité totale) ;
+- le Net est mis en avant (fond et bordure à sa couleur) ; tuiles sur une ligne si la fenêtre le permet, sinon en
+  grille ;
+- titres de groupes accentués hors de la barre latérale (« EPARGNE » → « Épargne »).
+
 ## 2.25 — décembre 2026 — Prêts triés par date de fin
 
 - Accueil, « Durée restante des prêts » : prêts classés du plus proche de sa fin au plus lointain (chacun garde sa

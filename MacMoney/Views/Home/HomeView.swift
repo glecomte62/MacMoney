@@ -36,7 +36,7 @@ struct HomeView: View {
                                    value: 20)
                         .frame(minHeight: 320)
                 } else {
-                    header(sections)
+                    header(sections, projections: projections)
                     let wide = contentWidth >= 560 + 24 + 440
                     let left = leftColumn(sections: sections, balances: balances, projections: projections)
                     if wide {
@@ -61,43 +61,96 @@ struct HomeView: View {
         .navigationTitle("Accueil")
     }
 
-    /// Un chiffre par groupe affiché (fonctionnel, épargne…), les groupes de prêts réunis en « Prêts », puis le net.
-    private func header(_ sections: [SidebarModel.Section]) -> some View {
-        let p = theme.palette
-        let loanSections = sections.filter { s in s.accounts.allSatisfy { $0.kind == .loan } }
-        let moneySections = sections.filter { s in !s.accounts.allSatisfy { $0.kind == .loan } }
-        let loans = loanSections.reduce(0) { $0 + $1.total }
-        let net = SidebarModel.grandTotal(accounts: accounts, balance: cache.balance)
-        return HStack(alignment: .center, spacing: 24) {
-            BanknoteStackView(tier: Banknotes.tier(totalCents: moneySections.first?.total ?? 0), width: 150)
-            VStack(alignment: .leading, spacing: 6) {
-                ThemedTitle(text: "Soldes au \(Day.format(Date()))")
-                HStack(alignment: .lastTextBaseline, spacing: 28) {
-                    ForEach(Array(moneySections.enumerated()), id: \.element.id) { i, s in
-                        figure(Self.label(s.title), s.total, size: i == 0 ? 28 : 20)
-                    }
-                    if !loanSections.isEmpty { figure("Prêts (capital restant dû)", loans, size: 20) }
-                    figure("Net", net, size: 16)
+    /// Un chiffre par groupe affiché (comptes, épargne…), les groupes de prêts réunis en « Prêts », puis le net :
+    /// une tuile chacun, de même taille, le net mis en avant.
+    private func header(_ sections: [SidebarModel.Section], projections: [LoanOutlook.Projection]) -> some View {
+        let tiles = Self.tiles(sections: sections, net: SidebarModel.grandTotal(accounts: accounts, balance: cache.balance),
+                               projections: projections)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 16) {
+                BanknoteStackView(tier: Banknotes.tier(totalCents: tiles.first?.cents ?? 0), width: 96)
+                VStack(alignment: .leading, spacing: 3) {
+                    ThemedTitle(text: "Soldes au \(Day.format(Date()))")
+                    Text("Comptes inclus dans le total, groupes affichés dans l'Accueil.")
+                        .font(theme.font(11)).foregroundStyle(theme.palette.registerSecondaryText.color)
+                }
+            }
+            // Toutes les tuiles sur une ligne si la largeur le permet, sinon en grille.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(tiles) { HomeTotalTile(tile: $0).frame(minWidth: 165, maxWidth: 300) }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 320), spacing: 12, alignment: .top)],
+                          alignment: .leading, spacing: 12) {
+                    ForEach(tiles) { HomeTotalTile(tile: $0) }
                 }
             }
         }
         .padding(.bottom, 4)
-        .foregroundStyle(p.registerText.color)
     }
 
-    /// « EPARGNE » → « Epargne » : titres de groupe lisibles hors de la barre latérale.
-    static func label(_ title: String) -> String {
-        title.prefix(1).uppercased() + title.dropFirst().lowercased()
+    struct Tile: Identifiable, Equatable {
+        var id: String { label }
+        var label: String
+        var symbol: String
+        var tint: UInt32
+        var cents: Int
+        var detail: String
+        var emphasized = false
     }
 
-    private func figure(_ label: String, _ cents: Int, size: CGFloat) -> some View {
-        let p = theme.palette
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(Money.format(cents, currency: true))
-                .font(theme.font(size, weight: .semibold)).monospacedDigit()
-                .foregroundStyle((cents < 0 ? p.debit : p.registerText).color)
-            Text(label).font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+    /// Tuiles de l'en-tête (testable) : groupes non-prêts, puis « Prêts » (capital restant dû, mensualités), puis le net.
+    static func tiles(sections: [SidebarModel.Section], net: Int, projections: [LoanOutlook.Projection]) -> [Tile] {
+        let isLoans: (SidebarModel.Section) -> Bool = { s in !s.accounts.isEmpty && s.accounts.allSatisfy { $0.kind == .loan } }
+        var tiles = sections.filter { !isLoans($0) }.map { s -> Tile in
+            let kind = mainKind(s.accounts)
+            let n = s.accounts.count
+            return Tile(label: label(s.title), symbol: kind.symbol, tint: tint(kind), cents: s.total,
+                        detail: "\(n) compte\(n > 1 ? "s" : "")")
         }
+        let loanSections = sections.filter(isLoans)
+        if !loanSections.isEmpty {
+            let n = loanSections.reduce(0) { $0 + $1.accounts.count }
+            let monthly = projections.filter { $0.endMonth != nil }.reduce(0) { $0 + $1.monthlyCents }
+            var detail = "\(n) prêt\(n > 1 ? "s" : "") · capital restant dû"
+            if monthly > 0 { detail = "\(n) prêt\(n > 1 ? "s" : "") · \(Money.format(monthly, currency: true)) / mois" }
+            tiles.append(Tile(label: "Prêts", symbol: "house.fill", tint: tint(.loan),
+                              cents: loanSections.reduce(0) { $0 + $1.total }, detail: detail))
+        }
+        tiles.append(Tile(label: "Net", symbol: "scalemass.fill", tint: 0x5B3A22, cents: net,
+                          detail: "avoirs moins dettes", emphasized: true))
+        return tiles
+    }
+
+    /// Type le plus fréquent du groupe (symbole et couleur de sa tuile).
+    static func mainKind(_ accounts: [Account]) -> AccountKind {
+        let counts = Dictionary(grouping: accounts, by: \.kind).mapValues(\.count)
+        return accounts.map(\.kind).max { (counts[$0] ?? 0) < (counts[$1] ?? 0) } ?? .other
+    }
+
+    static func tint(_ kind: AccountKind) -> UInt32 {
+        switch kind {
+        case .checking: 0x257DE0
+        case .savings: 0x008A17
+        case .creditCard: 0xF47230
+        case .loan: 0xEC4647
+        case .cash: 0xF2A600
+        case .investment: 0x00B894
+        case .other: 0x8A8A8A
+        }
+    }
+
+    /// « EPARGNE » → « Épargne » : titres de groupe lisibles hors de la barre latérale (accents rétablis pour
+    /// les mots courants écrits en majuscules sans accent).
+    static func label(_ title: String) -> String {
+        let s = title.prefix(1).uppercased() + title.dropFirst().lowercased()
+        let accents = ["Epargne": "Épargne", "Prets": "Prêts", "Credits": "Crédits", "Especes": "Espèces",
+                       "Cartes de credit": "Cartes de crédit", "Credit": "Crédit", "Pret": "Prêt"]
+        if let fixed = accents[s] { return fixed }
+        for (plain, accented) in accents where s.hasPrefix(plain + " ") {
+            return accented + s.dropFirst(plain.count)
+        }
+        return s
     }
 
     @ViewBuilder
@@ -320,5 +373,51 @@ struct BanksHomeCard: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Tuile d'un total de l'Accueil : icône colorée, libellé, montant, détail.
+struct HomeTotalTile: View {
+    var tile: HomeView.Tile
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let radius = theme.style.cornerRadius + 2
+        let tone = (tile.cents < 0 ? p.debit : p.credit).color
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: tile.symbol)
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tile.tint.color))
+                    .accessibilityHidden(true)
+                Text(tile.label).font(theme.font(12, weight: .semibold)).foregroundStyle(p.registerSecondaryText.color)
+                    .lineLimit(1)
+            }
+            Text(Money.format(tile.cents, currency: true))
+                .font(theme.font(tile.emphasized ? 24 : 22, weight: .semibold)).monospacedDigit()
+                .foregroundStyle((tile.cents < 0 ? p.debit : p.registerText).color)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(tile.detail).font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(p.paper.color)
+            if tile.emphasized {
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tone.opacity(0.07))
+            }
+        }
+        .overlay(alignment: .leading) {
+            // Liseré de couleur à gauche, comme une étiquette.
+            UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: radius, style: .continuous)
+                .fill(tile.emphasized ? tone : tile.tint.color).frame(width: 4)
+        }
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(tile.emphasized ? tone.opacity(0.55) : p.fieldBorder.color, lineWidth: tile.emphasized ? 1.5 : 1))
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .shadow(color: .black.opacity(theme.style.relief ? 0.12 : 0), radius: 2, y: 1)
+        .accessibilityElement(children: .combine)
     }
 }
