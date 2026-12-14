@@ -20,7 +20,7 @@ struct LoanChartsView: View {
             ReportCard(title: "Durée restante des prêts") { durationChart }
             ReportCard(title: "Charge mensuelle des prêts") { chargeChart }
             if projections.contains(where: { $0.isEstimated && !$0.hasEndMonth }) {
-                Text("Estimé : d'après les remboursements des 6 derniers mois (capital seulement). Indiquez le mois de fin, ou les conditions du prêt pour un calcul exact (clic droit sur le compte › Modifier…).")
+                Text("Estimé : d'après les remboursements des 6 derniers mois (capital seulement). Indiquez la durée (mois de fin ou nombre de mensualités), ou les conditions du prêt pour un calcul exact (clic droit sur le compte › Modifier…).")
                     .font(theme.font(11)).foregroundStyle(theme.palette.registerSecondaryText.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -70,7 +70,8 @@ struct LoanChartsView: View {
         let years = loan.monthsLeft / 12, months = loan.monthsLeft % 12
         var duration = years > 0 ? "\(years) an\(years > 1 ? "s" : "")" : ""
         if months > 0 { duration += (duration.isEmpty ? "" : " ") + "\(months) mois" }
-        return "fin \(end.formatted(.dateTime.month(.twoDigits).year())) · \(duration)" + (loan.isEstimated && !loan.hasEndMonth ? " (estimé)" : "")
+        return "fin \(end.formatted(.dateTime.month(.twoDigits).year())) · \(duration) · \(loan.monthsLeft) mens."
+            + (loan.isEstimated && !loan.hasEndMonth ? " (estimé)" : "")
     }
 
     private var lastMonth: Date { dated.compactMap(\.endMonth).max() ?? today }

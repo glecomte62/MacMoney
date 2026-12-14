@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.23 — décembre 2026 — Prêts : nombre de mensualités
+
+- fiche d'un compte de prêt, « Durée connue » : dernière mensualité (mois, année), **nombre de mensualités** avec
+  le mois de la première (ex. 240 à partir d'avril 2023), ou **mensualités restantes** ; la fiche affiche la
+  dernière mensualité et le nombre restant ; la saisie est gardée et réaffichée ;
+- la durée ainsi saisie alimente les graphiques de l'Accueil (durée restante, charge mensuelle) ; les barres de
+  durée indiquent aussi le nombre de mensualités restantes.
+
 ## 2.22.1 — décembre 2026 — Logos de banque
 
 - les adresses d'icônes contenant « &amp; » (Caisse d'Épargne…) sont décodées : le serveur répondait « introuvable » ;
