@@ -1,8 +1,27 @@
 Mac Money 2026 — comptes personnels
 Créé par Guillaume LECOMTE
 
-Installation : glisser MacMoney dans le dossier Applications.
-Premier lancement : clic droit sur l'app > Ouvrir (app non signée).
-Les données sont dans Documents/COMPTES/MacMoney (iCloud Drive).
-Au premier lancement, la base de Comptes 95 (Documents/COMPTES/Comptes95) est copiée ;
-l'ancien dossier n'est jamais supprimé.
+INSTALLATION
+Glissez MacMoney dans le dossier Applications, puis éjectez l'installeur.
+
+PREMIER LANCEMENT
+Mac Money n'est pas distribué par l'App Store ni notarié par Apple : au premier
+lancement, macOS peut refuser de l'ouvrir (« ne peut pas être vérifié »).
+  1. Double-cliquez sur MacMoney dans Applications, puis cliquez sur « Terminé ».
+  2. Ouvrez Réglages Système › Confidentialité et sécurité.
+  3. En bas, en face de « MacMoney a été bloqué », cliquez sur « Ouvrir quand même »
+     et confirmez avec votre mot de passe.
+Ensuite l'app s'ouvre normalement.
+
+VOS DONNÉES
+La base est dans iCloud Drive › Documents › COMPTES › MacMoney (avec les dossiers
+« Sauvegardes » et « Rapports »). Une sauvegarde est faite chaque jour.
+Au premier lancement, la base de Comptes 95 (Documents/COMPTES/Comptes95) est
+copiée ; l'ancien dossier n'est jamais supprimé.
+
+MISE À JOUR
+Quittez Mac Money, glissez la nouvelle version dans Applications et choisissez
+« Remplacer ». Vos données ne sont pas touchées.
+
+Toutes les fonctions sont décrites dans la notice d'utilisation (PDF) fournie
+avec l'installeur.
