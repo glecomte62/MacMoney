@@ -40,7 +40,7 @@ final class MonthlyReportTests: XCTestCase {
         try ctx.save()
     }
 
-    func testPDFHasFourA4PagesWithMonthTitle() throws {
+    func testPDFHasFiveA4PagesWithMonthTitle() throws {
         let container = try ModelContainer(for: Schema(SchemaModels.all), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         try Self.fixture(container.mainContext)
         let accounts = try container.mainContext.fetch(FetchDescriptor<Account>())
@@ -53,13 +53,20 @@ final class MonthlyReportTests: XCTestCase {
         XCTAssertEqual(url.lastPathComponent, "Rapport 2026-11.pdf")
         XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, "Rapports")
         let doc = try XCTUnwrap(PDFDocument(url: url))
-        XCTAssertEqual(doc.pageCount, 4)
+        XCTAssertEqual(doc.pageCount, 5)
         XCTAssertEqual(doc.page(at: 0)?.bounds(for: .mediaBox).size, MonthlyReport.pageSize)
         let text = doc.string ?? ""
         XCTAssertTrue(text.contains("Rapport de novembre 2026"), text.prefix(200).description)
         XCTAssertFalse(text.contains("Virement épargne"), "les virements entre comptes sont exclus")
         XCTAssertTrue(text.contains("Détail par catégorie"))
         XCTAssertTrue(text.contains("Loyer"), "regroupement par sous-catégorie")
+        XCTAssertTrue(text.contains("Détail des opérations"))
+        XCTAssertTrue(text.contains("Marché fictif"), "chaque opération du mois est listée")
+        XCTAssertTrue(text.contains("Total (7 opérations)"), text)
+        XCTAssertFalse(text.contains("Patrimoine"), "la partie patrimoine est retirée du PDF")
+        if let out = ProcessInfo.processInfo.environment["MM_PREVIEW_OUT"] {
+            try? FileManager.default.copyItem(at: url, to: URL(fileURLWithPath: out).appendingPathComponent("rapport-fictif.pdf"))
+        }
     }
 
     func testFolderFallsBackWithoutStore() {

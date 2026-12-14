@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.20 — décembre 2026 — Rapport PDF : détail des opérations
+
+- nouvelles pages « Détail des opérations » à la fin du PDF du mois : date, compte, bénéficiaire, catégorie,
+  dépense, revenu, une ligne par ventilation comptée dans le rapport (virements entre comptes exclus), 42 lignes
+  par page, total en fin de liste ; le compte est raccourci (« CRELAN - FACTURES » → « FACTURES ») et la
+  catégorie affichée sans son enveloppe principale ;
+- le graphique « Patrimoine, 12 derniers mois » est retiré du PDF (il reste dans l'écran Rapports).
+
 ## 2.19 — décembre 2026 — « À valider » : solde futur, suggestions visibles
 
 - en tête de la boîte « À valider » : solde actuel → solde une fois toutes les lignes validées ;

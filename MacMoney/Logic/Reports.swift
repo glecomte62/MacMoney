@@ -249,6 +249,12 @@ enum Reports {
         return kept + [CategoryLine(name: others, amountCents: rest)]
     }
 
+    /// Toutes les opérations comptées dans le rapport sur la période (une ligne par ventilation), par date puis compte.
+    static func operations(_ entries: [ReportEntry], from start: Date, to end: Date) -> [ReportEntry] {
+        entries.filter { inRange($0, start, end) }
+            .sorted { ($0.date, $0.account, $0.payee, $0.amountCents) < ($1.date, $1.account, $1.payee, $1.amountCents) }
+    }
+
     static func largestExpenses(_ entries: [ReportEntry], from start: Date, to end: Date, limit: Int = 10) -> [ReportEntry] {
         Array(entries.filter { inRange($0, start, end) && $0.amountCents < 0 }
             .sorted { $0.expenseCents != $1.expenseCents ? $0.expenseCents > $1.expenseCents : $0.date < $1.date }

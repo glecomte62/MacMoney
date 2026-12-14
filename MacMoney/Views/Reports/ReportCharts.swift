@@ -39,6 +39,8 @@ struct ReportData {
     var wealth: [ReportSource.WealthPoint]
     var accounts: [ReportSource.AccountLine]
     var largest: [ReportEntry]
+    /// Détail des opérations de la période (rapport PDF).
+    var operations: [ReportEntry] = []
     var payees: [Reports.PayeeLine]
     var colors: ReportColors
     var symbols: [String: String]
@@ -70,6 +72,7 @@ struct ReportData {
             wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today),
             accounts: ReportSource.accountLines(accounts, month: last, archived: archived),
             largest: Reports.largestExpenses(entries, from: first.start, to: last.end),
+            operations: Reports.operations(entries, from: first.start, to: last.end),
             payees: Reports.topPayees(entries, from: first.start, to: last.end),
             colors: ReportColors(roots: lineCategories, dark: dark),
             symbols: Dictionary(lineCategories.map { ($0.name, $0.displaySymbol) }, uniquingKeysWith: { a, _ in a }))
@@ -421,6 +424,82 @@ struct AccountBalancesTable: View {
 }
 
 /// Plus grosses dépenses et bénéficiaires principaux.
+/// Détail des opérations : date, compte, bénéficiaire, catégorie, dépense, revenu (lignes `rowRange` seulement).
+struct OperationsTable: View {
+    var data: ReportData
+    var rowRange: Range<Int>
+    /// Ligne de total sous la dernière page.
+    var showTotal = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        let rows = Array(data.operations[rowRange.clamped(to: 0..<data.operations.count)])
+        VStack(spacing: 0) {
+            line(date: "Date", account: "Compte", payee: "Bénéficiaire", category: "Catégorie", expense: "Dépense", income: "Revenu")
+                .font(theme.font(8.5, weight: .semibold)).foregroundStyle(p.registerSecondaryText.color)
+                .padding(.bottom, 3)
+                .overlay(alignment: .bottom) { Rectangle().fill(p.fieldBorder.color).frame(height: 1) }
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, e in
+                line(date: Day.format(e.date), account: Self.shortAccount(e.account), payee: e.payee.isEmpty ? "—" : e.payee,
+                     category: Self.shortCategory(e.fullPath),
+                     expense: e.expenseCents > 0 ? Money.format(e.expenseCents, currency: false) : "",
+                     income: e.incomeCents > 0 ? Money.format(e.incomeCents, currency: false) : "",
+                     symbol: data.treeSymbols[e.fullPath.joined(separator: " › ")] ?? data.symbols[e.root],
+                     colorHex: data.treeColors[e.fullPath.joined(separator: " › ")] ?? data.colors.byName[e.root])
+                    .frame(height: Self.rowHeight)
+                    .background(i % 2 == 1 ? p.fieldBorder.color.opacity(0.12) : Color.clear)
+            }
+            if showTotal {
+                let expense = data.operations.reduce(0) { $0 + $1.expenseCents }
+                let income = data.operations.reduce(0) { $0 + $1.incomeCents }
+                HStack(spacing: 4) {
+                    Text("Total (\(data.operations.count) opérations)").frame(maxWidth: .infinity, alignment: .leading)
+                    Text(Money.format(expense, currency: false)).monospacedDigit().foregroundStyle(p.debit.color)
+                        .frame(width: 58, alignment: .trailing)
+                    Text(Money.format(income, currency: false)).monospacedDigit().foregroundStyle(p.credit.color)
+                        .frame(width: 58, alignment: .trailing)
+                }
+                .font(theme.font(8.5, weight: .semibold))
+                    .padding(.top, 3)
+                    .overlay(alignment: .top) { Rectangle().fill(p.fieldBorder.color).frame(height: 1) }
+            }
+        }
+        .font(theme.font(8.5)).foregroundStyle(p.registerText.color)
+    }
+
+    /// Hauteur fixe d'une ligne : le nombre de lignes par page A4 en dépend (`MonthlyReport.operationRowsPerPage`).
+    static let rowHeight: CGFloat = 14
+
+    /// « CRELAN - FACTURES » → « FACTURES » : la banque se répète sur toutes les lignes.
+    static func shortAccount(_ name: String) -> String {
+        guard let r = name.range(of: " - "), !name[r.upperBound...].trimmingCharacters(in: .whitespaces).isEmpty else { return name }
+        return String(name[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Catégorie sans son enveloppe principale quand elle a une sous-catégorie (« RESTE A VIVRE › COURSES » → « COURSES »).
+    static func shortCategory(_ path: [String]) -> String {
+        (path.count > 1 ? Array(path.dropFirst()) : path).joined(separator: " › ")
+    }
+
+    private func line(date: String, account: String, payee: String, category: String, expense: String, income: String,
+                      symbol: String? = nil, colorHex: UInt32? = nil) -> some View {
+        let p = theme.palette
+        return HStack(spacing: 4) {
+            Text(date).monospacedDigit().frame(width: 40, alignment: .leading)
+            Text(account).lineLimit(1).truncationMode(.middle).frame(width: 74, alignment: .leading)
+            Text(payee).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 3) {
+                if let symbol { CategoryIconView(symbol: symbol, colorHex: colorHex).scaleEffect(0.7).frame(width: 11, height: 11) }
+                Text(category).lineLimit(1).truncationMode(.tail)
+            }
+            .frame(width: 136, alignment: .leading)
+            Text(expense).monospacedDigit().foregroundStyle(p.debit.color).frame(width: 58, alignment: .trailing)
+            Text(income).monospacedDigit().foregroundStyle(p.credit.color).frame(width: 58, alignment: .trailing)
+        }
+    }
+}
+
 struct LargestExpensesList: View {
     var data: ReportData
     @Environment(\.theme) private var theme

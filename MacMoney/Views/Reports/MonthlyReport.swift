@@ -3,7 +3,8 @@ import CoreGraphics
 import SwiftData
 import SwiftUI
 
-/// Rapport mensuel PDF : quatre pages A4 au style du thème (toujours en clair).
+/// Rapport mensuel PDF : pages A4 au style du thème (toujours en clair) — synthèse, détail par catégorie, soldes,
+/// plus grosses dépenses, puis détail des opérations.
 @MainActor
 enum MonthlyReport {
     static let pageSize = CGSize(width: 595, height: 842)
@@ -18,6 +19,8 @@ enum MonthlyReport {
 
     /// Lignes du « Détail par catégorie » par page A4 (la première porte aussi la ligne du total).
     static let treeRowsPerPage = 33
+    /// Lignes du « Détail des opérations » par page A4.
+    static let operationRowsPerPage = 42
 
     static func pages(_ data: ReportData, month: ReportMonth, theme: ResolvedTheme, generated: Date = Date()) -> [AnyView] {
         let treeRows = CategoryTreeTable.fullRowCount(data)
@@ -39,14 +42,22 @@ enum MonthlyReport {
         let rest: [AnyView] = [
             AnyView(VStack(alignment: .leading, spacing: 12) {
                 ReportCard(title: "Soldes des comptes, début et fin de \(month.label)") { AccountBalancesTable(data: data) }
-                ReportCard(title: "Patrimoine, 12 derniers mois") { WealthChart(data: data, interactive: false).frame(height: 220) }
             }),
             AnyView(VStack(alignment: .leading, spacing: 12) {
                 ReportCard(title: "Les 10 plus grosses dépenses") { LargestExpensesList(data: data) }
                 ReportCard(title: "Bénéficiaires principaux") { TopPayeesList(data: data) }
             }),
         ]
-        let views = first + treePages + rest
+        let count = data.operations.count
+        let operationPages: [AnyView] = stride(from: 0, to: max(count, 1), by: operationRowsPerPage).map { start in
+            let range = start..<(start + operationRowsPerPage)
+            return AnyView(ReportCard(title: start == 0 ? "Détail des opérations" : "Détail des opérations (suite)") {
+                if count == 0 { Text("Aucune opération ce mois-ci.") } else {
+                    OperationsTable(data: data, rowRange: range, showTotal: range.upperBound >= count)
+                }
+            })
+        }
+        let views = first + treePages + rest + operationPages
         return views.enumerated().map { i, content in
             AnyView(ReportPage(month: month, number: i + 1, count: views.count, generated: generated) { content }
                 .environment(\.theme, theme))
