@@ -12,6 +12,8 @@ final class RegisterCommands {
     var duplicate = 0
     var copy = 0
     var paste = 0
+    /// Fichier › Imprimer… (⌘P) : imprime le registre affiché.
+    var print = 0
 }
 
 /// Copier / Coller du menu Édition : sur l'opération quand le registre (un tableau) a le focus, sinon l'action
@@ -42,6 +44,11 @@ struct RegisterMenuCommands: Commands {
     @FocusedValue(\.registerCommands) private var commands
 
     var body: some Commands {
+        CommandGroup(replacing: .printItem) {
+            Button("Imprimer le registre…") { commands?.print += 1 }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(commands == nil)
+        }
         CommandGroup(replacing: .pasteboard) {
             Button("Couper") { NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil) }
                 .keyboardShortcut("x", modifiers: .command)

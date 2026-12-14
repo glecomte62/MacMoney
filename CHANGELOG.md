@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.27 — décembre 2026 — Impression du registre
+
+- nouveau menu **Fichier › Imprimer le registre…** (⌘P) : imprime le compte affiché tel qu'il est à l'écran (tri,
+  recherche, échéances affichées ou non) sur des pages A4 à fond blanc : nom du compte, banque, soldes pointé, du jour
+  et final, puis date, n°, bénéficiaire et mémo, catégorie, débit, crédit, pointage et solde ; opérations prévues en
+  italique ; dialogue d'impression de macOS (aperçu, choix des pages, enregistrement en PDF) ;
+- registre : le nom du compte n'apparaît plus deux fois (barre de titre et en-tête) ; il reste le titre de la fenêtre.
+
 ## 2.26 — décembre 2026 — Accueil : soldes en tuiles
 
 - en-tête de l'Accueil repensé : une tuile par total (Comptes, Épargne, Cartes, Prêts, Net), de même taille, avec

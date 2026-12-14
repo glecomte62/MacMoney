@@ -108,6 +108,9 @@ struct AccountDetailView: View {
     private func reactions(_ view: some View) -> some View {
         view
         .navigationTitle(account.name)
+        // Le nom est déjà en tête du registre (avec le logo) : pas de second titre dans la barre d'outils.
+        // Le titre reste celui de la fenêtre (menu Fenêtre, Mission Control).
+        .toolbar(removing: .title)
         .searchable(text: $search, placement: .toolbar, prompt: "Rechercher dans le compte")
         .onAppear {
             customization = prefs.columnCustomization(forAccount: account.key)
@@ -131,6 +134,7 @@ struct AccountDetailView: View {
         // ⌘C / ⌘V quand le registre a le focus (menu Édition, voir `EditRouting`).
         .onChange(of: commands.copy) { if let id = selection { copy(id) } }
         .onChange(of: commands.paste) { paste() }
+        .onChange(of: commands.print) { printRegister() }
     }
 
     /// Feuilles, confirmation de suppression et alertes.
@@ -228,6 +232,15 @@ struct AccountDetailView: View {
         var rows = RegisterModel.filter(model.rows, query: search, showPlanned: prefs.showPlannedInRegister).sorted(using: sortOrder)
         for i in rows.indices { rows[i].stripe = i % 2 == 1 }
         visibleRows = rows
+    }
+
+    /// Imprime les lignes affichées (tri, recherche et échéances comme à l'écran).
+    private func printRegister() {
+        let header = RegisterPrint.Header(account: account.name, bank: account.bankDisplayName, search: search,
+                                          summary: model.summary, printed: Date())
+        do { try RegisterPrint.run(header: header, rows: visibleRows, theme: theme) } catch {
+            errorMessage = "Impression impossible : \(error.localizedDescription)"
+        }
     }
 
     private func toggle(_ id: UUID) {
