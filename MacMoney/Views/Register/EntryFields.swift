@@ -110,6 +110,7 @@ struct CategoryField: View {
     @State private var showSuggestions = false
     @State private var highlighted = -1
     @State private var suppressNextChange = false
+    @State private var fieldHeight: CGFloat = 22
     @FocusState private var focused: Bool
 
     private var otherAccounts: [Account] { accounts.filter { $0.persistentModelID != excluding?.persistentModelID } }
@@ -160,6 +161,10 @@ struct CategoryField: View {
                 }
                 .overlay(alignment: .trailing) { menu }
                 .overlay(alignment: .top) { list }
+                .overlay(GeometryReader { g in Color.clear.preference(key: FieldHeightKey.self, value: g.size.height) })
+                .onPreferenceChange(FieldHeightKey.self) { fieldHeight = $0 }
+                .measuresFieldTop()
+                .preference(key: SuggestionsOpenKey.self, value: showSuggestions)
         }
     }
 
@@ -195,7 +200,7 @@ struct CategoryField: View {
             .overlay(Rectangle().strokeBorder(theme.palette.fieldBorder.color))
             .shadow(radius: 4)
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(AboveField())
+            .modifier(AboveField(fieldHeight: fieldHeight))
         }
     }
 
@@ -252,11 +257,75 @@ struct CategoryMenuLabel: View {
     }
 }
 
+/// Où ouvrir une liste de suggestions : par défaut au-dessus du champ ; dans un espace nommé (liste défilante
+/// qui coupe ce qui dépasse), en dessous quand il n'y a pas la place au-dessus.
+enum SuggestionPlacement {
+    static let space = "suggestionSpace"
+}
+
+private struct SuggestionSpaceKey: EnvironmentKey { static let defaultValue: String? = nil }
+private struct SuggestionFieldTopKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+
+extension EnvironmentValues {
+    /// Espace de coordonnées dans lequel les listes de suggestions doivent rester visibles.
+    var suggestionSpace: String? {
+        get { self[SuggestionSpaceKey.self] }
+        set { self[SuggestionSpaceKey.self] = newValue }
+    }
+    /// Haut du champ dans cet espace (mesuré par le champ, hors de la liste décalée).
+    fileprivate var suggestionFieldTop: CGFloat? {
+        get { self[SuggestionFieldTopKey.self] }
+        set { self[SuggestionFieldTopKey.self] = newValue }
+    }
+}
+
+/// Mesure le haut du champ dans l'espace des suggestions et le transmet à sa liste.
+private struct MeasuresFieldTop: ViewModifier {
+    @Environment(\.suggestionSpace) private var space
+    @State private var top: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let space {
+            content
+                .background(GeometryReader { g in
+                    Color.clear
+                        .onAppear { top = g.frame(in: .named(space)).minY }
+                        .onChange(of: g.frame(in: .named(space)).minY) { top = g.frame(in: .named(space)).minY }
+                })
+                .environment(\.suggestionFieldTop, top)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    fileprivate func measuresFieldTop() -> some View { modifier(MeasuresFieldTop()) }
+}
+
+/// Vrai quand un champ affiche sa liste de suggestions (la ligne qui le contient passe alors au premier plan).
+struct SuggestionsOpenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct FieldHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 22
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 /// Place une liste de suggestions juste au-dessus du champ qui la porte (overlay aligné en haut) : sa hauteur est
 /// mesurée puis la liste est remontée d'autant. Au-dessus, elle recouvre les lignes précédentes de la fiche, dessinées
 /// avant elle (vers le bas, les champs suivants passeraient par-dessus).
+/// Dans un espace de suggestions (boîte « À valider »), elle s'ouvre dessous si elle serait coupée au-dessus.
 struct AboveField: ViewModifier {
+    @Environment(\.suggestionFieldTop) private var fieldTop
     @State private var height: CGFloat = 0
+    /// Hauteur du champ, pour ouvrir la liste juste en dessous.
+    var fieldHeight: CGFloat = 22
+
+    /// En dessous seulement si la liste au-dessus sortirait de l'espace visible (première ligne d'une liste).
+    private var below: Bool { (fieldTop ?? .infinity) < height + 2 }
 
     func body(content: Content) -> some View {
         content
@@ -265,7 +334,7 @@ struct AboveField: ViewModifier {
                     .onAppear { height = g.size.height }
                     .onChange(of: g.size.height) { height = g.size.height }
             })
-            .offset(y: -height - 2)
+            .offset(y: below ? fieldHeight + 2 : -height - 2)
             .opacity(height == 0 ? 0 : 1)
     }
 }

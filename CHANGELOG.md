@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.19 — décembre 2026 — « À valider » : solde futur, suggestions visibles
+
+- en tête de la boîte « À valider » : solde actuel → solde une fois toutes les lignes validées ;
+- sous le montant de chaque ligne : solde du compte après cette ligne et les précédentes (les doublons probables
+  et les rapprochements ne le changent pas) ;
+- les suggestions du champ Catégorie s'ouvrent sous le champ quand elles seraient coupées au-dessus (première
+  ligne de la boîte) et passent devant les lignes suivantes.
+
 ## 2.18 — décembre 2026 — Solde validé (option d'iCompta)
 
 - Réglages (⌘,) › Apparence › Comptes : « Afficher le solde », « Afficher le solde validé » ou « Afficher le

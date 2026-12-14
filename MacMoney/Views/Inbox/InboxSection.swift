@@ -10,12 +10,29 @@ struct InboxSection: View {
     var onChanged: () -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
+    @Environment(DataCache.self) private var cache
     @State private var collapsed = false
     @State private var error: String?
     @State private var ruleFrom: RuleEditorSheet.Prefill?
+    /// Ligne dont la liste de suggestions est ouverte : dessinée au-dessus des autres.
+    @State private var editing: PersistentIdentifier?
 
     private var lines: [PendingTransaction] {
         account.pendingTransactions.filter { $0.state == .pending }.sorted { ($0.date, $0.rawPayee) < ($1.date, $1.rawPayee) }
+    }
+
+    /// Une ligne compte dans le solde futur sauf doublon probable ou rapprochement (l'opération est déjà au registre).
+    static func addsToBalance(_ p: PendingTransaction) -> Bool { p.duplicateUID == nil && p.matchUID == nil }
+
+    /// Solde du compte après chaque ligne (dans l'ordre de la boîte), puis après toutes.
+    static func projectedBalances(start: Int, lines: [PendingTransaction]) -> (after: [Int], total: Int) {
+        var running = start
+        var after: [Int] = []
+        for p in lines {
+            if addsToBalance(p) { running += p.amountCents }
+            after.append(running)
+        }
+        return (after, running)
     }
 
     var body: some View {
@@ -34,21 +51,31 @@ struct InboxSection: View {
     @ViewBuilder private var content: some View {
         let items = lines
         if !items.isEmpty {
+            let current = cache.balance(account)
+            let projection = Self.projectedBalances(start: current, lines: items)
             VStack(spacing: 0) {
-                header(items)
+                header(items, current: current, future: projection.total)
                 if !collapsed {
                     ScrollView {
                         VStack(spacing: 0) {
                             ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { i, p in
                                 InboxRow(pending: p, account: account,
+                                         balanceAfter: Self.addsToBalance(p) ? projection.after[i] : nil,
                                          onValidate: { act { try ImportInbox.validate(p, context: context) } },
                                          onReconcile: { act { try ImportInbox.reconcile(p, context: context) } },
                                          onIgnore: { act { try ImportInbox.ignore(p, context: context) } },
                                          onRule: { ruleFrom = .init(pattern: suggestedPattern(p.rawPayee), renameTo: p.payee, categoryText: p.categoryText) })
                                     .background((i % 2 == 0 ? theme.palette.paperAlt : theme.palette.paper).color)
+                                    .onPreferenceChange(SuggestionsOpenKey.self) { open in
+                                        if open { editing = p.persistentModelID } else if editing == p.persistentModelID { editing = nil }
+                                    }
+                                    .zIndex(editing == p.persistentModelID ? 1 : 0)
                             }
                         }
                     }
+                    // Les suggestions de catégorie s'ouvrent sous le champ quand il n'y a pas la place au-dessus.
+                    .coordinateSpace(name: SuggestionPlacement.space)
+                    .environment(\.suggestionSpace, SuggestionPlacement.space)
                     .frame(maxHeight: 260)
                 }
             }
@@ -60,7 +87,7 @@ struct InboxSection: View {
         }
     }
 
-    private func header(_ items: [PendingTransaction]) -> some View {
+    private func header(_ items: [PendingTransaction], current: Int, future: Int) -> some View {
         let p = theme.palette
         let ready = items.filter { $0.duplicateUID == nil && $0.matchUID == nil }.count
         return HStack(spacing: 8) {
@@ -76,6 +103,15 @@ struct InboxSection: View {
                 .background(Capsule().fill(theme.accent.color)).foregroundStyle(.white)
             if let error { Text(error).font(theme.font(11)).foregroundStyle(p.debit.color).lineLimit(2) }
             Spacer()
+            HStack(spacing: 6) {
+                Text("Solde").foregroundStyle(p.registerSecondaryText.color)
+                Text(Money.format(current, currency: true)).monospacedDigit()
+                Image(systemName: "arrow.right").foregroundStyle(p.registerSecondaryText.color)
+                Text(Money.format(future, currency: true)).monospacedDigit().fontWeight(.semibold)
+                    .foregroundStyle((future < 0 ? p.debit : p.registerText).color)
+            }
+            .font(theme.font(12))
+            .help("Solde actuel du compte → solde une fois toutes les lignes validées (doublons probables et rapprochements non comptés).")
             Button("Tout valider (\(ready))") { act { try ImportInbox.validateAll(account, context: context) } }
                 .buttonStyle(ThemedButtonStyle(prominent: true)).disabled(ready == 0)
                 .help("Valide les lignes sans doublon probable ni rapprochement proposé.")
@@ -103,6 +139,8 @@ struct InboxSection: View {
 private struct InboxRow: View {
     @Bindable var pending: PendingTransaction
     var account: Account
+    /// Solde du compte une fois cette ligne et celles du dessus validées ; nil si la ligne ne le change pas.
+    var balanceAfter: Int?
     var onValidate: () -> Void
     var onReconcile: () -> Void
     var onIgnore: () -> Void
@@ -120,9 +158,16 @@ private struct InboxRow: View {
             }
             .frame(minWidth: 220)
             CategoryField(text: $pending.categoryText, excluding: account).frame(width: 220)
-            Text(Money.format(pending.amountCents, currency: true)).monospacedDigit()
-                .foregroundStyle((pending.amountCents < 0 ? p.debit : p.credit).color)
-                .frame(width: 100, alignment: .trailing)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Money.format(pending.amountCents, currency: true)).monospacedDigit()
+                    .foregroundStyle((pending.amountCents < 0 ? p.debit : p.credit).color)
+                if let balanceAfter {
+                    Text("→ " + Money.format(balanceAfter, currency: true)).monospacedDigit()
+                        .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
+                        .help("Solde du compte après validation de cette ligne et des précédentes")
+                }
+            }
+            .frame(width: 110, alignment: .trailing)
             notice.frame(width: 190, alignment: .leading)
             actions
         }
