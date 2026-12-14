@@ -596,6 +596,9 @@ enum PendingOrigin: String { case file, bank }
     var needsReconnect: Bool = false
     var bankBalanceCents: Int?
     var bankBalanceDate: Date?
+    /// Tous les soldes envoyés par la banque à la dernière synchro, « TYPE=centimes » séparés par « ; »
+    /// (voir `BankStatement.encode`) ; le premier est celui de `bankBalanceCents`.
+    var bankBalances: String = ""
     var createdAt: Date = Date()
 
     init(account: Account?, aspspName: String, country: String, sessionID: String, accountUID: String) {

@@ -37,6 +37,13 @@ final class BankSyncTests: XCTestCase {
         let b: [EnableBankingClient.Balance] = [.init(balance_amount: .init(amount: "10.00"), balance_type: "ITAV"),
                                                 .init(balance_amount: .init(amount: "12.34"), balance_type: "CLBD")]
         XCTAssertEqual(BankStatement.balance(b), 1_234)
+        let ordered = BankStatement.ordered(b + [.init(balance_amount: .init(amount: "9.00"), balance_type: "XPCD"),
+                                                  .init(balance_amount: .init(amount: "1.00"), balance_type: "CLBD")])
+        XCTAssertEqual(ordered.map(\.type), ["CLBD", "ITAV", "XPCD"], "comptable d'abord, un seul par type")
+        XCTAssertEqual(BankStatement.decode(BankStatement.encode(ordered)), ordered)
+        XCTAssertEqual(BankStatement.encode(ordered), "CLBD=1234;ITAV=1000;XPCD=900")
+        XCTAssertEqual(BankStatement.label("ITAV"), "disponible du jour")
+        XCTAssertEqual(BankStatement.decode("xx;CLBD=abc;ITAV=-5"), [.init(type: "ITAV", cents: -5)])
         XCTAssertEqual(BankStatement.date("2027-06-10T10:00:00.000000+00:00").map { Calendar(identifier: .gregorian).component(.year, from: $0) }, 2027)
         let link = BankLink(account: nil, aspspName: "KBC", country: "BE", sessionID: "S", accountUID: "U")
         let today = Day.make(2026, 12, 12)
@@ -74,6 +81,7 @@ final class BankSyncTests: XCTestCase {
         XCTAssertEqual(first.added, 1); XCTAssertNil(first.error)
         XCTAssertEqual(a.pendingTransactions.first?.origin, .bank)
         XCTAssertEqual(link.bankBalanceCents, 91_580)
+        XCTAssertEqual(link.bankBalances, "CLBD=91580")
         XCTAssertEqual(link.lastSync, today)
         let again = await BankSync.sync(link, client: client, context: ctx, today: today)
         XCTAssertEqual(again.added, 0, "même référence : déjà connue")

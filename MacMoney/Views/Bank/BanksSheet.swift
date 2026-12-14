@@ -119,8 +119,20 @@ struct BankLinkRow: View {
             }
             Spacer()
             if let bank = link.bankBalanceCents {
+                let all = BankStatement.decode(link.bankBalances)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text("Banque : \(Money.format(bank, currency: true))").font(theme.font(12)).monospacedDigit()
+                    Text("Banque" + (all.first.map { " (\(BankStatement.label($0.type)))" } ?? "") + " : \(Money.format(bank, currency: true))")
+                        .font(theme.font(12)).monospacedDigit()
+                        .help(all.isEmpty ? "Type de solde inconnu : il sera noté à la prochaine synchronisation."
+                              : "Solde envoyé par la banque (type \(all[0].type)).")
+                    // Autres soldes envoyés (disponible, réservations comprises…) et écart avec le principal.
+                    ForEach(Array(all.dropFirst().enumerated()), id: \.offset) { _, b in
+                        let gap = b.cents - bank
+                        Text("\(BankStatement.label(b.type).prefix(1).uppercased() + BankStatement.label(b.type).dropFirst()) : \(Money.format(b.cents, currency: true))"
+                             + (gap == 0 ? "" : " (\(gap > 0 ? "+" : "")\(Money.format(gap, currency: true)))"))
+                            .font(theme.font(10.5)).monospacedDigit().foregroundStyle(p.registerSecondaryText.color)
+                            .help(gap < 0 ? "Écart : opérations en cours à la banque (paiements par carte réservés…) pas encore envoyées." : "")
+                    }
                     if let a = link.account {
                         let own = ReportSource.balance(a, before: Day.make(2999, 1, 1))
                         Text("Mac Money : \(Money.format(own, currency: true))").font(theme.font(11)).monospacedDigit()

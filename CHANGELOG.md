@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.22 — décembre 2026 — Banques : type de solde
+
+- à chaque synchronisation, tous les soldes envoyés par la banque sont notés (comptable, disponible,
+  réservations comprises…) ; « Banque (comptable) : … » indique le type du solde comparé à Mac Money ;
+- les autres soldes s'affichent dessous avec leur écart (ex. « Disponible du jour : 1 511,00 € (−6,40 €) ») :
+  un écart négatif correspond à des opérations en cours à la banque, pas encore envoyées.
+
 ## 2.21.1 — décembre 2026 — Écran Sauvegardes corrigé
 
 - l'écran Sauvegardes restait vide (la liste prenait toute sa hauteur et décalait la fenêtre) : en-tête fixe,

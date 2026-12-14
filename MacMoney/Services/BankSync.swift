@@ -117,9 +117,13 @@ enum BankSync {
             outcome.duplicates = report.duplicates
             outcome.recognized = report.recognized
             outcome.inProgress = report.inProgress
-            if let balances = try? await client.balances(account: link.accountUID), let b = BankStatement.balance(balances) {
-                link.bankBalanceCents = b
-                link.bankBalanceDate = today
+            if let balances = try? await client.balances(account: link.accountUID) {
+                let ordered = BankStatement.ordered(balances)
+                if let first = ordered.first {
+                    link.bankBalanceCents = first.cents
+                    link.bankBalanceDate = today
+                    link.bankBalances = BankStatement.encode(ordered)
+                }
             }
             link.lastSync = today
             link.lastError = ""

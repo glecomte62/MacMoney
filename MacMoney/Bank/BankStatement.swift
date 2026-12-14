@@ -39,9 +39,56 @@ enum BankStatement {
 
     /// Solde affiché par la banque : comptable de clôture, sinon disponible, sinon le premier.
     static func balance(_ balances: [EnableBankingClient.Balance]) -> Int? {
-        let preferred = ["CLBD", "ITBD", "CLAV", "ITAV", "XPCD"]
-        let b = preferred.lazy.compactMap { type in balances.first { $0.balance_type == type } }.first ?? balances.first
-        return b.flatMap { Money.cents(decimalString: $0.balance_amount.amount) }
+        ordered(balances).first?.cents
+    }
+
+    /// Un solde reçu : type ISO 20022 (CLBD, ITAV…) et montant.
+    struct BankBalance: Equatable {
+        var type: String
+        var cents: Int
+    }
+
+    static let preferredTypes = ["CLBD", "ITBD", "CLAV", "ITAV", "XPCD"]
+
+    /// Soldes reçus, le préféré d'abord (comptable avant disponible), sans doublon de type.
+    static func ordered(_ balances: [EnableBankingClient.Balance]) -> [BankBalance] {
+        var seen = Set<String>()
+        let all = balances.compactMap { b -> BankBalance? in
+            guard let c = Money.cents(decimalString: b.balance_amount.amount) else { return nil }
+            return BankBalance(type: (b.balance_type ?? "").uppercased(), cents: c)
+        }
+        .filter { seen.insert($0.type).inserted }
+        func rank(_ t: String) -> Int { preferredTypes.firstIndex(of: t) ?? preferredTypes.count }
+        return all.enumerated().sorted { (rank($0.element.type), $0.offset) < (rank($1.element.type), $1.offset) }.map(\.element)
+    }
+
+    static func encode(_ balances: [BankBalance]) -> String {
+        balances.map { "\($0.type)=\($0.cents)" }.joined(separator: ";")
+    }
+
+    static func decode(_ text: String) -> [BankBalance] {
+        text.split(separator: ";").compactMap { part in
+            let kv = part.split(separator: "=", maxSplits: 1).map(String.init)
+            guard kv.count == 2, let c = Int(kv[1]) else { return nil }
+            return BankBalance(type: kv[0], cents: c)
+        }
+    }
+
+    /// Nom en clair d'un type de solde.
+    static func label(_ type: String) -> String {
+        switch type {
+        case "CLBD": "comptable"
+        case "ITBD": "comptable du jour"
+        case "OPBD": "d'ouverture"
+        case "PRCD": "de la veille"
+        case "CLAV": "disponible"
+        case "ITAV": "disponible du jour"
+        case "FWAV": "disponible à terme"
+        case "XPCD": "prévu, réservations comprises"
+        case "INFO": "indicatif"
+        case "": "sans type"
+        default: type.lowercased()
+        }
     }
 
     static func date(_ text: String?) -> Date? {
