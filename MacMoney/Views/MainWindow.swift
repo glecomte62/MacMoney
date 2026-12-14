@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Ce qu'affiche la partie droite de la fenêtre.
 enum Destination: Hashable {
-    case home, account(String), importer, fixedCharges, scheduled, budget, reports, categories, rules
+    case home, account(String), importer, fixedCharges, scheduled, budget, reports, categories, rules, backups
 
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ enum Destination: Hashable {
         case .reports: "Rapports"
         case .categories: "Catégories"
         case .rules: "Règles"
+        case .backups: "Sauvegardes"
         }
     }
 
@@ -30,18 +31,19 @@ enum Destination: Hashable {
         case .reports: "chart.pie.fill"
         case .categories: "tag.fill"
         case .rules: "wand.and.stars"
+        case .backups: "externaldrive.fill.badge.timemachine"
         }
     }
 
     /// Écrans construits dans ce plan ; les autres arrivent avec les plans suivants.
     var isAvailable: Bool {
         switch self {
-        case .home, .account, .importer, .categories, .rules, .reports, .scheduled, .fixedCharges: true
+        case .home, .account, .importer, .categories, .rules, .reports, .scheduled, .fixedCharges, .backups: true
         default: false
         }
     }
 
-    static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports, .categories, .rules]
+    static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports, .categories, .rules, .backups]
 }
 
 struct MainWindow: View {
@@ -168,6 +170,8 @@ struct MainWindow: View {
             CategoriesView()
         case .rules:
             RulesView()
+        case .backups:
+            BackupsView(storeURL: storeURL)
         case .reports:
             ReportsView(storeURL: storeURL)
         case .scheduled:

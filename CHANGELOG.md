@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.21 — décembre 2026 — Sauvegardes et restauration ; montants en gras
+
+- registre : montants des colonnes Débit, Crédit et Montant en gras (le solde reste en graisse normale) ;
+- nouvel écran « Sauvegardes » (barre latérale) : liste des sauvegardes (date, motif, taille), « Sauvegarder
+  maintenant » (sauvegardes manuelles jamais purgées), « Exporter une copie… » (fichier .store où l'on veut),
+  « Restaurer… » une sauvegarde de la liste ou « Restaurer depuis un fichier… », afficher dans le Finder,
+  supprimer ;
+- restauration : la copie est vérifiée (base Mac Money), mise en attente, puis Mac Money redémarre ; au lancement,
+  la base actuelle est sauvegardée (« Avant restauration ») avant d'être remplacée.
+
 ## 2.20 — décembre 2026 — Rapport PDF : détail des opérations
 
 - nouvelles pages « Détail des opérations » à la fin du PDF du mois : date, compte, bénéficiaire, catégorie,

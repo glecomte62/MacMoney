@@ -34,15 +34,15 @@ struct RegisterTable: View {
                 TableColumn("Mémo", value: \.memo) { text($0.memo, $0, color: theme.palette.registerSecondaryText) }
                     .width(min: 60, ideal: 160).customizationID("memo")
                 TableColumn("Débit", value: \.amountCents) { r in
-                    amount(r.amountCents < 0 ? Money.format(-r.amountCents) : "", theme.palette.debit, r)
+                    amount(r.amountCents < 0 ? Money.format(-r.amountCents) : "", theme.palette.debit, r, bold: true)
                 }
                 .width(min: 60, ideal: 84, max: 120).customizationID("debit")
                 TableColumn("Crédit", value: \.amountCents) { r in
-                    amount(r.amountCents > 0 ? Money.format(r.amountCents) : "", theme.palette.credit, r)
+                    amount(r.amountCents > 0 ? Money.format(r.amountCents) : "", theme.palette.credit, r, bold: true)
                 }
                 .width(min: 60, ideal: 84, max: 120).customizationID("credit")
                 TableColumn("Montant", value: \.amountCents) { r in
-                    amount(Money.format(r.amountCents), r.amountCents < 0 ? theme.palette.debit : theme.palette.credit, r)
+                    amount(Money.format(r.amountCents), r.amountCents < 0 ? theme.palette.debit : theme.palette.credit, r, bold: true)
                 }
                 .width(min: 60, ideal: 90, max: 130).customizationID("amount").defaultVisibility(.hidden)
                 TableColumn("✓") { r in statusButton(r).background(stripe(r)) }
@@ -103,8 +103,9 @@ struct RegisterTable: View {
             .background(stripe(r))
     }
 
-    private func amount(_ s: String, _ color: UInt32, _ r: RegisterRowData) -> some View {
-        Text(s).monospacedDigit().lineLimit(1)
+    /// `bold` : montant de l'opération (Débit, Crédit, Montant) ; le solde reste en graisse normale.
+    private func amount(_ s: String, _ color: UInt32, _ r: RegisterRowData, bold: Bool = false) -> some View {
+        Text(s).monospacedDigit().lineLimit(1).fontWeight(bold ? .bold : nil)
             .foregroundStyle(ink(color.color, r))
             .padding(.vertical, theme.rowPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

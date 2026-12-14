@@ -44,6 +44,7 @@ struct RootView: View {
     @State private var canCreateEmpty = false
     @State private var folder = AppSettings.dataFolder
     @State private var backupWarning: String?
+    @State private var restoredNotice: String?
     @State private var cache = DataCache()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.theme) private var theme
@@ -51,7 +52,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if let container {
-                MainWindow(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning)
+                MainWindow(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning ?? restoredNotice)
                     .modelContainer(container).environment(cache)
             } else if let error {
                 VStack(spacing: 12) {
@@ -86,6 +87,11 @@ struct RootView: View {
 
     private func open(allowEmpty: Bool = false) {
         do {
+            // Restauration demandée depuis l'écran Sauvegardes : appliquée avant toute ouverture de la base.
+            if let saved = try Backup.applyPendingRestore(storeURL: DataLocation.storeURL(in: folder)) {
+                backupWarning = nil
+                restoredNotice = "Sauvegarde restaurée. La base d'avant est dans « \(saved.lastPathComponent) »."
+            }
             // Vérifie la base (iCloud, absence) et fait la reprise unique de Comptes 95 si elle est permise.
             _ = try DataMigration.prepare(folder: folder, legacyFolder: AppSettings.legacyFolder,
                                           defaultFolder: AppSettings.defaultFolder, defaults: .standard,
