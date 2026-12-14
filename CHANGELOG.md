@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.21.1 — décembre 2026 — Écran Sauvegardes corrigé
+
+- l'écran Sauvegardes restait vide (la liste prenait toute sa hauteur et décalait la fenêtre) : en-tête fixe,
+  liste qui défile, barre d'état (nombre et taille des sauvegardes) ;
+- « Restaurer… » échouait (« unable to open database file ») : une sauvegarde est une base en mode WAL sans ses
+  fichiers annexes ; elle est maintenant copiée, consolidée puis vérifiée ;
+- le redémarrage après restauration garde les arguments de lancement.
+
 ## 2.21 — décembre 2026 — Sauvegardes et restauration ; montants en gras
 
 - registre : montants des colonnes Débit, Crédit et Montant en gras (le solde reste en graisse normale) ;

@@ -48,7 +48,9 @@ final class BackupRestoreTests: XCTestCase {
         let data = dir.appendingPathComponent("donnees", isDirectory: true)
         let store = try makeStore(data, accounts: ["Compte actuel fictif"])
 
-        try Backup.scheduleRestore(from: source, storeURL: store)
+        // Comme dans l'app : on restaure une sauvegarde (fichier seul, sans -wal ni -shm).
+        let backup = try Backup.run(storeURL: source, reason: "manuelle").appendingPathComponent(DataLocation.storeFileName)
+        try Backup.scheduleRestore(from: backup, storeURL: store)
         XCTAssertTrue(Backup.hasPendingRestore(storeURL: store))
         let saved = try XCTUnwrap(Backup.applyPendingRestore(storeURL: store))
         XCTAssertTrue(saved.lastPathComponent.hasSuffix("-avant-restauration"))

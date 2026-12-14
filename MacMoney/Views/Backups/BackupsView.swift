@@ -21,42 +21,51 @@ struct BackupsView: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 12) {
-            ThemedTitle(text: "Sauvegardes")
-            Text("Mac Money fait une sauvegarde chaque jour (les 30 dernières sont gardées) et avant chaque opération risquée. Les sauvegardes manuelles ne sont jamais effacées automatiquement. Une restauration remplace toute la base : la base actuelle est d'abord sauvegardée (« Avant restauration »), puis Mac Money redémarre.")
-                .foregroundStyle(p.registerSecondaryText.color).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 820, alignment: .leading)
-            HStack(spacing: 8) {
-                Button("Sauvegarder maintenant", action: backupNow).buttonStyle(ThemedButtonStyle(prominent: true))
-                Button("Exporter une copie…", action: exportCopy).buttonStyle(ThemedButtonStyle())
-                    .help("Enregistre une copie de la base où vous voulez (clé USB, autre disque…)")
-                Button("Restaurer depuis un fichier…", action: chooseFile).buttonStyle(ThemedButtonStyle())
-                    .help("Restaure une copie exportée ou un fichier MacMoney.store")
-                Button("Ouvrir le dossier") { NSWorkspace.shared.open(Backup.folderURL(storeURL: storeURL)) }
-                    .buttonStyle(ThemedButtonStyle())
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                ThemedTitle(text: "Sauvegardes")
+                Text("Mac Money fait une sauvegarde chaque jour (les 30 dernières sont gardées) et avant chaque opération risquée. Les sauvegardes manuelles ne sont jamais effacées automatiquement. Une restauration remplace toute la base : la base actuelle est d'abord sauvegardée (« Avant restauration »), puis Mac Money redémarre.")
+                    .foregroundStyle(p.registerSecondaryText.color)
+                    .lineLimit(4)
+                    .frame(maxWidth: 820, alignment: .leading)
+                HStack(spacing: 8) {
+                    Button("Sauvegarder maintenant", action: backupNow).buttonStyle(ThemedButtonStyle(prominent: true))
+                    Button("Exporter une copie…", action: exportCopy).buttonStyle(ThemedButtonStyle())
+                        .help("Enregistre une copie de la base où vous voulez (clé USB, autre disque…)")
+                    Button("Restaurer depuis un fichier…", action: chooseFile).buttonStyle(ThemedButtonStyle())
+                        .help("Restaure une copie exportée ou un fichier MacMoney.store")
+                    Button("Ouvrir le dossier") { NSWorkspace.shared.open(Backup.folderURL(storeURL: storeURL)) }
+                        .buttonStyle(ThemedButtonStyle())
+                }
+                if let message { Text(message).foregroundStyle(p.credit.color) }
+                if let error { Text(error).foregroundStyle(p.debit.color) }
             }
-            if let message { Text(message).foregroundStyle(p.credit.color) }
-            if let error { Text(error).foregroundStyle(p.debit.color) }
-            if entries.isEmpty {
-                EmptyStateView(title: "Aucune sauvegarde", message: "« Sauvegarder maintenant » en crée une.", value: 50)
-                    .frame(minHeight: 260)
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
-                            row(e).background((i % 2 == 0 ? p.paperAlt : p.paper).color)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView {
+                Group {
+                    if entries.isEmpty {
+                        EmptyStateView(title: "Aucune sauvegarde", message: "« Sauvegarder maintenant » en crée une.", value: 50)
+                            .frame(minHeight: 300)
+                    } else {
+                        ReportCard(title: "Sauvegardes (\(entries.count))") {
+                            VStack(spacing: 0) {
+                                ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
+                                    row(e).background((i % 2 == 1 ? p.paperAlt : p.paper).color)
+                                }
+                            }
                         }
                     }
                 }
-                .background(PaperBackground())
-                .frame(maxWidth: 820)
+                .padding(.horizontal, 12).padding(.bottom, 12)
+                .frame(maxWidth: 900, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            Spacer(minLength: 0)
+            ThemedStatusBar(cells: ["\(entries.count) sauvegarde\(entries.count > 1 ? "s" : "")",
+                                    ByteCountFormatter.string(fromByteCount: entries.reduce(0) { $0 + $1.size }, countStyle: .file)])
         }
         .font(theme.bodyFont)
         .foregroundStyle(p.registerText.color)
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .themedSurface(.window)
         .navigationTitle("Sauvegardes")
         .onAppear(perform: reload)
@@ -161,10 +170,13 @@ struct BackupsView: View {
 /// Quitte puis relance l'application (la restauration se fait au lancement, base fermée).
 enum Relaunch {
     static func now() {
-        let script = "while kill -0 \"$2\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$1\""
+        // Attend la fin de ce processus, puis rouvre l'app avec les mêmes arguments (dossier de données de test, etc.).
+        let script = "pid=$1; app=$2; shift 2; while kill -0 \"$pid\" 2>/dev/null; do sleep 0.2; done; "
+            + "if [ $# -gt 0 ]; then /usr/bin/open -n \"$app\" --args \"$@\"; else /usr/bin/open \"$app\"; fi"
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", script, "sh", Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
+        p.arguments = ["-c", script, "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+            + CommandLine.arguments.dropFirst()
         try? p.run()
         NSApp.terminate(nil)
     }

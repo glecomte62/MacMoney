@@ -100,7 +100,9 @@ enum Backup {
     }
 
     /// Prépare la restauration de `source` (fichier .store) : copie vérifiée dans le dossier d'attente.
-    /// Le fichier choisi n'est lu que par la copie ; seule la copie est vérifiée.
+    /// Le fichier choisi n'est jamais ouvert : il est copié tel quel (avec son journal `-wal` s'il en a un) dans le
+    /// dossier d'attente, puis la copie est consolidée (journal intégré) et vérifiée. Une sauvegarde est une base en
+    /// mode WAL sans ses fichiers annexes : SQLite refuse de l'ouvrir en lecture seule, d'où la copie préalable.
     static func scheduleRestore(from source: URL, storeURL: URL) throws {
         let fm = FileManager.default
         let folder = pendingFolder(storeURL: storeURL)
@@ -108,13 +110,25 @@ enum Backup {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let temp = folder.appendingPathComponent("copie.tmp")
         do {
-            try copyDatabase(from: source, to: temp)
+            try fm.copyItem(at: source, to: temp)
+            let wal = URL(fileURLWithPath: source.path + "-wal")
+            if fm.fileExists(atPath: wal.path) { try fm.copyItem(at: wal, to: URL(fileURLWithPath: temp.path + "-wal")) }
+            try consolidate(temp)
             guard isMacMoneyStore(temp) else { throw BackupError.notMacMoney }
+            for suffix in ["-wal", "-shm"] { try? fm.removeItem(at: URL(fileURLWithPath: temp.path + suffix)) }
             try fm.moveItem(at: temp, to: folder.appendingPathComponent(storeURL.lastPathComponent))
         } catch {
             try? fm.removeItem(at: folder)
             throw error
         }
+    }
+
+    /// Intègre le journal WAL éventuel dans le fichier principal (copie privée, ouverte en écriture).
+    private static func consolidate(_ url: URL) throws {
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { throw BackupError.notMacMoney }
+        guard sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil) == SQLITE_OK else { throw BackupError.notMacMoney }
     }
 
     static func cancelPendingRestore(storeURL: URL) {
