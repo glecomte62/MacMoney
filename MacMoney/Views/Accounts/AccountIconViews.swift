@@ -26,6 +26,8 @@ struct AccountIconPicker: View {
     var kind: AccountKind
     @Binding var symbolName: String?
     @Binding var imageData: Data?
+    /// Nom de la banque affiché en tête du registre ; vide = reconnu d'après le nom du compte.
+    @Binding var bankName: String
     @Environment(\.theme) private var theme
     @State private var search = ""
     @State private var site = ""
@@ -45,7 +47,7 @@ struct AccountIconPicker: View {
                             ForEach(["Belgique", "France", "En ligne"], id: \.self) { country in
                                 Section(country) {
                                     ForEach(BankDirectory.banks.filter { $0.country == country }) { bank in
-                                        Button(bank.name) { site = bank.domain; findLogo() }
+                                        Button(bank.name) { site = bank.domain; bankName = bank.name; findLogo() }
                                     }
                                 }
                             }
@@ -62,6 +64,12 @@ struct AccountIconPicker: View {
                         }
                         Button("Symbole du type") { symbolName = nil; imageData = nil; status = nil }
                             .buttonStyle(ThemedButtonStyle(prominent: symbolName == nil && imageData == nil))
+                    }
+                    HStack(spacing: 6) {
+                        Text("Nom de la banque :").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                        ThemedField(placeholder: BankDirectory.match(accountName: accountName)?.name ?? "ex. KBC", text: $bankName)
+                            .frame(width: 190)
+                            .help("Affiché avec le logo en tête du registre. Vide : banque reconnue dans le nom du compte ou la liaison bancaire.")
                     }
                     if let status {
                         Text(status).font(theme.font(11)).foregroundStyle((statusIsError ? p.debit : p.registerSecondaryText).color)
@@ -121,6 +129,8 @@ struct AccountIconPicker: View {
             searching = false
             if let data {
                 imageData = data
+                if bankName.trimmingCharacters(in: .whitespaces).isEmpty,
+                   let bank = BankDirectory.banks.first(where: { $0.domain == domain }) { bankName = bank.name }
                 status = "Logo trouvé sur \(domain)."
             } else {
                 statusIsError = true
@@ -153,13 +163,15 @@ struct AccountIconSheet: View {
     @Environment(\.theme) private var theme
     @State private var symbolName: String?
     @State private var imageData: Data?
+    @State private var bankName = ""
     @State private var error: String?
 
     var body: some View {
         let p = theme.palette
         VStack(alignment: .leading, spacing: 10) {
             ThemedTitle(text: "Icône de « \(account.name) »")
-            AccountIconPicker(accountName: account.name, kind: account.kind, symbolName: $symbolName, imageData: $imageData)
+            AccountIconPicker(accountName: account.name, kind: account.kind, symbolName: $symbolName, imageData: $imageData,
+                              bankName: $bankName)
             if let error { Text(error).foregroundStyle(p.debit.color) }
             HStack {
                 Spacer()
@@ -171,12 +183,13 @@ struct AccountIconSheet: View {
         .foregroundStyle(p.registerText.color)
         .padding(16).frame(width: 600)
         .themedSurface(.inspector)
-        .onAppear { symbolName = account.symbolName; imageData = account.iconImageData }
+        .onAppear { symbolName = account.symbolName; imageData = account.iconImageData; bankName = account.bankName }
     }
 
     private func save() {
         account.symbolName = symbolName
         account.iconImageData = imageData
+        account.bankName = bankName.trimmingCharacters(in: .whitespaces)
         do { try context.save(); dismiss() } catch { context.rollback(); self.error = error.localizedDescription }
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftData
 import XCTest
 @testable import MacMoney
@@ -37,6 +38,21 @@ final class DemoDataExportTests: XCTestCase {
         }
         let courant = account("Banque Exemple - Courant", .checking, gComptes, opening: 245_000)
         let factures = account("Banque Exemple - Factures", .checking, gComptes, opening: 120_000, symbol: "doc.text.fill")
+        // Banque fictive : logo dessiné ici (lettres « BE » sur fond bleu), nom et numéro factices.
+        let logo = NSImage(size: NSSize(width: 128, height: 128), flipped: false) { r in
+            NSColor(red: 0.12, green: 0.35, blue: 0.62, alpha: 1).setFill()
+            NSBezierPath(roundedRect: r, xRadius: 26, yRadius: 26).fill()
+            let text = NSAttributedString(string: "BE", attributes: [.font: NSFont.systemFont(ofSize: 58, weight: .heavy),
+                                                                    .foregroundColor: NSColor.white])
+            let size = text.size()
+            text.draw(at: NSPoint(x: (r.width - size.width) / 2, y: (r.height - size.height) / 2))
+            return true
+        }
+        let logoData = logo.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }
+        for (a, n) in [(courant, "BE00 0000 0000 0001"), (factures, "BE00 0000 0000 0002")] {
+            a.bankName = "Banque Exemple"; a.number = n
+        }
+        courant.iconImageData = logoData; courant.symbolName = nil
         let livret = account("Livret d'épargne", .savings, gEpargne, opening: 850_000)
         let projets = account("Épargne projets", .savings, gEpargne, opening: 210_000, symbol: "airplane")
         let carte = account("Carte de crédit", .creditCard, gCartes, opening: 0)

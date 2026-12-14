@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.24 — décembre 2026 — Registre : logo et banque du compte
+
+- en tête du registre : logo du compte (ou son symbole sur sa couleur), son nom et, dessous, la banque et le numéro ;
+- banque affichée : celle saisie dans la fiche du compte (nouveau champ « Nom de la banque », rempli en choisissant
+  une banque dans le menu « Banque »), sinon celle de la liaison bancaire, sinon une banque connue reconnue dans le nom
+  du compte (« CRELAN - FACTURES » → Crelan) ;
+- installeur : `scripts/make-dmg.sh` crée un DMG mis en page (fond, app signée, LISEZ-MOI et notice d'utilisation).
+
 ## 2.23 — décembre 2026 — Prêts : nombre de mensualités
 
 - fiche d'un compte de prêt, « Durée connue » : dernière mensualité (mois, année), **nombre de mensualités** avec

@@ -19,6 +19,7 @@ struct AccountEditorSheet: View {
     @State private var colorHex: UInt32?
     @State private var symbolName: String?
     @State private var iconImageData: Data?
+    @State private var bankName = ""
     @State private var confirmDelete = false
     @State private var deleteMessage = ""
     @State private var error: String?
@@ -114,7 +115,7 @@ struct AccountEditorSheet: View {
                 GridRow { Text(""); Toggle("Inclus dans le total", isOn: $includedInTotal) }
             }
             Text("Icône").font(theme.font(12, weight: .semibold))
-            AccountIconPicker(accountName: name, kind: kind, symbolName: $symbolName, imageData: $iconImageData)
+            AccountIconPicker(accountName: name, kind: kind, symbolName: $symbolName, imageData: $iconImageData, bankName: $bankName)
             if let error { Text(error).foregroundStyle(p.debit.color) }
             HStack {
                 if account != nil {
@@ -147,6 +148,7 @@ struct AccountEditorSheet: View {
             includedInTotal = a.includedInTotal; opening = Money.format(a.openingBalanceCents); number = a.number
             warning = a.warningBalanceCents.map { Money.format($0) } ?? ""
             colorHex = a.colorHex.flatMap(Hex.parse); symbolName = a.symbolName; iconImageData = a.iconImageData
+            bankName = a.bankName
             if let end = a.loanEndMonth {
                 let c = Day.calendar.dateComponents([.year, .month], from: end)
                 hasLoanEnd = true; loanEndYear = c.year ?? loanEndYear; loanEndMonth = c.month ?? 1
@@ -240,6 +242,7 @@ struct AccountEditorSheet: View {
         a.colorHex = colorHex.map(Hex.format)
         a.symbolName = symbolName
         a.iconImageData = iconImageData
+        a.bankName = bankName.trimmingCharacters(in: .whitespaces)
         let keep = kind == .loan && hasLoanEnd
         a.loanEndMonth = keep ? computedLoanEnd : nil
         a.loanInstallmentCount = keep && loanMode == .totalCount ? Int(loanCount.trimmingCharacters(in: .whitespaces)) : nil

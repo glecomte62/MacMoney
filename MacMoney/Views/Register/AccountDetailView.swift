@@ -37,6 +37,7 @@ struct AccountDetailView: View {
 
     private var content: some View {
         VStack(spacing: 0) {
+            AccountHeaderView(account: account)
             if account.kind == .cash {
                 CashHeaderView(account: account, onCount: { countingCash = true })
             }

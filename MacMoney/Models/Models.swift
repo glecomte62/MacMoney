@@ -107,6 +107,8 @@ enum CategoryKind: String, Codable { case expense, income }
     var symbolName: String?
     /// Image choisie (logo de la banque…), vignette PNG ; prioritaire sur le symbole.
     var iconImageData: Data?
+    /// Nom de la banque choisi dans la fiche (vide = déduit, voir `bankDisplayName`).
+    var bankName: String = ""
     @Relationship(deleteRule: .cascade, inverse: \Transaction.account) var transactions: [Transaction] = []
     /// Ventilations d'autres comptes dont ce compte est l'autre côté du virement.
     @Relationship(deleteRule: .nullify, inverse: \Split.transferAccount) var incomingTransferSplits: [Split] = []
