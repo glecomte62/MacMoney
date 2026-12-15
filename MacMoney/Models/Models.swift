@@ -569,6 +569,8 @@ enum PendingOrigin: String { case file, bank }
     var month: Int = 0
     var actualCents: Int?
     var notDue: Bool = false
+    /// Opération reliée à la main (n'importe quel compte) : la charge est payée par elle.
+    var transactionUID: UUID?
 
     init(charge: FixedCharge?, year: Int, month: Int) {
         self.charge = charge

@@ -219,6 +219,7 @@ struct FixedChargesView: View {
         let value = cell?.actual ?? (cell?.state == .notDue ? nil : cell?.planned)
         return HStack(spacing: 2) {
             if cell?.manual == true { Image(systemName: "pencil").font(.system(size: 7)).foregroundStyle(p.registerSecondaryText.color) }
+            if cell?.linked == true { Image(systemName: "link").font(.system(size: 7)).foregroundStyle(p.registerSecondaryText.color) }
             Text(value.map { Money.format($0) } ?? (cell?.manual == true ? "non due" : "")).monospacedDigit()
                 .foregroundStyle(cell?.actual == nil ? p.registerSecondaryText.color : p.registerText.color)
         }
@@ -228,7 +229,8 @@ struct FixedChargesView: View {
         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder((color ?? p.paper).color.opacity(color == nil ? 0 : 0.7), lineWidth: 1))
         .frame(width: Self.cellWidth)
         .contentShape(Rectangle())
-        .help(cell.map { "\($0.state.label)" + ($0.planned.map { " · prévu \(Money.format($0, currency: true))" } ?? "") } ?? "")
+        .help(cell.map { "\($0.state.label)" + ($0.planned.map { " · prévu \(Money.format($0, currency: true))" } ?? "")
+            + ($0.elsewhere ? " · payée depuis un autre compte" : $0.linked ? " · reliée à la main" : "") } ?? "")
     }
 
     private func summaryRow(_ title: String, _ values: [Int?], kind: String, editable: Bool, bold: Bool = false) -> some View {
@@ -271,6 +273,7 @@ struct FixedChargesView: View {
                 }
             }
             HStack(spacing: 4) { Image(systemName: "pencil").font(.system(size: 8)); Text("montant saisi ou importé") }
+            HStack(spacing: 4) { Image(systemName: "link").font(.system(size: 8)); Text("opération reliée à la main") }
             Spacer()
             Text("Cliquez une case pour la détailler ; double-cliquez une charge pour la modifier.")
         }
@@ -340,17 +343,32 @@ struct FixedChargeCellEditor: View {
     @Environment(\.theme) private var theme
     @State private var text = ""
     @State private var error: String?
+    /// Liste des opérations de tous les comptes pour relier la charge à la main.
+    @State private var picking = false
+    @State private var search = ""
+    @State private var candidates: [FixedCharges.Movement] = []
 
     var body: some View {
+        if picking { picker } else { detail }
+    }
+
+    private var detail: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 8) {
             Text("\(charge.name) — \(FixedChargesView.monthNames[month - 1]) \(String(year))").font(theme.font(13, weight: .semibold))
             if let cell {
                 Text("\(cell.state.label)" + (cell.planned.map { " · prévu \(Money.format($0, currency: true))" } ?? ""))
                     .foregroundStyle((FixedChargesView.color(cell.state) ?? p.registerSecondaryText).color)
                 if let movement {
-                    Text("Opération : \(Day.format(movement.date)) · \(movement.payee) · \(Money.format(movement.amountCents, currency: true))")
+                    Label("\(cell.linked ? "Reliée à la main" : "Opération") : \(Day.format(movement.date)) · \(movement.account?.name ?? "?") · \(movement.payee) · \(Money.format(movement.amountCents, currency: true))",
+                          systemImage: cell.linked ? "link" : "checkmark.circle")
                         .foregroundStyle(p.registerSecondaryText.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if cell.elsewhere {
+                        Text("Payée depuis un autre compte que celui des frais fixes : comptée payée, sans changer les soldes de ce compte.")
+                            .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 } else if cell.manual {
                     Text("Montant saisi ou importé de FFMO.").foregroundStyle(p.registerSecondaryText.color)
                 } else if cell.state != .notDue {
@@ -367,16 +385,93 @@ struct FixedChargeCellEditor: View {
                 .buttonStyle(ThemedButtonStyle(prominent: true))
             }
             if let error { Text(error).foregroundStyle(p.debit.color) }
+            Button {
+                candidates = (try? FixedChargeSource.candidates(charge, year: year, month: month, context: context)) ?? []
+                picking = true
+            } label: { Label("Relier à une opération…", systemImage: "link") }
+                .buttonStyle(ThemedButtonStyle(prominent: cell?.state == .missing || cell?.state == .expected))
+                .help("Choisir l'opération qui paie cette charge, dans n'importe quel compte.")
             HStack {
                 Button("Non due ce mois-ci") { save(actual: nil, notDue: true) }.buttonStyle(ThemedButtonStyle(prominent: false))
-                Button("Automatique") { save(actual: nil, notDue: false) }.buttonStyle(ThemedButtonStyle(prominent: false))
-                    .help("Retire le montant saisi : la case suit à nouveau les opérations du compte.")
+                Button(cell?.linked == true ? "Délier" : "Automatique") { save(actual: nil, notDue: false) }
+                    .buttonStyle(ThemedButtonStyle(prominent: false))
+                    .help("Retire le montant saisi ou l'opération reliée : la case suit à nouveau les opérations du compte des frais fixes.")
             }
         }
         .font(theme.font(12)).foregroundStyle(p.registerText.color)
         .padding(14)
-        .frame(width: 400, alignment: .leading)
+        .frame(width: 440, alignment: .leading)
         .onAppear { text = (cell?.actual ?? cell?.planned).map { Money.format($0) } ?? "" }
+    }
+
+    private var filtered: [FixedCharges.Movement] {
+        let q = ImportPipeline.normalize(search)
+        guard !q.isEmpty else { return candidates }
+        return candidates.filter { m in
+            ImportPipeline.normalize(m.payee + " " + m.memo + " " + m.account).contains(q)
+                || Money.format(-m.amountCents).contains(search.trimmingCharacters(in: .whitespaces))
+        }
+    }
+
+    /// Opérations de tous les comptes autour du mois ; un clic relie la charge.
+    private var picker: some View {
+        let p = theme.palette
+        let list = filtered
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button { picking = false } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless)
+                Text("Relier « \(charge.name) » — \(FixedChargesView.monthNames[month - 1]) \(String(year))")
+                    .font(theme.font(13, weight: .semibold))
+            }
+            Text("Débits de tous les comptes, du mois à 10 jours près ; d'abord ceux qui ressemblent à la charge"
+                 + (cell?.planned.map { ", puis les plus proches de \(Money.format($0, currency: true))" } ?? "") + ".")
+                .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+                .fixedSize(horizontal: false, vertical: true)
+            ThemedField(placeholder: "Rechercher (bénéficiaire, compte, montant)", text: $search)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(list.prefix(80).enumerated()), id: \.element.id) { i, m in
+                        Button { link(m) } label: { candidateRow(m) }
+                            .buttonStyle(.plain)
+                            .background((i % 2 == 0 ? p.paperAlt : p.paper).color)
+                    }
+                    if list.isEmpty {
+                        Text("Aucune opération.").foregroundStyle(p.registerSecondaryText.color).padding(8)
+                    }
+                }
+            }
+            .frame(height: 300)
+            .overlay(Rectangle().strokeBorder(p.fieldBorder.color))
+            if let error { Text(error).foregroundStyle(p.debit.color) }
+        }
+        .font(theme.font(12)).foregroundStyle(p.registerText.color)
+        .padding(14)
+        .frame(width: 620, alignment: .leading)
+    }
+
+    private func candidateRow(_ m: FixedCharges.Movement) -> some View {
+        let p = theme.palette
+        let likely = FixedCharges.isMatch(charge.data, m)
+        return HStack(spacing: 8) {
+            Image(systemName: likely ? "star.fill" : "circle").font(.system(size: 8))
+                .foregroundStyle(likely ? theme.accent.color : p.registerSecondaryText.color.opacity(0.4)).frame(width: 12)
+            Text(Day.format(m.date)).monospacedDigit().frame(width: 64, alignment: .leading)
+            Text(m.account).lineLimit(1).foregroundStyle(p.registerSecondaryText.color).frame(width: 150, alignment: .leading)
+            Text(m.payee.isEmpty ? "—" : m.payee).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            Text(Money.format(m.amountCents, currency: true)).monospacedDigit().foregroundStyle(p.debit.color)
+                .frame(width: 90, alignment: .trailing)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .help(likely ? "Correspond au texte ou à la catégorie de la charge" : "")
+    }
+
+    private func link(_ m: FixedCharges.Movement) {
+        guard let uid = UUID(uuidString: m.id) else { return }
+        do {
+            try FixedChargeSource.setLink(charge, year: year, month: month, transactionUID: uid, context: context)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 
     private func save(actual: Int?, notDue: Bool) {

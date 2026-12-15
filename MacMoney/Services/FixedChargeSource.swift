@@ -55,14 +55,55 @@ enum FixedChargeSource {
         }
     }
 
+    static func movement(_ t: Transaction) -> FixedCharges.Movement {
+        let cat = t.splits.count == 1 ? t.splits.first?.category.map { CategoryPath.normalizedKey($0.path) } : nil
+        return FixedCharges.Movement(id: t.uid.uuidString, date: t.date, amountCents: t.amountCents, payee: t.payee,
+                                     memo: t.memo, categoryKey: cat, account: t.account?.name ?? "")
+    }
+
+    /// Débits de tous les comptes autour du mois, classés pour relier `c` à la main (voir `FixedCharges.candidates`).
+    static func candidates(_ c: FixedCharge, year: Int, month: Int, context: ModelContext, margin: Int = 10) throws -> [FixedCharges.Movement] {
+        let cal = Day.calendar
+        let start = cal.date(byAdding: .day, value: -margin, to: Day.make(year, month, 1))!
+        let end = cal.date(byAdding: .day, value: margin, to: ReportMonth(year: year, month: month).end)!
+        let all = try context.fetch(FetchDescriptor<Transaction>(predicate: #Predicate {
+            !$0.isPlanned && $0.amountCents < 0 && $0.date >= start && $0.date < end }))
+        return FixedCharges.candidates(c.data, movements: all.map(movement), year: year, month: month, margin: margin)
+    }
+
+    /// Relie la charge du mois à une opération (nil : retour au rapprochement automatique).
+    static func setLink(_ c: FixedCharge, year: Int, month: Int, transactionUID: UUID?, context: ModelContext) throws {
+        let existing = c.months.first { $0.year == year && $0.month == month }
+        if let uid = transactionUID {
+            let m = existing ?? {
+                let n = FixedChargeMonth(charge: c, year: year, month: month)
+                context.insert(n)
+                return n
+            }()
+            m.transactionUID = uid
+            m.actualCents = nil
+            m.notDue = false
+        } else if let existing {
+            context.delete(existing)
+        }
+        try context.save()
+    }
+
     static func compute(year: Int, context: ModelContext, today: Date = Date()) throws -> Result {
         let charges = try charges(context)
         let setup = try setup(year: year, context: context)
         let account = setup.flatMap { s in s.accountKey.isEmpty ? nil : try? context.fetch(FetchDescriptor<Account>()).first { $0.key == s.accountKey } }
         var overrides: [FixedCharges.Key: FixedCharges.Override] = [:]
+        var linkedByID: [String: Transaction] = [:]
         for c in charges {
             for m in c.months where m.year == year {
-                overrides[.init(charge: c.uid.uuidString, month: m.month)] = .init(actualCents: m.actualCents, notDue: m.notDue)
+                var o = FixedCharges.Override(actualCents: m.actualCents, notDue: m.notDue)
+                if let uid = m.transactionUID, let t = try TransactionStore.live(uid: uid, context: context) {
+                    o.linked = movement(t)
+                    o.linkedElsewhere = t.account?.persistentModelID != account?.persistentModelID
+                    linkedByID[t.uid.uuidString] = t
+                }
+                overrides[.init(charge: c.uid.uuidString, month: m.month)] = o
             }
         }
         let data = charges.map(\.data)
@@ -82,6 +123,7 @@ enum FixedChargeSource {
                                                deposits: setup?.deposits ?? [:], startBalances: starts,
                                                endBalances: ends, today: today)
         let byID = Dictionary((account?.transactions ?? []).map { ($0.uid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+            .merging(linkedByID, uniquingKeysWith: { a, _ in a })
         return Result(year: year, charges: charges, grid: grid, summaries: summaries, account: account,
                       monthlyDeposit: FixedCharges.monthlyDeposit(data), movements: byID)
     }
@@ -99,6 +141,7 @@ enum FixedChargeSource {
             }()
             m.actualCents = notDue ? nil : actualCents
             m.notDue = notDue
+            m.transactionUID = nil
         }
         try context.save()
     }

@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.31 — décembre 2026 — Charges fixes : relier une opération d'un autre compte
+
+- Charges fixes, détail d'une case : bouton **Relier à une opération…** : liste des débits de **tous les comptes**
+  du mois (à 10 jours près), d'abord ceux qui ressemblent à la charge (★), puis les plus proches du montant prévu,
+  avec recherche ; un clic relie la charge du mois à l'opération (repère 🔗 dans la case, bouton « Délier ») ;
+- une charge payée depuis un autre compte que celui des frais fixes est comptée payée mais sort des soldes de ce
+  compte (ni « à payer » ni « payé ») ; une opération reliée à la main ne sert plus au rapprochement automatique.
+
 ## 2.30 — décembre 2026 — Rapports : opérations d'une catégorie, remboursements
 
 - Rapports, détail par catégorie : un **double-clic** sur une catégorie ouvre la liste de ses opérations sur la
