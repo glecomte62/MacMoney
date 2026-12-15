@@ -49,6 +49,14 @@ enum ReportSource {
 
     static func entry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping = .main,
                       fallback: String? = nil) -> ReportEntry {
+        var e = baseEntry(s, t, account, grouping: grouping, fallback: fallback)
+        e.isRefund = t.isRefund
+        e.transactionUID = t.uid
+        return e
+    }
+
+    private static func baseEntry(_ s: Split, _ t: Transaction, _ account: Account, grouping: ReportGrouping,
+                                  fallback: String?) -> ReportEntry {
         guard let c = s.category else {
             let name = fallback ?? Reports.uncategorized
             return ReportEntry(date: t.date, amountCents: s.amountCents, kind: s.amountCents >= 0 ? .income : .expense,

@@ -10,6 +10,8 @@ struct AccountDetailView: View {
     @Environment(DataCache.self) private var cache
     @State private var model = RegisterModel()
     @State private var selection: UUID?
+    /// Ligne à faire défiler jusqu'à l'écran (opération ouverte depuis les Rapports).
+    @State private var scrollTarget: UUID?
     /// Les plus récentes en premier par défaut.
     @State private var sortOrder = [KeyPathComparator(\RegisterRowData.order, order: .reverse)]
     @State private var search = ""
@@ -67,7 +69,7 @@ struct AccountDetailView: View {
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete, onValidate: validate,
                           onCopy: copy, onPaste: paste, onDuplicate: duplicate,
-                          canPaste: { TransactionClipboard.pending() != nil })
+                          canPaste: { TransactionClipboard.pending() != nil }, scrollTarget: $scrollTarget)
                 .overlay {
                     if model.rows.isEmpty && account.pendingCount == 0 {
                         EmptyStateView(title: "Aucune opération",
@@ -135,6 +137,8 @@ struct AccountDetailView: View {
         .onChange(of: commands.copy) { if let id = selection { copy(id) } }
         .onChange(of: commands.paste) { paste() }
         .onChange(of: commands.print) { printRegister() }
+        // Opération demandée depuis les Rapports : recherche effacée, échéances affichées si besoin, sélectionnée.
+        .onChange(of: commands.reveal, initial: true) { revealRequested() }
     }
 
     /// Feuilles, confirmation de suppression et alertes.
@@ -226,6 +230,17 @@ struct AccountDetailView: View {
     private func reload() {
         model.reload(account: account, context: context)
         updateVisibleRows()
+        revealRequested()
+    }
+
+    private func revealRequested() {
+        guard let uid = commands.reveal, model.byID[uid] != nil else { return }
+        commands.reveal = nil
+        if !search.isEmpty { search = "" }
+        updateVisibleRows()
+        selection = uid
+        scrollTarget = uid
+        prefs.inspectorVisible = true
     }
 
     private func updateVisibleRows() {

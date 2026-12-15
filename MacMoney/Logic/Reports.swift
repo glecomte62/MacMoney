@@ -16,10 +16,15 @@ struct ReportEntry: Equatable {
     var parent: String? = nil
     /// Chemin complet de la catégorie (principale d'abord) ; [« Sans catégorie »] si aucune.
     var path: [String] = []
+    /// Opération marquée « Remboursement » : son entrée d'argent réduit les dépenses au lieu de compter en revenu.
+    var isRefund = false
+    /// Opération d'origine (ouverture dans le registre depuis le rapport).
+    var transactionUID: UUID? = nil
 
-    /// Comme iCompta : la sortie d'argent est une dépense, l'entrée un revenu, dans la même catégorie.
-    var expenseCents: Int { max(-amountCents, 0) }
-    var incomeCents: Int { max(amountCents, 0) }
+    /// Comme iCompta : la sortie d'argent est une dépense, l'entrée un revenu, dans la même catégorie ; un
+    /// remboursement est une dépense négative.
+    var expenseCents: Int { isRefund ? -amountCents : max(-amountCents, 0) }
+    var incomeCents: Int { isRefund ? 0 : max(amountCents, 0) }
     var fullPath: [String] { path.isEmpty ? [root] + (sub.map { [$0] } ?? []) : path }
 }
 
@@ -192,18 +197,20 @@ enum Reports {
 
     private static func breakdown(_ entries: [ReportEntry], from start: Date, to end: Date,
                                   value: KeyPath<ReportEntry, Int>) -> [CategoryLine] {
-        let items = entries.filter { inRange($0, start, end) && $0[keyPath: value] > 0 }
+        // Montants nets par catégorie (un remboursement réduit les dépenses) ; seules les lignes positives restent.
+        let items = entries.filter { inRange($0, start, end) && $0[keyPath: value] != 0 }
         let lines: [CategoryLine] = Dictionary(grouping: items, by: \.root).map { root, group in
             let total = group.reduce(0) { $0 + $1[keyPath: value] }
             var children: [CategoryLine] = []
             if group.contains(where: { $0.sub != nil }) {
                 children = Dictionary(grouping: group, by: { $0.sub ?? direct })
                     .map { CategoryLine(name: $0.key, amountCents: $0.value.reduce(0) { $0 + $1[keyPath: value] }) }
+                    .filter { $0.amountCents > 0 }
                     .sorted(by: descending)
             }
             return CategoryLine(name: root, amountCents: total, children: children, parent: group[0].parent)
         }
-        return lines.sorted(by: descending)
+        return lines.filter { $0.amountCents > 0 }.sorted(by: descending)
     }
 
     /// Arbre complet des catégories sur la période (dépenses et revenus séparés), dans l'ordre `order`
@@ -247,6 +254,20 @@ enum Reports {
         let kept = Array(lines.prefix(maxSlices - 1))
         let rest = lines.dropFirst(maxSlices - 1).reduce(0) { $0 + $1.amountCents }
         return kept + [CategoryLine(name: others, amountCents: rest)]
+    }
+
+    /// Opérations d'une ligne de l'arbre (clé « A › B », ou « A › Sans sous-catégorie » pour celles portées
+    /// directement par A), par date décroissante.
+    static func operations(_ entries: [ReportEntry], treeKey: String, from start: Date, to end: Date) -> [ReportEntry] {
+        var path = treeKey.components(separatedBy: " › ")
+        let directOnly = path.last == direct
+        if directOnly { path.removeLast() }
+        return entries.filter { e in
+            guard inRange(e, start, end), e.amountCents != 0, e.fullPath.count >= path.count,
+                  Array(e.fullPath.prefix(path.count)) == path else { return false }
+            return !directOnly || e.fullPath.count == path.count
+        }
+        .sorted { ($0.date, $0.account, $0.payee) > ($1.date, $1.account, $1.payee) }
     }
 
     /// Toutes les opérations comptées dans le rapport sur la période (une ligne par ventilation), par date puis compte.

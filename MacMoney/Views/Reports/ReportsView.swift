@@ -4,6 +4,9 @@ import SwiftUI
 /// Écran Rapports : période au choix, synthèse, dépenses par catégorie, revenus / dépenses par mois, patrimoine.
 struct ReportsView: View {
     var storeURL: URL?
+    /// Double-clic sur une opération de la liste d'une catégorie : ouvre le registre de son compte.
+    var onOpenTransaction: (Account, UUID) -> Void = { _, _ in }
+    @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Environment(AppPreferences.self) private var prefs
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
@@ -12,6 +15,10 @@ struct ReportsView: View {
     @AppStorage("reports.month") private var chosenMonth = 0
     @AppStorage("reports.grouping") private var groupingRaw = ReportGrouping.sub.rawValue
     @State private var showPDF = false
+    /// Ligne de l'arbre dont on affiche les opérations (double-clic).
+    @State private var openedKey: OpenedKey?
+
+    private struct OpenedKey: Identifiable { var key: String; var id: String { key } }
 
     private var period: ReportPeriod { ReportPeriod(rawValue: periodRaw) ?? .thisMonth }
     private var grouping: ReportGrouping { ReportGrouping(rawValue: groupingRaw) ?? .sub }
@@ -56,9 +63,9 @@ struct ReportsView: View {
                     if data.tree.isEmpty {
                         Text("Aucune opération sur la période.").font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
                     } else {
-                        Text("Cliquez une catégorie pour la replier ou la déplier ; les % sont pris sur la ligne du dessus.")
+                        Text("Cliquez une catégorie pour la replier ou la déplier, double-cliquez pour voir ses opérations ; les % sont pris sur la ligne du dessus.")
                             .font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color)
-                        CategoryTreeTable(data: data)
+                        CategoryTreeTable(data: data, onOpen: { openedKey = OpenedKey(key: $0) })
                     }
                 }
                 HStack(alignment: .top, spacing: 12) {
@@ -83,6 +90,19 @@ struct ReportsView: View {
         .themedSurface(.window)
         .navigationTitle("Rapports")
         .sheet(isPresented: $showPDF) { MonthlyReportSheet(storeURL: storeURL, grouping: grouping) }
+        .sheet(item: $openedKey) { opened in
+            let first = months.first ?? ReportMonth(containing: Date()), last = months.last ?? first
+            CategoryOperationsSheet(title: opened.key, period: title(months),
+                                    entries: Reports.operations(data.operations, treeKey: opened.key, from: first.start, to: last.end),
+                                    onOpen: open)
+        }
+    }
+
+    /// Ferme la liste et montre l'opération dans le registre de son compte.
+    private func open(_ uid: UUID) {
+        guard let t = try? TransactionStore.live(uid: uid, context: context), let account = t.account else { return }
+        openedKey = nil
+        onOpenTransaction(account, uid)
     }
 
     private func title(_ months: [ReportMonth]) -> String {

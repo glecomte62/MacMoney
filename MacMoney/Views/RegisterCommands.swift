@@ -14,6 +14,8 @@ final class RegisterCommands {
     var paste = 0
     /// Fichier › Imprimer… (⌘P) : imprime le registre affiché.
     var print = 0
+    /// Opération à montrer (sélectionnée) dans le registre de son compte, demandée depuis un autre écran (Rapports).
+    var reveal: UUID?
 }
 
 /// Copier / Coller du menu Édition : sur l'opération quand le registre (un tableau) a le focus, sinon l'action

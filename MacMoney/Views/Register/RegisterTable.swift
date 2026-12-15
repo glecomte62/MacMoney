@@ -14,9 +14,24 @@ struct RegisterTable: View {
     var onPaste: () -> Void = {}
     var onDuplicate: (UUID) -> Void = { _ in }
     var canPaste: () -> Bool = { false }
+    /// Ligne à amener à l'écran ; remise à nil une fois faite.
+    var scrollTarget: Binding<UUID?> = .constant(nil)
     @Environment(\.theme) private var theme
 
     var body: some View {
+        ScrollViewReader { proxy in
+            table
+                .onChange(of: scrollTarget.wrappedValue, initial: true) {
+                    guard let id = scrollTarget.wrappedValue else { return }
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(id, anchor: .center)
+                        scrollTarget.wrappedValue = nil
+                    }
+                }
+        }
+    }
+
+    private var table: some View {
         Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $customization) {
             Group {
                 TableColumn("Date", value: \.date) { text(Day.format($0.date), $0) }

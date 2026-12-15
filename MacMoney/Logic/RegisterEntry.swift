@@ -15,6 +15,8 @@ struct RegisterEntry: Equatable {
     var splitMemo: String = ""
     /// Compter dans les rapports : choix de la fiche (nil = règle automatique).
     var countsInReports: Bool? = nil
+    /// Remboursement : réduit les dépenses de la catégorie dans les rapports.
+    var isRefund = false
     /// État de l'opération d'origine (renseigné par `from`) : tant que le texte n'est pas modifié, on réutilise
     /// les objets exacts au lieu de les retrouver par leur nom.
     var origin: Origin? = nil
@@ -97,7 +99,8 @@ struct RegisterEntry: Equatable {
         return TransactionDraft(date: date, payee: payee.trimmingCharacters(in: .whitespaces), number: number,
                                 method: method, memo: memo, status: status,
                                 splits: [.init(amountCents: amount, category: category, memo: splitMemo)],
-                                transferAccount: transfer, pendingCategoryPath: pending, countsInReports: countsInReports)
+                                transferAccount: transfer, pendingCategoryPath: pending, countsInReports: countsInReports,
+                                isRefund: transfer == nil && isRefund)
     }
 
     /// Reporte les modifications en cours (`edited` par rapport à `original`) sur l'état actuel de l'opération
@@ -120,6 +123,7 @@ struct RegisterEntry: Equatable {
         if edited.method != original.method { r.method = edited.method }
         if edited.splitMemo != original.splitMemo { r.splitMemo = edited.splitMemo }
         if edited.countsInReports != original.countsInReports { r.countsInReports = edited.countsInReports }
+        if edited.isRefund != original.isRefund { r.isRefund = edited.isRefund }
         return r
     }
 
@@ -154,7 +158,7 @@ struct RegisterEntry: Equatable {
         var entry = RegisterEntry(date: t.date, number: t.number, payee: t.payee, category: categoryText, memo: t.memo,
                                   debit: debitText, credit: creditText,
                                   status: t.status, method: t.method, splitMemo: split.memo,
-                                  countsInReports: t.countsInReports)
+                                  countsInReports: t.countsInReports, isRefund: t.isRefund)
         entry.origin = Origin(categoryText: categoryText, category: transfer == nil ? split.category : nil,
                               transfer: transfer, debitText: debitText, creditText: creditText, amountCents: amount)
         return entry

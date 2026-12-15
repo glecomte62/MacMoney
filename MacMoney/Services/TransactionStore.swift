@@ -36,6 +36,8 @@ struct TransactionDraft {
     var pendingCategoryPath: String?
     /// Compter dans les rapports (voir `Transaction.countsInReports`) ; nil = règle automatique.
     var countsInReports: Bool? = nil
+    /// Remboursement : réduit les dépenses de la catégorie dans les rapports (voir `Transaction.isRefund`).
+    var isRefund = false
 
     var amountCents: Int { splits.reduce(0) { $0 + $1.amountCents } }
 }
@@ -244,7 +246,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
                                    transferAccount: linked ? nil : $0.transferAccount,
                                    linkedUID: linked ? nil : $0.linkedTransactionUID)
                          },
-                         transferAccount: peerAccount, countsInReports: t.countsInReports)
+                         transferAccount: peerAccount, countsInReports: t.countsInReports, isRefund: t.isRefund)
     }
 
     // MARK: - Interne
@@ -257,6 +259,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
         t.memo = d.memo
         t.status = d.status
         t.countsInReports = d.countsInReports
+        t.isRefund = d.transferAccount == nil && d.isRefund
         t.setSplits(d.splits.map { ($0.amountCents, d.transferAccount == nil ? $0.category : nil, $0.memo) })
         // Le compte de l'autre côté suit le virement lié ; sinon il n'est gardé que si la catégorie reste vide.
         for (split, part) in zip(t.orderedSplits, d.splits) {

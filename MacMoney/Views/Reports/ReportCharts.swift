@@ -558,6 +558,8 @@ struct CategoryTreeTable: View {
     var maxRows: Int?
     /// PDF : lignes de cette page (le tableau est réparti sur plusieurs pages) ; ligne du total sur la première.
     var rowRange: Range<Int>?
+    /// Double-clic sur une ligne (clé « A › B ») : afficher ses opérations ; nil = pas de double-clic (PDF).
+    var onOpen: ((String) -> Void)?
     @State private var collapsed: Set<String> = []
     @Environment(\.theme) private var theme
 
@@ -682,10 +684,13 @@ struct CategoryTreeTable: View {
         .padding(.horizontal, 6).padding(.vertical, expandAll ? 1.5 : 3)
         .background((theme.alternatingRows && odd ? p.paperAlt : p.paper).color)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard let key, hasChildren, !expandAll else { return }
-            if collapsed.contains(key) { collapsed.remove(key) } else { collapsed.insert(key) }
-        }
+        .gesture(
+            TapGesture(count: 2).onEnded { if let key, let onOpen { onOpen(key) } }
+                .exclusively(before: TapGesture().onEnded {
+                    guard let key, hasChildren, !expandAll else { return }
+                    if collapsed.contains(key) { collapsed.remove(key) } else { collapsed.insert(key) }
+                }))
+        .help(key != nil && onOpen != nil ? "Double-cliquer pour voir les opérations" : "")
     }
 
     /// « 3,91 % », « 100 % », « 0 % ».

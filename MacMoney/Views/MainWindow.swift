@@ -173,7 +173,10 @@ struct MainWindow: View {
         case .backups:
             BackupsView(storeURL: storeURL)
         case .reports:
-            ReportsView(storeURL: storeURL)
+            ReportsView(storeURL: storeURL, onOpenTransaction: { account, uid in
+                commands.reveal = uid
+                destination = .account(account.key)
+            })
         case .scheduled:
             SchedulesView()
         case .fixedCharges:

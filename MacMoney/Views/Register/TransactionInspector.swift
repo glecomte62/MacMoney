@@ -203,7 +203,9 @@ struct TransactionInspector: View {
                     }
                     GridRow {
                         field("Mémo", "text.alignleft") { ThemedField(placeholder: "Note libre", text: $entry.memo) }
-                        if isTransfer { reportToggle.frame(width: 300, alignment: .leading) } else { Color.clear.frame(width: 300, height: 1) }
+                        if isTransfer { reportToggle.frame(width: 300, alignment: .leading) }
+                        else if income { refundToggle.frame(width: 300, alignment: .leading) }
+                        else { Color.clear.frame(width: 300, height: 1) }
                     }
                 }
             }
@@ -254,6 +256,7 @@ struct TransactionInspector: View {
     private func setMode(_ mode: EntryKind) {
         switch mode {
         case .transfer:
+            entry.isRefund = false
             if !isTransfer, RegisterEntry.transferName(entry.category) == nil { entry.category = "" }
             isTransfer = true
         case .expense, .income:
@@ -263,6 +266,7 @@ struct TransactionInspector: View {
             }
             isTransfer = false
             income = mode == .income
+            if !income { entry.isRefund = false }
             entry.switchKind(toIncome: income)
         }
     }
@@ -299,6 +303,21 @@ struct TransactionInspector: View {
             }
             .labelsHidden()
         }
+    }
+
+    /// Case « Remboursement » (revenus) : l'entrée d'argent réduit les dépenses de la catégorie dans les rapports.
+    private var refundToggle: some View {
+        let p = theme.palette
+        return VStack(alignment: .leading, spacing: 2) {
+            Toggle("Remboursement", isOn: $entry.isRefund)
+                .toggleStyle(.checkbox)
+                .font(theme.font(12, weight: .medium))
+            Text(entry.isRefund ? "Réduit les dépenses de sa catégorie dans les rapports (mutuelle, achat rendu…)."
+                 : "Compté comme revenu dans les rapports.")
+                .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 12)
     }
 
     /// Case « Ne pas compter dans les rapports » ; cochée par défaut sauf pour le remboursement d'un prêt.

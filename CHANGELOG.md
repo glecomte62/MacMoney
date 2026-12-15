@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.30 — décembre 2026 — Rapports : opérations d'une catégorie, remboursements
+
+- Rapports, détail par catégorie : un **double-clic** sur une catégorie ouvre la liste de ses opérations sur la
+  période (date, compte, bénéficiaire, catégorie, montant ; totaux dépenses / revenus / solde) ; un double-clic sur
+  une opération ouvre le registre de son compte, l'opération sélectionnée ;
+- fiche d'un revenu : case **Remboursement** (mutuelle, achat rendu…) : dans les rapports, le montant réduit les
+  dépenses de sa catégorie au lieu de compter en revenu (anneau, arbre, totaux, PDF) ; signalé dans la liste des
+  opérations.
+
 ## 2.29 — décembre 2026 — Mensualités de prêt ventilées
 
 - ventilations : une ligne peut viser un **[Compte]** (menu « Virement vers un compte ») ; l'opération en face est

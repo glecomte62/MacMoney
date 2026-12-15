@@ -375,6 +375,9 @@ enum PendingOrigin: String { case file, bank }
     /// Choix fait dans la fiche : compter (vrai) ou non (faux) l'opération dans les rapports ; nil = règle
     /// automatique (`ReportSource.countsByDefault`). Les deux côtés d'un virement portent le même choix.
     var countsInReports: Bool?
+    /// Remboursement (mutuelle, achat rendu…) : dans les rapports, l'entrée d'argent réduit les dépenses de sa
+    /// catégorie au lieu de compter comme revenu.
+    var isRefund: Bool = false
     /// Contrepartie d'une ventilation vers ce compte : `uid` de l'opération ventilée (voir `Split.linkedTransactionUID`).
     var splitParentUID: UUID?
     @Relationship(deleteRule: .cascade, inverse: \Split.transaction) var splits: [Split] = []
