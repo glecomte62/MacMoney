@@ -143,7 +143,7 @@ struct DebtRatioBadge: View {
     }
 
     private var help: String {
-        "Mensualités des prêts (capital vers les comptes de prêt et catégories crédits, emprunts, prêts, intérêts) ÷ revenus, "
+        "Mensualités des crédits (capital vers les comptes de prêt et catégories crédits, emprunts, prêts, intérêts) ÷ salaires et pensions, "
             + "en moyenne sur \(period), d'après les rapports. Repères : jusqu'à 33 % confortable, 33 à 40 % tendu, au-delà élevé."
     }
 }

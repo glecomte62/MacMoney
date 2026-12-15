@@ -10,7 +10,9 @@ final class DebtRatioTests: XCTestCase {
     func testAverageOverLastThreeCompleteMonths() {
         var entries: [ReportEntry] = []
         for m in 9...11 {
-            entries += [e(m, 300_000, ["SALAIRE"]), e(m, -60_000, ["CREDITS & EMPRUNTS", "Espace"]),
+            entries += [e(m, 250_000, ["SALAIRE / PENSION", "Salaire"]), e(m, 50_000, ["SALAIRE / PENSION", "Pension"]),
+                        e(m, 19_178, ["FRAIS DE MISSION", "Séminaire"]), e(m, 2_810, ["Avances à récupérer"]),
+                        e(m, -60_000, ["CREDITS & EMPRUNTS", "Espace"]),
                         e(m, -10_000, ["CREDITS & EMPRUNTS", "Intérêts"]), e(m, -30_000, [Reports.loanRepayment]),
                         e(m, -50_000, ["COURSES"]), e(m, 20_000, [Reports.transfers])]
         }

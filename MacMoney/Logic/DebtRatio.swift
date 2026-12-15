@@ -1,7 +1,8 @@
 import Foundation
 
-/// Taux d'endettement : mensualités des prêts (capital et intérêts) ÷ revenus, en moyenne sur les derniers mois
-/// complets, d'après les opérations comptées dans les rapports.
+/// Taux d'endettement : mensualités des crédits (capital et intérêts) ÷ salaires et pensions, en moyenne sur les
+/// derniers mois complets, d'après les opérations comptées dans les rapports. Les autres revenus (frais de mission,
+/// remboursements, ventes…) ne comptent pas.
 enum DebtRatio {
     struct Result: Equatable {
         /// Moyennes mensuelles (centimes, positives).
@@ -18,6 +19,14 @@ enum DebtRatio {
     /// Mots qui désignent un remboursement de prêt dans le chemin de la catégorie (sans casse ni accents).
     static let loanWords = ["credit", "emprunt", "pret", "interet", "hypothe"]
 
+    /// Revenus retenus : catégories dont le chemin contient « salaire » ou « pension ».
+    static let incomeWords = ["salaire", "pension"]
+
+    static func isSalary(_ e: ReportEntry) -> Bool {
+        let path = ImportPipeline.normalize(e.fullPath.joined(separator: " "))
+        return incomeWords.contains { path.contains($0) }
+    }
+
     static func isLoanPayment(_ e: ReportEntry) -> Bool {
         let path = ImportPipeline.normalize(e.fullPath.joined(separator: " "))
         return loanWords.contains { path.contains($0) }
@@ -29,7 +38,7 @@ enum DebtRatio {
         guard let first = months.first, let last = months.last else { return Result(paymentsCents: 0, incomeCents: 0, months: []) }
         let inRange = entries.filter { Reports.inRange($0, first.start, last.end) }
         let payments = inRange.filter(isLoanPayment).reduce(0) { $0 + $1.expenseCents }
-        let income = inRange.filter { $0.root != Reports.transfers }.reduce(0) { $0 + $1.incomeCents }
+        let income = inRange.filter(isSalary).reduce(0) { $0 + $1.incomeCents }
         let n = Double(months.count)
         return Result(paymentsCents: Int((Double(payments) / n).rounded()), incomeCents: Int((Double(income) / n).rounded()),
                       months: months)

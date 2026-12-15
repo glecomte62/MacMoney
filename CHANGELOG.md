@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.33.1 — décembre 2026 — Taux d'endettement : salaires et pensions seulement
+
+- le taux d'endettement ne retient plus que les **salaires et pensions** comme revenus (catégories dont le nom
+  contient « salaire » ou « pension ») ; frais de mission, avances, remboursements et autres revenus exclus ; les
+  mensualités restent celles des crédits.
+
 ## 2.33 — décembre 2026 — Accueil : billets en euros, taux d'endettement
 
 - en-tête de l'Accueil (soldes résumés) dans un encadré, sur une toile de fond de billets dessinés aux couleurs des
