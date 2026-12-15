@@ -197,6 +197,9 @@ final class ScreenSmokeTests: XCTestCase {
         let a = firstAccount
         let manual = Transaction(account: a, date: Day.make(2026, 12, 9), payee: "Courses fictives"); ctx.insert(manual)
         manual.setSplits([(-4_200, nil, "")])
+        // Opération déjà reçue de la banque : la ligne du 11 en est un doublon probable.
+        let known = Transaction(account: a, date: Day.make(2026, 12, 10), payee: "Employeur fictif"); ctx.insert(known)
+        known.setSplits([(150_000, nil, "")]); known.status = .cleared; known.sourceID = "ref:ANCIENNE"
         try ctx.save()
         _ = try ImportInbox.stage([
             ImportLine(date: Day.make(2026, 12, 3), amountCents: -640, payee: "BOULANGERIE FICTIVE", memo: "Pain"),
@@ -204,6 +207,8 @@ final class ScreenSmokeTests: XCTestCase {
             ImportLine(date: Day.make(2026, 12, 11), amountCents: 150_000, payee: "EMPLOYEUR FICTIF", reference: "R9"),
         ], into: a, origin: .file, context: ctx)
         XCTAssertEqual(a.pendingCount, 3)
+        let dup = try XCTUnwrap(a.pendingTransactions.first { $0.rawPayee == "EMPLOYEUR FICTIF" })
+        XCTAssertEqual(dup.duplicateUID, known.uid)
         renderInEveryTheme({ InboxSection(account: a, onChanged: {}) }, size: CGSize(width: 1000, height: 300))
         renderInEveryTheme({ AccountDetailView(account: a, commands: RegisterCommands()) })
         renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },

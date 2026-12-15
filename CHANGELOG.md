@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.28 — décembre 2026 — Doublons : opérations similaires
+
+- « À valider » : sous chaque **doublon probable**, une zone **Opérations récentes similaires** liste les opérations
+  du registre de même montant ou de même bénéficiaire sur les 60 derniers jours (jusqu'à 7 jours après), les plus
+  récentes d'abord (8 au plus) : date, bénéficiaire, catégorie, pointage et montant ; l'opération repérée comme
+  doublon est surlignée ; la zone se replie d'un clic.
+
 ## 2.27 — décembre 2026 — Impression du registre
 
 - nouveau menu **Fichier › Imprimer le registre…** (⌘P) : imprime le compte affiché tel qu'il est à l'écran (tri,

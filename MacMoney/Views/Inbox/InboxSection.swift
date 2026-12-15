@@ -76,7 +76,8 @@ struct InboxSection: View {
                     // Les suggestions de catégorie s'ouvrent sous le champ quand il n'y a pas la place au-dessus.
                     .coordinateSpace(name: SuggestionPlacement.space)
                     .environment(\.suggestionSpace, SuggestionPlacement.space)
-                    .frame(maxHeight: 260)
+                    // Plus de place quand des doublons probables déplient leurs opérations similaires.
+                    .frame(maxHeight: items.contains { $0.duplicateUID != nil } ? 380 : 260)
                 }
             }
             .background(theme.palette.paper.color)
@@ -149,8 +150,17 @@ private struct InboxRow: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row
+            if pending.duplicateUID != nil {
+                SimilarOperationsZone(pending: pending, account: account)
+            }
+        }
+    }
+
+    private var row: some View {
         let p = theme.palette
-        HStack(alignment: .center, spacing: 10) {
+        return HStack(alignment: .center, spacing: 10) {
             Text(Day.format(pending.date)).monospacedDigit().frame(width: 64, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 ThemedField(placeholder: "Bénéficiaire", text: $pending.payee)
@@ -214,5 +224,98 @@ private struct InboxRow: View {
             }
             Button("Ignorer", action: onIgnore).buttonStyle(ThemedButtonStyle())
         }
+    }
+}
+
+/// Sous un doublon probable : les opérations récentes du registre qui lui ressemblent (même montant ou bénéficiaire
+/// proche), pour décider en connaissance de cause entre Valider et Ignorer.
+private struct SimilarOperationsZone: View {
+    var pending: PendingTransaction
+    var account: Account
+    @Environment(\.modelContext) private var context
+    @Environment(\.theme) private var theme
+    @State private var expanded = true
+
+    private struct Item: Identifiable {
+        var id: UUID { t.uid }
+        var t: Transaction
+        var category: String
+        var isDetected: Bool
+    }
+
+    private var items: [Item] {
+        let found = ImportPipeline.similarRecent(date: pending.date, amountCents: pending.amountCents,
+                                                 payees: [pending.rawPayee, pending.payee],
+                                                 existing: ImportInbox.existingEntries(account), keep: pending.duplicateUID)
+        let byUID = Dictionary(account.transactions.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+        return found.compactMap { e in
+            guard let t = byUID[e.uid] else { return nil }
+            return Item(t: t, category: category(t), isDetected: e.uid == pending.duplicateUID)
+        }
+    }
+
+    private func category(_ t: Transaction) -> String {
+        if t.transferGroupID != nil, let peer = try? TransactionStore.peer(of: t, context: context) {
+            return "[\(peer.account?.name ?? "?")]"
+        }
+        return RegisterModel.categoryLabel(t, peers: [:])
+    }
+
+    var body: some View {
+        let p = theme.palette
+        let list = items
+        VStack(alignment: .leading, spacing: 2) {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 10)
+                    Image(systemName: "doc.on.doc")
+                    Text("Opérations récentes similaires (\(list.count))").fontWeight(.semibold)
+                    Text("· même montant ou même bénéficiaire, \(ImportPipeline.similarDaysBefore) derniers jours")
+                        .foregroundStyle(p.registerSecondaryText.color)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(expanded ? "Masquer les opérations similaires" : "Afficher les opérations similaires")
+            if expanded {
+                if list.isEmpty {
+                    Text("Aucune opération similaire au registre.").foregroundStyle(p.registerSecondaryText.color)
+                } else {
+                    ForEach(list) { item in line(item) }
+                }
+            }
+        }
+        .font(theme.font(11))
+        .foregroundStyle(p.registerText.color)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6).fill(p.debit.color.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(p.debit.color.opacity(0.25)))
+        .padding(.leading, 12 + 64 + 10).padding(.trailing, 12).padding(.bottom, 6)
+    }
+
+    private func line(_ item: Item) -> some View {
+        let p = theme.palette
+        let t = item.t
+        let sameAmount = t.amountCents == pending.amountCents
+        return HStack(spacing: 10) {
+            Text(Day.format(t.date)).monospacedDigit().frame(width: 64, alignment: .leading)
+            Text(t.payee.isEmpty ? "—" : t.payee).lineLimit(1).frame(minWidth: 160, alignment: .leading)
+            Text(item.category).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)
+                .frame(width: 200, alignment: .leading)
+            Text(t.status.mark).frame(width: 14)
+                .help(t.status == .none ? "Non pointée" : t.status == .cleared ? "Pointée" : "Rapprochée")
+            Text(Money.format(t.amountCents, currency: true)).monospacedDigit()
+                .fontWeight(sameAmount ? .semibold : .regular)
+                .foregroundStyle((t.amountCents < 0 ? p.debit : p.credit).color)
+                .frame(width: 96, alignment: .trailing)
+            if item.isDetected {
+                Label("Doublon probable", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(p.debit.color)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 1)
+        .padding(.horizontal, 4)
+        .background(RoundedRectangle(cornerRadius: 4).fill(item.isDetected ? p.debit.color.opacity(0.12) : Color.clear))
     }
 }

@@ -77,6 +77,34 @@ enum ImportPipeline {
             }
     }
 
+    /// Fenêtre des « opérations récentes similaires » montrées sous un doublon probable : jours avant / après la ligne.
+    static let similarDaysBefore = 60
+    static let similarDaysAfter = 7
+    static let similarLimit = 8
+
+    /// Opérations du registre qui ressemblent à une ligne reçue : même montant ou bénéficiaire proche, dans les
+    /// 60 jours qui précèdent (7 jours après) ; échéances exclues. Les plus récentes d'abord ; `keep` (le doublon
+    /// détecté) est toujours gardé, même hors fenêtre ou au-delà de la limite.
+    static func similarRecent(date: Date, amountCents: Int, payees: [String], existing: [Existing],
+                              keep: UUID? = nil, limit: Int = similarLimit) -> [Existing] {
+        let day = Day.normalize(date)
+        let candidates = existing.filter { e in
+            if e.uid == keep { return true }
+            guard !e.isPlanned else { return false }
+            let offset = Day.calendar.dateComponents([.day], from: day, to: Day.normalize(e.date)).day ?? .max
+            guard offset >= -similarDaysBefore, offset <= similarDaysAfter else { return false }
+            return e.amountCents == amountCents || payees.contains { payeesClose(e.payee, $0) }
+        }
+        .sorted { ($0.date, $0.uid.uuidString) > ($1.date, $1.uid.uuidString) }
+        var result = Array(candidates.prefix(limit))
+        if let keep, !result.contains(where: { $0.uid == keep }), let k = candidates.first(where: { $0.uid == keep }) {
+            result.removeLast()
+            result.append(k)
+            result.sort { ($0.date, $0.uid.uuidString) > ($1.date, $1.uid.uuidString) }
+        }
+        return result
+    }
+
     /// Sans casse ni accents ; ponctuation remplacée par des espaces.
     static func normalize(_ s: String) -> String {
         let folded = s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
