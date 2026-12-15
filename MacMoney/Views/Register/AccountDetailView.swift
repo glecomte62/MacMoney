@@ -69,7 +69,7 @@ struct AccountDetailView: View {
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete, onValidate: validate,
                           onCopy: copy, onPaste: paste, onDuplicate: duplicate,
-                          canPaste: { TransactionClipboard.pending() != nil }, scrollTarget: $scrollTarget)
+                          canPaste: { TransactionClipboard.pending() != nil }, onMove: move, scrollTarget: $scrollTarget)
                 .overlay {
                     if model.rows.isEmpty && account.pendingCount == 0 {
                         EmptyStateView(title: "Aucune opération",
@@ -271,21 +271,44 @@ struct AccountDetailView: View {
         TransactionClipboard.copy(t, context: context)
     }
 
-    /// Colle la dernière opération copiée dans ce compte et la sélectionne : la fiche permet aussitôt de changer
-    /// la date, le montant, la ventilation…
-    private func paste() {
+    /// Colle la dernière opération copiée dans ce compte, datée d'aujourd'hui (même date pour Dupliquer), et la
+    /// sélectionne : la fiche permet aussitôt de changer la date, le montant, la ventilation…
+    private func paste() { paste(date: Date()) }
+
+    private func paste(date: Date?) {
         guard let copied = TransactionClipboard.pending() else { return }
         do {
-            let t = try TransactionClipboard.paste(copied, into: account, context: context)
+            let t = try TransactionClipboard.paste(copied, into: account, date: date, context: context)
             reload()
             selection = t.uid
             prefs.inspectorVisible = true
         } catch { errorMessage = error.localizedDescription }
     }
 
+    /// Glisser-déposer : seulement dans l'ordre du livre (tri par défaut ou par date), sans recherche.
+    private func move(_ id: UUID, to offset: Int) {
+        guard let t = model.byID[id] else { return }
+        guard search.isEmpty, let sort = sortOrder.first,
+              sort.keyPath == \RegisterRowData.order || sort.keyPath == \RegisterRowData.date else {
+            errorMessage = "Pour déplacer une opération, triez le registre par date (clic sur l'en-tête Date) et videz la recherche."
+            return
+        }
+        let book = account.transactions.map { RegisterReorder.Item(id: $0.uid, date: $0.date, sortIndex: $0.sortIndex) }
+        guard let result = RegisterReorder.move(id, book: book, shown: visibleRows.map(\.id), offset: offset,
+                                                descending: sort.order == .reverse) else { return }
+        do {
+            try TransactionStore.move(t, to: result, context: context)
+            reload()
+            selection = id
+        } catch {
+            reload()
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func duplicate(_ id: UUID) {
         copy(id)
-        paste()
+        paste(date: nil)
     }
 
     private func askDelete(_ id: UUID) {

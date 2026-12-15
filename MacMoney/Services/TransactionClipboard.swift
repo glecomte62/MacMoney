@@ -34,9 +34,12 @@ enum TransactionClipboard {
         pasteboard.changeCount == changeCount ? copied : nil
     }
 
-    /// Colle `copied` dans `account` : nouvelle opération (et l'autre côté d'un virement), même date.
-    static func paste(_ copied: Copied, into account: Account, context: ModelContext) throws -> Transaction {
-        try TransactionStore.create(adapted(copied, to: account), in: account, context: context)
+    /// Colle `copied` dans `account` : nouvelle opération (et l'autre côté d'un virement), datée de `date`
+    /// (aujourd'hui pour Coller ; nil = même date que l'original, pour Dupliquer).
+    static func paste(_ copied: Copied, into account: Account, date: Date? = Date(), context: ModelContext) throws -> Transaction {
+        var d = adapted(copied, to: account)
+        if let date { d.date = Day.normalize(date) }
+        return try TransactionStore.create(d, in: account, context: context)
     }
 
     /// Ajuste la copie au compte de destination : un virement collé dans le compte d'en face devient le même

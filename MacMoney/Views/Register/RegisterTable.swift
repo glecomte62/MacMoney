@@ -14,6 +14,8 @@ struct RegisterTable: View {
     var onPaste: () -> Void = {}
     var onDuplicate: (UUID) -> Void = { _ in }
     var canPaste: () -> Bool = { false }
+    /// Opération déposée avant la ligne `offset` des lignes affichées.
+    var onMove: (UUID, Int) -> Void = { _, _ in }
     /// Ligne à amener à l'écran ; remise à nil une fois faite.
     var scrollTarget: Binding<UUID?> = .constant(nil)
     @Environment(\.theme) private var theme
@@ -32,7 +34,7 @@ struct RegisterTable: View {
     }
 
     private var table: some View {
-        Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $customization) {
+        Table(of: RegisterRowData.self, selection: $selection, sortOrder: $sortOrder, columnCustomization: $customization) {
             Group {
                 TableColumn("Date", value: \.date) { text(Day.format($0.date), $0) }
                     .width(min: 56, ideal: 66, max: 90).customizationID("date")
@@ -66,6 +68,15 @@ struct RegisterTable: View {
                     amount(Money.format(r.balanceCents), r.balanceCents < 0 ? theme.palette.debit : theme.palette.registerText, r)
                 }
                 .width(min: 70, ideal: 96, max: 130).customizationID("balance")
+            }
+        } rows: {
+            ForEach(rows) { r in
+                TableRow(r).draggable(r.id.uuidString)
+            }
+            // Glisser-déposer d'une opération entre deux lignes : nouvelle place dans le livre.
+            .dropDestination(for: String.self) { offset, items in
+                guard let id = items.first.flatMap(UUID.init(uuidString:)), rows.contains(where: { $0.id == id }) else { return }
+                onMove(id, offset)
             }
         }
         .font(theme.bodyFont)

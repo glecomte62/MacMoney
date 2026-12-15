@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.32 — décembre 2026 — Registre : glisser-déposer, coller à la date du jour
+
+- registre : une opération se **déplace en la glissant** entre deux lignes (registre trié par date, sans
+  recherche) ; elle prend place dans la journée ; déposée parmi les opérations d'un autre jour, elle prend la date de
+  la ligne du dessous (l'autre côté d'un virement et les contreparties suivent) ; une opération rapprochée ne change
+  pas de date ;
+- **Coller** (⌘V) crée l'opération à la **date du jour** ; Dupliquer (⌘D) garde la date de l'original.
+
 ## 2.31 — décembre 2026 — Charges fixes : relier une opération d'un autre compte
 
 - Charges fixes, détail d'une case : bouton **Relier à une opération…** : liste des débits de **tous les comptes**

@@ -45,12 +45,13 @@ struct TransactionDraft {
 @MainActor
 enum TransactionStore {
     enum StoreError: Error, Equatable, LocalizedError {
-        case transferToSelf, transferNeedsSingleSplit, peerReconciled
+        case transferToSelf, transferNeedsSingleSplit, peerReconciled, reconciledDateLocked
         var errorDescription: String? {
             switch self {
             case .transferToSelf: "Un virement doit aller vers un autre compte."
             case .transferNeedsSingleSplit: "Un virement ne peut pas être ventilé."
             case .peerReconciled: "L'autre côté de ce virement est rapproché ; modifiez-le d'abord depuis son compte."
+            case .reconciledDateLocked: "Une opération rapprochée ne change pas de date : déposez-la parmi celles du même jour."
             }
         }
     }
@@ -206,6 +207,25 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
                 for s in parent.splits where s.linkedTransactionUID == t.uid { s.linkedTransactionUID = nil }
             }
             context.delete(t)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    /// Opération déplacée dans le registre (glisser-déposer) : nouvelle date éventuelle (l'autre côté d'un virement
+    /// et les contreparties suivent) puis ordre du jour. Une opération rapprochée ne change pas de date.
+    static func move(_ t: Transaction, to result: RegisterReorder.Result, context: ModelContext) throws {
+        guard let account = t.account else { return }
+        if Day.normalize(result.date) != t.date {
+            if t.status == .reconciled { throw StoreError.reconciledDateLocked }
+            var d = draft(from: t, context: context)
+            d.date = result.date
+            try update(t, with: d, context: context)
+        }
+        do {
+            for other in account.transactions { if let i = result.sortIndexes[other.uid] { other.sortIndex = i } }
             try context.save()
         } catch {
             context.rollback()
