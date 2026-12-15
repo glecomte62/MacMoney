@@ -65,6 +65,16 @@ enum AccountStore {
                     peer.transferGroupID = nil
                 }
             }
+            // Ventilations : les contreparties dans d'autres comptes restent, sans lien ; une ventilation d'un autre
+            // compte dont la contrepartie disparaît garde le compte mémorisé (effacé avec lui).
+            for t in account.transactions {
+                for child in try TransactionStore.splitPeers(of: t, context: context) where child.account?.persistentModelID != own {
+                    child.splitParentUID = nil
+                }
+                if let parent = try TransactionStore.splitParent(of: t, context: context) {
+                    for s in parent.splits where s.linkedTransactionUID == t.uid { s.linkedTransactionUID = nil }
+                }
+            }
             context.delete(account)
             try context.save()
         } catch {

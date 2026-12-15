@@ -11,6 +11,11 @@ struct TransactionDraft {
         /// Autre côté mémorisé sur la ventilation (opération importée, virement non lié). Conservé tant que
         /// la catégorie reste vide ; l'éditeur l'efface quand une catégorie est choisie.
         var transferAccount: Account? = nil
+        /// Opération tenue en face pour cette ventilation (voir `Split.linkedTransactionUID`).
+        var linkedUID: UUID? = nil
+        /// Ventilation vers un compte choisie dans l'éditeur : l'opération en face est reliée (ou créée) à
+        /// l'enregistrement. Sans ce choix, un compte seulement mémorisé reste sans opération en face.
+        var linkPeer = false
         static func == (l: Part, r: Part) -> Bool {
             l.amountCents == r.amountCents && l.memo == r.memo
                 && l.transferAccount?.persistentModelID == r.transferAccount?.persistentModelID
@@ -78,6 +83,7 @@ enum TransactionStore {
                 t.transferGroupID = group
                 try makePeer(of: t, in: other, group: group, draft: draft, context: context)
             }
+            try syncSplitPeers(t, draft: draft, previous: [], allowReconciled: false, context: context)
             try notePayee(draft.payee, category: draft.splits.count == 1 ? draft.splits[0].category : nil, context: context)
             try context.save()
             return t
@@ -104,7 +110,17 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
             t.sourceID = sourceID
             t.setSplits(parts.map { ($0.amountCents, $0.transfer == nil ? $0.category : nil, $0.memo) })
             for (split, part) in zip(t.orderedSplits, parts) { split.transferAccount = part.transfer }
-            if let other = parts.lazy.compactMap(\.transfer).first, other.persistentModelID != account.persistentModelID {
+            if parts.count > 1 {
+                // Ventilée : chaque ventilation vers un autre compte a son opération en face.
+                for split in t.orderedSplits {
+                    guard let other = split.transferAccount, other.persistentModelID != account.persistentModelID else { continue }
+                    let peer = Transaction(account: other, date: day, payee: payee)
+                    context.insert(peer)
+                    peer.sortIndex = try nextSortIndex(account: other, date: day, excluding: peer.uid, context: context)
+                    fillSplitPeer(peer, from: t, split: split)
+                    split.linkedTransactionUID = peer.uid
+                }
+            } else if let other = parts.lazy.compactMap(\.transfer).first, other.persistentModelID != account.persistentModelID {
                 let amount = parts.filter { $0.transfer?.persistentModelID == other.persistentModelID }.reduce(0) { $0 + $1.amountCents }
                 let group = UUID()
                 t.transferGroupID = group
@@ -139,6 +155,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
             }
             let dateChanged = Day.normalize(draft.date) != t.date
             let payeeChanged = CategoryPath.key(draft.payee) != CategoryPath.key(t.payee)
+            let previousPeers = Set(t.splits.compactMap(\.linkedTransactionUID))
             apply(draft, to: t)
             if dateChanged, let account = t.account {
                 t.sortIndex = try nextSortIndex(account: account, date: t.date, excluding: t.uid, context: context)
@@ -161,6 +178,7 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
                 context.delete(peer)
                 t.transferGroupID = nil
             }
+            try syncSplitPeers(t, draft: draft, previous: previousPeers, allowReconciled: allowReconciledPeer, context: context)
             if payeeChanged {
                 try notePayee(draft.payee, category: draft.splits.count == 1 ? draft.splits[0].category : nil, context: context)
             }
@@ -176,6 +194,14 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
             if let peer = try peer(of: t, context: context) {
                 if peer.status == .reconciled && !allowReconciledPeer { throw StoreError.peerReconciled }
                 context.delete(peer)
+            }
+            for child in try splitPeers(of: t, context: context) {
+                if child.status == .reconciled && !allowReconciledPeer { throw StoreError.peerReconciled }
+                context.delete(child)
+            }
+            // Contrepartie supprimée seule : la ventilation d'origine garde le compte, sans opération en face.
+            if let parent = try splitParent(of: t, context: context) {
+                for s in parent.splits where s.linkedTransactionUID == t.uid { s.linkedTransactionUID = nil }
             }
             context.delete(t)
             try context.save()
@@ -215,7 +241,8 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
                          status: t.status,
                          splits: t.orderedSplits.map {
                              .init(amountCents: $0.amountCents, category: $0.category, memo: $0.memo,
-                                   transferAccount: linked ? nil : $0.transferAccount)
+                                   transferAccount: linked ? nil : $0.transferAccount,
+                                   linkedUID: linked ? nil : $0.linkedTransactionUID)
                          },
                          transferAccount: peerAccount, countsInReports: t.countsInReports)
     }
@@ -234,7 +261,104 @@ typealias GeneratedPart = (amountCents: Int, category: Category?, transfer: Acco
         // Le compte de l'autre côté suit le virement lié ; sinon il n'est gardé que si la catégorie reste vide.
         for (split, part) in zip(t.orderedSplits, d.splits) {
             split.transferAccount = d.transferAccount ?? (part.category == nil ? part.transferAccount : nil)
+            split.linkedTransactionUID = d.transferAccount == nil && split.transferAccount != nil ? part.linkedUID : nil
         }
+    }
+
+    // MARK: - Ventilations vers un autre compte
+
+    /// Opérations tenues en face des ventilations de `t`.
+    static func splitPeers(of t: Transaction, context: ModelContext) throws -> [Transaction] {
+        try t.splits.compactMap(\.linkedTransactionUID).compactMap { uid in
+            try live(uid: uid, context: context).flatMap { $0.splitParentUID == t.uid ? $0 : nil }
+        }
+    }
+
+    /// Opération ventilée dont `t` est la contrepartie ; nil si `t` n'en est pas une (ou si elle a disparu).
+    static func splitParent(of t: Transaction, context: ModelContext) throws -> Transaction? {
+        guard let uid = t.splitParentUID, let parent = try live(uid: uid, context: context),
+              parent.splits.contains(where: { $0.linkedTransactionUID == t.uid }) else { return nil }
+        return parent
+    }
+
+    /// Écart maximal (jours) pour reprendre comme contrepartie une opération déjà présente dans le compte d'en face.
+    static let splitPeerMatchDays = 5
+
+    /// Tient à jour l'opération en face de chaque ventilation vers un autre compte : mise à jour si elle existe,
+    /// sinon (ventilation choisie dans l'éditeur) reprise d'une opération déjà là (même montant opposé, quelques
+    /// jours d'écart, sans lien) ou création ; celles qui ne sont plus visées par une ventilation sont supprimées.
+    private static func syncSplitPeers(_ t: Transaction, draft: TransactionDraft, previous: Set<UUID>,
+                                       allowReconciled: Bool, context: ModelContext) throws {
+        var kept = Set<UUID>()
+        if draft.transferAccount == nil, let account = t.account {
+            for (split, part) in zip(t.orderedSplits, draft.splits) {
+                guard let target = split.transferAccount, target.persistentModelID != account.persistentModelID else {
+                    split.linkedTransactionUID = nil
+                    continue
+                }
+                if let uid = split.linkedTransactionUID, let peer = try live(uid: uid, context: context),
+                   peer.splitParentUID == t.uid {
+                    let moved = peer.account?.persistentModelID != target.persistentModelID
+                    if peer.status == .reconciled && !allowReconciled
+                        && (moved || peer.date != t.date || peer.amountCents != -split.amountCents) {
+                        throw StoreError.peerReconciled
+                    }
+                    let dateChanged = peer.date != t.date
+                    peer.account = target
+                    fillSplitPeer(peer, from: t, split: split)
+                    if moved || dateChanged {
+                        peer.sortIndex = try nextSortIndex(account: target, date: peer.date, excluding: peer.uid, context: context)
+                    }
+                    kept.insert(uid)
+                } else if part.linkPeer || split.linkedTransactionUID != nil {
+                    let peer: Transaction
+                    if let found = existingSplitPeer(in: target, for: t, amountCents: -split.amountCents, excluding: kept) {
+                        peer = found
+                        found.splitParentUID = t.uid
+                        if found.splits.count == 1 { found.splits.first?.transferAccount = account }
+                    } else {
+                        peer = Transaction(account: target, date: t.date, payee: t.payee)
+                        context.insert(peer)
+                        peer.sortIndex = try nextSortIndex(account: target, date: t.date, excluding: peer.uid, context: context)
+                        fillSplitPeer(peer, from: t, split: split)
+                    }
+                    split.linkedTransactionUID = peer.uid
+                    kept.insert(peer.uid)
+                }
+            }
+        }
+        for uid in previous.subtracting(kept) {
+            guard let peer = try live(uid: uid, context: context), peer.splitParentUID == t.uid else { continue }
+            if peer.status == .reconciled && !allowReconciled { throw StoreError.peerReconciled }
+            context.delete(peer)
+        }
+    }
+
+    private static func fillSplitPeer(_ peer: Transaction, from t: Transaction, split: Split) {
+        peer.date = t.date
+        peer.payee = t.payee
+        peer.number = t.number
+        peer.method = t.method
+        peer.memo = t.memo
+        peer.isPlanned = t.isPlanned
+        peer.countsInReports = t.countsInReports
+        peer.splitParentUID = t.uid
+        peer.setSplits([(-split.amountCents, nil, split.memo)])
+        peer.splits.first?.transferAccount = t.account
+    }
+
+    /// Opération déjà saisie ou reçue dans le compte d'en face qui correspond à la ventilation : même montant
+    /// opposé, à quelques jours près, une seule ventilation, ni virement lié ni contrepartie d'une autre ventilation.
+    private static func existingSplitPeer(in target: Account, for t: Transaction, amountCents: Int,
+                                          excluding: Set<UUID>) -> Transaction? {
+        func days(_ d: Date) -> Int {
+            abs(Day.calendar.dateComponents([.day], from: d, to: t.date).day ?? .max)
+        }
+        return target.transactions
+            .filter { $0.uid != t.uid && !excluding.contains($0.uid) && $0.amountCents == amountCents && $0.isPlanned == t.isPlanned
+                && $0.transferGroupID == nil && $0.splitParentUID == nil && $0.splits.count == 1
+                && $0.splits.first?.category == nil && days($0.date) <= splitPeerMatchDays }
+            .min { days($0.date) < days($1.date) }
     }
 
     private static func syncPeer(_ peer: Transaction, from t: Transaction, draft: TransactionDraft) {

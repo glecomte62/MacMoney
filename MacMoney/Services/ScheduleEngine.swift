@@ -121,6 +121,8 @@ enum ScheduleEngine {
                                                                  sortBy: [SortDescriptor(\.date)]))
         var groups = Set<UUID>()
         return all.filter { t in
+            // Contrepartie d'une ventilation : validée avec l'opération ventilée.
+            if t.splitParentUID != nil { return false }
             guard let g = t.transferGroupID else { return true }
             return groups.insert(g).inserted
         }
@@ -130,6 +132,7 @@ enum ScheduleEngine {
     static func validate(_ t: Transaction, context: ModelContext) throws {
         t.isPlanned = false
         if let peer = try TransactionStore.peer(of: t, context: context) { peer.isPlanned = false }
+        for child in try TransactionStore.splitPeers(of: t, context: context) { child.isPlanned = false }
         try context.save()
     }
 

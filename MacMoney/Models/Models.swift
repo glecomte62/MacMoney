@@ -375,6 +375,8 @@ enum PendingOrigin: String { case file, bank }
     /// Choix fait dans la fiche : compter (vrai) ou non (faux) l'opération dans les rapports ; nil = règle
     /// automatique (`ReportSource.countsByDefault`). Les deux côtés d'un virement portent le même choix.
     var countsInReports: Bool?
+    /// Contrepartie d'une ventilation vers ce compte : `uid` de l'opération ventilée (voir `Split.linkedTransactionUID`).
+    var splitParentUID: UUID?
     @Relationship(deleteRule: .cascade, inverse: \Split.transaction) var splits: [Split] = []
 
     var status: TransactionStatus {
@@ -416,6 +418,9 @@ enum PendingOrigin: String { case file, bank }
     var transaction: Transaction?
     /// Compte de l'autre côté d'un virement (renseigné à l'import, y compris pour une opération ventilée).
     var transferAccount: Account?
+    /// Ventilation vers un autre compte : opération tenue en face (créée ou reliée), dont `splitParentUID` désigne
+    /// l'opération de cette ventilation. nil = compte seulement mémorisé (reprise d'iCompta, virement non lié).
+    var linkedTransactionUID: UUID?
 
     init(amountCents: Int, category: Category?, memo: String, order: Int) {
         self.amountCents = amountCents

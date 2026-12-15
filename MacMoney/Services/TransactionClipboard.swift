@@ -50,7 +50,10 @@ enum TransactionClipboard {
         }
         d.splits = d.splits.map { p in
             var p = p
-            if p.transferAccount?.persistentModelID == here { p.transferAccount = nil }
+            // Une ventilation tenue en face recrée la sienne pour la copie.
+            p.linkPeer = p.linkedUID != nil
+            p.linkedUID = nil
+            if p.transferAccount?.persistentModelID == here { p.transferAccount = nil; p.linkPeer = false }
             return p
         }
         return d

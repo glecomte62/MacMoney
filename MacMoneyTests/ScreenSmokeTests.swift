@@ -68,7 +68,10 @@ final class ScreenSmokeTests: XCTestCase {
                            size: CGSize(width: 1000, height: 200))
         renderInEveryTheme({ TransactionInspector(account: account, transaction: t, revision: 0, onSaved: { _ in }, onEditSplits: { _ in }) },
                            size: CGSize(width: 1000, height: 200))
-        renderInEveryTheme({ SplitEditorSheet(transaction: t) }, size: CGSize(width: 640, height: 420))
+        renderInEveryTheme({ SplitEditorSheet(transaction: t) }, size: CGSize(width: 700, height: 420))
+        let loan = Account(name: "Prêt fictif", kind: .loan, order: 9); container.mainContext.insert(loan)
+        renderInEveryTheme({ LoanSplitPopover(loans: [loan], categories: [], totalCents: -46_306, date: Day.make(2026, 12, 15),
+                                              initial: loan, onApply: { _ in }) }, size: CGSize(width: 480, height: 320))
         renderInEveryTheme({ ReconcileSheet(account: account, clearedCents: 0) }, size: CGSize(width: 440, height: 240))
     }
 

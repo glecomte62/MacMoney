@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 2.29 — décembre 2026 — Mensualités de prêt ventilées
+
+- ventilations : une ligne peut viser un **[Compte]** (menu « Virement vers un compte ») ; l'opération en face est
+  tenue dans ce compte (capital d'un prêt…) et suit la ligne (montant, date, compte, suppression). À l'enregistrement,
+  une opération déjà présente là-bas (même montant opposé, 5 jours d'écart au plus, sans lien) est reprise au lieu
+  d'être doublée ; une contrepartie rapprochée est protégée ;
+- repère de lien sur chaque ligne vers un compte : tenue, à créer, ou compte seulement mémorisé (reprise d'iCompta),
+  à relier d'un clic ;
+- bouton **Mensualité de prêt…** : choix du prêt, intérêts et assurance préremplis d'après le tableau d'amortissement
+  (échéance du mois) ou à saisir, catégories proposées ; le capital est calculé pour garder le total de l'opération ;
+- la contrepartie, dans le compte de prêt, se modifie depuis l'opération ventilée (feuille en lecture seule) ;
+- échéances ventilées : chaque ligne vers un compte crée son opération en face, validée avec l'échéance.
+
 ## 2.28 — décembre 2026 — Doublons : opérations similaires
 
 - « À valider » : sous chaque **doublon probable**, une zone **Opérations récentes similaires** liste les opérations
