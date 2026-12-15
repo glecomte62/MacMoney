@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 2.33 — décembre 2026 — Accueil : billets en euros, taux d'endettement
+
+- en-tête de l'Accueil (soldes résumés) dans un encadré, sur une toile de fond de billets dessinés aux couleurs des
+  coupures en euros (5 à 500 €, évocation et non reproduction des billets de la BCE), estompée sous les montants ;
+- badge **Taux d'endettement** : mensualités des prêts (capital vers les comptes de prêt et catégories crédits,
+  emprunts, prêts, intérêts) ÷ revenus, en moyenne sur les 3 derniers mois complets ; vert jusqu'à 33 %, orange
+  jusqu'à 40 %, rouge au-delà ; détail du calcul au survol.
+
 ## 2.32 — décembre 2026 — Registre : glisser-déposer, coller à la date du jour
 
 - registre : une opération se **déplace en la glissant** entre deux lignes (registre trié par date, sans

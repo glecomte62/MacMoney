@@ -66,6 +66,10 @@ struct HomeView: View {
     private func header(_ sections: [SidebarModel.Section], projections: [LoanOutlook.Projection]) -> some View {
         let tiles = Self.tiles(sections: sections, net: SidebarModel.grandTotal(accounts: accounts, balance: cache.balance),
                                projections: projections)
+        let debt = cache.value("debtRatio") {
+            DebtRatio.compute(ReportSource.entries(accounts: ReportSource.accounts(accounts)))
+        }
+        let radius = theme.style.cornerRadius + 4
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 16) {
                 BanknoteStackView(tier: Banknotes.tier(totalCents: tiles.first?.cents ?? 0), width: 96)
@@ -74,6 +78,8 @@ struct HomeView: View {
                     Text("Comptes inclus dans le total, groupes affichés dans l'Accueil.")
                         .font(theme.font(11)).foregroundStyle(theme.palette.registerSecondaryText.color)
                 }
+                Spacer(minLength: 12)
+                DebtRatioBadge(result: debt)
             }
             // Toutes les tuiles sur une ligne si la largeur le permet, sinon en grille.
             ViewThatFits(in: .horizontal) {
@@ -86,6 +92,12 @@ struct HomeView: View {
                 }
             }
         }
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.palette.paperAlt.color)
+            EuroNotesBackdrop().clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        }
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.palette.fieldBorder.color))
         .padding(.bottom, 4)
     }
 
