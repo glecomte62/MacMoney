@@ -5,18 +5,19 @@ import SwiftData
 @MainActor
 enum BudgetStore {
     enum StoreError: Error, Equatable, LocalizedError {
-        case duplicateCategory, sameAccount, nothingToSave
+        case duplicateCategory, sameAccount, nothingToSave, invalidCap
         var errorDescription: String? {
             switch self {
             case .duplicateCategory: "Cette catégorie a déjà une enveloppe."
             case .sameAccount: "Choisissez deux comptes différents pour la mise de côté."
             case .nothingToSave: "Le montant à mettre de côté doit être positif."
+            case .invalidCap: "Le plafond doit être supérieur à 0."
             }
         }
     }
 
     enum MonthStatus: Equatable {
-        case none
+        case open
         case saved(cents: Int, date: Date, uid: UUID)
         case skipped
     }
@@ -28,12 +29,13 @@ enum BudgetStore {
     /// Ajoute une enveloppe ; crée les réglages au besoin (début du budget = mois de `today`).
     @discardableResult
     static func add(category: Category, capCents: Int, context: ModelContext, today: Date = Date()) throws -> BudgetEnvelope {
+        guard capCents > 0 else { throw StoreError.invalidCap }
         let all = try envelopes(context: context)
         if all.contains(where: { $0.category?.persistentModelID == category.persistentModelID }) {
             throw StoreError.duplicateCategory
         }
         _ = try setup(context: context, today: today)
-        let e = BudgetEnvelope(category: category, monthlyCents: max(0, capCents), order: (all.map(\.order).max() ?? -1) + 1)
+        let e = BudgetEnvelope(category: category, monthlyCents: capCents, order: (all.map(\.order).max() ?? -1) + 1)
         context.insert(e)
         try save(context)
         return e
@@ -45,7 +47,8 @@ enum BudgetStore {
     }
 
     static func setCap(_ e: BudgetEnvelope, cents: Int, context: ModelContext) throws {
-        e.monthlyCents = max(0, cents)
+        guard cents > 0 else { throw StoreError.invalidCap }
+        e.monthlyCents = cents
         try save(context)
     }
 
@@ -77,9 +80,9 @@ enum BudgetStore {
     }
 
     static func status(month: ReportMonth, context: ModelContext) throws -> MonthStatus {
-        guard let m = try record(month, context: context) else { return .none }
+        guard let m = try record(month, context: context) else { return .open }
         if m.skipped { return .skipped }
-        guard let uid = m.transactionUID, let t = try TransactionStore.live(uid: uid, context: context) else { return .none }
+        guard let uid = m.transactionUID, let t = try TransactionStore.live(uid: uid, context: context) else { return .open }
         return .saved(cents: m.savedCents, date: t.date, uid: uid)
     }
 

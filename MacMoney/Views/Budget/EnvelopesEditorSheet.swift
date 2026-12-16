@@ -35,7 +35,7 @@ struct EnvelopesEditorSheet: View {
                 } else {
                     Button("Proposer à partir des 6 derniers mois") { propose() }.buttonStyle(ThemedButtonStyle())
                     Spacer()
-                    Button("Terminé") { commitCaps(); dismiss() }
+                    Button("Terminé") { commitCaps(); if error == nil { dismiss() } }
                         .buttonStyle(ThemedButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
                 }
             }
@@ -82,7 +82,7 @@ struct EnvelopesEditorSheet: View {
             CategoryField(text: $newCategory)
             ThemedField(placeholder: "Plafond", text: $newCap).frame(width: 100)
             Button("Ajouter") { addOne() }.buttonStyle(ThemedButtonStyle())
-                .disabled(newCategory.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(newCategory.trimmingCharacters(in: .whitespaces).isEmpty || (Money.parse(newCap) ?? 0) <= 0)
         }
     }
 
@@ -160,10 +160,12 @@ struct EnvelopesEditorSheet: View {
         run {
             for s in suggestions where chosen.contains(s.id) {
                 guard let c = try CategoryPath.resolve(s.id, in: context, create: false) else { continue }
+                if envelopes.contains(where: { $0.category?.persistentModelID == c.persistentModelID }) { continue }
                 try BudgetStore.add(category: c, capCents: Money.parse(suggestedCaps[s.id] ?? "") ?? s.capCents, context: context)
             }
             showingSuggestions = false
         }
+        if error != nil { propose() }
     }
 
     private func addOne() {
@@ -180,11 +182,18 @@ struct EnvelopesEditorSheet: View {
 
     private func commitCaps() {
         run {
+            var invalid: [UUID] = []
             for e in envelopes {
-                guard let text = caps[e.uid], let cents = Money.parse(text), cents != e.monthlyCents else { continue }
-                try BudgetStore.setCap(e, cents: cents, context: context)
+                guard let text = caps[e.uid] else { continue }
+                guard let cents = Money.parse(text), cents > 0 else {
+                    invalid.append(e.uid)
+                    error = "Plafond illisible ou nul : \(e.category?.path ?? "catégorie supprimée")"
+                    continue
+                }
+                if cents != e.monthlyCents { try BudgetStore.setCap(e, cents: cents, context: context) }
             }
-            caps = [:]
+            // Les textes invalides restent affichés pour être corrigés.
+            caps = caps.filter { invalid.contains($0.key) }
         }
     }
 

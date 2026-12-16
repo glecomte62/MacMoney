@@ -173,12 +173,10 @@ struct HomeView: View {
         let now = ReportMonth(containing: Date())
         let prev = now.previous
         let entries = cache.value("budget.entries") { BudgetSource.entries(context: context) }
-        let current = cache.value("budget.home|\(now.id)") { BudgetSource.month(now, entries: entries, context: context) }
-        let previous = cache.value("budget.home|\(prev.id)") { BudgetSource.month(prev, entries: entries, context: context) }
-        let start = budgetSetups.first.map { ReportMonth(year: $0.startYear, month: $0.startMonth) } ?? now
-        let pending = !(prev < start) && ((try? BudgetStore.status(month: prev, context: context)) ?? .none) == .none
-        BudgetHomeCard(current: current, previous: previous, previousToSave: pending ? Budget.toSave(previous) : 0,
-                       onOpen: onOpenBudget)
+        let current = BudgetSource.cachedMonth(now, cache: cache, context: context)
+        let previous = BudgetSource.cachedMonth(prev, cache: cache, context: context)
+        let toSave = BudgetSource.previousToSave(now: now, entries: entries, context: context).toSave
+        BudgetHomeCard(current: current, previous: previous, previousToSave: toSave, onOpen: onOpenBudget)
     }
 
     @ViewBuilder
@@ -197,7 +195,7 @@ struct HomeView: View {
             if !fixedCharges.isEmpty, let r = fixedChargesThisYear {
                 FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges)
             }
-            if !budgetEnvelopes.isEmpty { budgetCard }
+            if budgetEnvelopes.contains(where: { $0.category != nil }) { budgetCard }
         }
     }
 

@@ -72,9 +72,13 @@ struct SaveAsideSheet: View {
             return
         }
         do {
-            // Le livret choisi ici devient celui des prochains mois.
-            if let s = try? BudgetStore.setup(context: context) { s.fromAccountKey = fromKey; s.savingsAccountKey = toKey }
             try BudgetStore.saveAside(month: month, amountCents: cents, from: from, to: to, date: Date(), context: context)
+            // Succès : le livret choisi ici devient celui des prochains mois.
+            if let s = try? BudgetStore.setup(context: context) {
+                s.fromAccountKey = fromKey
+                s.savingsAccountKey = toKey
+                try? context.save()
+            }
             dismiss()
         } catch {
             self.error = error.localizedDescription

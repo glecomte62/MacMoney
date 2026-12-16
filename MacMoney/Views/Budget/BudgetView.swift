@@ -23,9 +23,7 @@ struct BudgetView: View {
     var body: some View {
         let p = theme.palette
         let entries = cache.value("budget.entries") { BudgetSource.entries(context: context) }
-        let data = cache.value("budget|\(month.id)|\(envelopeModels.map { "\($0.uid)\($0.monthlyCents)\($0.order)" }.joined())") {
-            BudgetSource.month(month, entries: entries, context: context)
-        }
+        let data = BudgetSource.cachedMonth(month, cache: cache, context: context)
         VStack(spacing: 0) {
             header
             if data.lines.isEmpty {
@@ -154,33 +152,37 @@ struct BudgetView: View {
         let now = ReportMonth(containing: Date())
         let start = setups.first.map { ReportMonth(year: $0.startYear, month: $0.startMonth) } ?? now
         if month < now, !(month < start) {
-            let status = (try? BudgetStore.status(month: month, context: context)) ?? .none
+            let status = (try? BudgetStore.status(month: month, context: context)) ?? .open
             let toSave = Budget.toSave(data)
             HStack(spacing: 10) {
                 switch status {
-                case .saved(let cents, let date, _):
+                case .saved(let cents, let date, let uid):
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(p.credit.color)
                     Text("Mis de côté : \(Money.format(cents, currency: true)) le \(Day.format(date))")
+                    Spacer()
+                    Button("Voir l'opération") { open(uid) }.buttonStyle(ThemedButtonStyle())
                 case .skipped:
                     Image(systemName: "minus.circle").foregroundStyle(p.registerSecondaryText.color)
                     Text("Pas de mise de côté pour \(month.label).")
                     Spacer()
                     Button("Annuler") { run { try BudgetStore.unskip(month: month, context: context) } }
                         .buttonStyle(ThemedButtonStyle())
-                case .none where toSave > 0:
+                case .open where toSave > 0:
                     Image(systemName: "banknote.fill").foregroundStyle(p.credit.color)
                     Text("\(month.title) : il reste \(Money.format(toSave, currency: true))").fontWeight(.semibold)
                     Spacer()
                     Button("Pas ce mois-ci") { run { try BudgetStore.skip(month: month, context: context) } }
                         .buttonStyle(ThemedButtonStyle())
                     Button("Mettre de côté…") { savingAside = true }.buttonStyle(ThemedButtonStyle(prominent: true))
-                case .none:
+                case .open where data.remainingCents == 0:
+                    Image(systemName: "checkmark.circle").foregroundStyle(p.registerSecondaryText.color)
+                    Text("\(month.title) : rien à mettre de côté")
+                case .open:
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(p.debit.color)
                     Text(data.remainingCents < 0 ? "\(month.title) dépassé de \(Money.format(-data.remainingCents, currency: true))"
                                                  : "\(month.title) : rien à mettre de côté")
                 }
-                if case .saved = status { Spacer() }
-                if case .none = status, toSave <= 0 { Spacer() }
+                if case .open = status, toSave <= 0 { Spacer() }
             }
             .font(theme.font(12)).foregroundStyle(p.registerText.color)
             .padding(10)

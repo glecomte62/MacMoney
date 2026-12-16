@@ -34,4 +34,39 @@ final class BudgetSourceTests: XCTestCase {
         let s = BudgetSource.suggestions(entries: entries, current: ReportMonth(year: 2026, month: 12), context: ctx)
         XCTAssertEqual(s.map(\.path), [["Reste à vivre", "Horeca"]], "Énergie (charge fixe) et Courses (enveloppe) écartées")
     }
+
+    /// Contexte avec une enveloppe de 300 € suivie depuis `today` ; une dépense de 100 € le mois précédent (nov. 2026).
+    private func makeBudget(today: Date) throws -> (ModelContainer, Account, Account) {
+        let container = try ModelContainer(for: Schema(SchemaModels.all), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let ctx = container.mainContext
+        let a = Account(name: "Courant fictif", kind: .checking, order: 0); ctx.insert(a)
+        let l = Account(name: "Livret fictif", kind: .savings, order: 1); ctx.insert(l)
+        let c = MacMoney.Category(name: "Courses"); ctx.insert(c)
+        let t = MacMoney.Transaction(account: a, date: Day.make(2026, 11, 5), payee: "Fictif"); ctx.insert(t)
+        t.setSplits([(-10_000, c, "")])
+        try BudgetStore.add(category: c, capCents: 30_000, context: ctx, today: today)
+        return (container, a, l)
+    }
+
+    func testPreviousToSaveFollowsStatus() throws {
+        let now = ReportMonth(year: 2026, month: 12)
+        let (container, a, l) = try makeBudget(today: Day.make(2026, 11, 1)); let ctx = container.mainContext
+        let entries = BudgetSource.entries(context: ctx)
+        XCTAssertEqual(BudgetSource.previousToSave(now: now, entries: entries, context: ctx).toSave, 20_000)
+        try BudgetStore.saveAside(month: now.previous, amountCents: 20_000, from: a, to: l, date: Day.make(2026, 12, 2), context: ctx)
+        XCTAssertEqual(BudgetSource.previousToSave(now: now, entries: BudgetSource.entries(context: ctx), context: ctx).toSave, 0)
+    }
+
+    func testPreviousToSaveIsZeroAfterSkip() throws {
+        let now = ReportMonth(year: 2026, month: 12)
+        let (container, _, _) = try makeBudget(today: Day.make(2026, 11, 1)); let ctx = container.mainContext
+        try BudgetStore.skip(month: now.previous, context: ctx)
+        XCTAssertEqual(BudgetSource.previousToSave(now: now, entries: BudgetSource.entries(context: ctx), context: ctx).toSave, 0)
+    }
+
+    func testPreviousToSaveIsZeroBeforeStartMonth() throws {
+        let now = ReportMonth(year: 2026, month: 12)
+        let (container, _, _) = try makeBudget(today: Day.make(2026, 12, 1)); let ctx = container.mainContext
+        XCTAssertEqual(BudgetSource.previousToSave(now: now, entries: BudgetSource.entries(context: ctx), context: ctx).toSave, 0)
+    }
 }

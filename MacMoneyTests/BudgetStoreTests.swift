@@ -30,6 +30,22 @@ final class BudgetStoreTests: XCTestCase {
         }
     }
 
+    func testCapsMustBePositive() throws {
+        for bad in [0, -5] {
+            XCTAssertThrowsError(try BudgetStore.add(category: food, capCents: bad, context: ctx)) {
+                XCTAssertEqual($0 as? BudgetStore.StoreError, .invalidCap)
+            }
+        }
+        XCTAssertTrue(try BudgetStore.envelopes(context: ctx).isEmpty)
+        let e = try BudgetStore.add(category: food, capCents: 1_000, context: ctx)
+        for bad in [0, -5] {
+            XCTAssertThrowsError(try BudgetStore.setCap(e, cents: bad, context: ctx)) {
+                XCTAssertEqual($0 as? BudgetStore.StoreError, .invalidCap)
+            }
+        }
+        XCTAssertEqual(e.monthlyCents, 1_000)
+    }
+
     func testMoveAndPurgeOrphans() throws {
         let other = MacMoney.Category(name: "Horeca fictif"); ctx.insert(other)
         let a = try BudgetStore.add(category: food, capCents: 1_000, context: ctx)
@@ -43,7 +59,7 @@ final class BudgetStoreTests: XCTestCase {
 
     func testSaveAsideCreatesTransferAndStatus() throws {
         let nov = ReportMonth(year: 2026, month: 11)
-        XCTAssertEqual(try BudgetStore.status(month: nov, context: ctx), .none)
+        XCTAssertEqual(try BudgetStore.status(month: nov, context: ctx), .open)
         let t = try BudgetStore.saveAside(month: nov, amountCents: 8_420, from: courant, to: livret,
                                           date: Day.make(2026, 12, 2), context: ctx)
         XCTAssertEqual(t.amountCents, -8_420)
@@ -54,7 +70,7 @@ final class BudgetStoreTests: XCTestCase {
         XCTAssertEqual(peer.amountCents, 8_420)
         XCTAssertEqual(try BudgetStore.status(month: nov, context: ctx), .saved(cents: 8_420, date: Day.make(2026, 12, 2), uid: t.uid))
         try TransactionStore.delete(t, context: ctx)
-        XCTAssertEqual(try BudgetStore.status(month: nov, context: ctx), .none, "virement supprimé : à refaire")
+        XCTAssertEqual(try BudgetStore.status(month: nov, context: ctx), .open, "virement supprimé : à refaire")
     }
 
     func testSaveAsideRefusesSameAccountAndZero() {
@@ -74,6 +90,6 @@ final class BudgetStoreTests: XCTestCase {
         try BudgetStore.skip(month: oct, context: ctx)
         XCTAssertEqual(try BudgetStore.status(month: oct, context: ctx), .skipped)
         try BudgetStore.unskip(month: oct, context: ctx)
-        XCTAssertEqual(try BudgetStore.status(month: oct, context: ctx), .none)
+        XCTAssertEqual(try BudgetStore.status(month: oct, context: ctx), .open)
     }
 }

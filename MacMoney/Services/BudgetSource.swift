@@ -23,6 +23,25 @@ enum BudgetSource {
         Budget.month(envelopes(context: context), entries: entries, month: month)
     }
 
+    /// Calcul d'un mois partagé (écran Budget et accueil) : mêmes clés de cache `budget.entries` et `budget.month|<id>`.
+    static func cachedMonth(_ month: ReportMonth, cache: DataCache, context: ModelContext) -> Budget.Month {
+        let entries = cache.value("budget.entries") { BudgetSource.entries(context: context) }
+        return cache.value("budget.month|\(month.id)") { BudgetSource.month(month, entries: entries, context: context) }
+    }
+
+    /// Mois précédent à mettre de côté : son reste net si le mois est ≥ au mois de début et encore ouvert, sinon 0
+    /// (0 aussi si le statut ne peut pas être lu).
+    static func previousToSave(now: ReportMonth, entries: [ReportEntry], context: ModelContext) -> (month: Budget.Month, toSave: Int) {
+        let prev = now.previous
+        let computed = month(prev, entries: entries, context: context)
+        let setups = (try? context.fetch(FetchDescriptor<BudgetSetup>())) ?? []
+        let start = setups.first.map { ReportMonth(year: $0.startYear, month: $0.startMonth) } ?? now
+        guard !(prev < start), let status = try? BudgetStore.status(month: prev, context: context), status == .open else {
+            return (computed, 0)
+        }
+        return (computed, Budget.toSave(computed))
+    }
+
     /// Propositions : catégories reliées à une charge fixe et enveloppes existantes écartées.
     static func suggestions(entries: [ReportEntry], current: ReportMonth, context: ModelContext) -> [Budget.Suggestion] {
         let charges = (try? context.fetch(FetchDescriptor<FixedCharge>())) ?? []
