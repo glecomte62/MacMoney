@@ -292,4 +292,12 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ BudgetView(initialMonth: ReportMonth(year: 2026, month: 12)) })
         renderInEveryTheme({ BudgetView(initialMonth: ReportMonth(year: 2026, month: 11)) })   // mois passé, bandeau
     }
+
+    func testEnvelopesEditorRenders() throws {
+        let ctx = container.mainContext
+        let food = try ctx.fetch(FetchDescriptor<MacMoney.Category>()).first!
+        try BudgetStore.add(category: food, capCents: 30_000, context: ctx, today: Day.make(2026, 12, 1))
+        renderInEveryTheme({ EnvelopesEditorSheet() }, size: CGSize(width: 720, height: 600))
+        renderInEveryTheme({ EnvelopesEditorSheet(proposeOnOpen: true) }, size: CGSize(width: 720, height: 600))
+    }
 }
