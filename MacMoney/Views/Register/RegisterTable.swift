@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Registre : colonnes affichables, déplaçables et redimensionnables (clic droit sur l'en-tête),
@@ -80,6 +81,7 @@ struct RegisterTable: View {
             }
         }
         .font(theme.bodyFont)
+        .background(FixedRowHeight(height: rowHeight))
         // Bandes dessinées par les cellules (`stripe`), plus marquées que celles du système.
         .alternatingRowBackgrounds(.disabled)
         .scrollContentBackground(.hidden)
@@ -114,7 +116,8 @@ struct RegisterTable: View {
             Text(none ? "·" : r.status.mark)
                 .font(theme.font(12, weight: .bold))
                 .foregroundStyle(selected(r) ? Color.white : color)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity)
+                .frame(height: rowHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -124,8 +127,8 @@ struct RegisterTable: View {
     private func text(_ s: String, _ r: RegisterRowData, color: UInt32? = nil) -> some View {
         Text(s).lineLimit(1)
             .foregroundStyle(ink((color ?? theme.palette.registerText).color, r))
-            .padding(.vertical, theme.rowPadding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: rowHeight)
             .background(stripe(r))
     }
 
@@ -133,8 +136,8 @@ struct RegisterTable: View {
     private func amount(_ s: String, _ color: UInt32, _ r: RegisterRowData, bold: Bool = false) -> some View {
         Text(s).monospacedDigit().lineLimit(1).fontWeight(bold ? .bold : nil)
             .foregroundStyle(ink(color.color, r))
-            .padding(.vertical, theme.rowPadding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(height: rowHeight)
             .background(stripe(r))
     }
 
@@ -154,9 +157,26 @@ struct RegisterTable: View {
                 .opacity(r.isPlanned ? 0.55 : 1)
             }
         }
-        .padding(.vertical, theme.rowPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: rowHeight)
         .background(stripe(r))
+    }
+
+    /// Hauteur fixe des lignes (texte, pastille de catégorie et marges de la densité choisie) : le tableau n'a plus
+    /// à mesurer chaque cellule pour connaître la hauteur de sa ligne, mesure qui pesait à chaque changement de
+    /// compte, défilement ou sélection.
+    private var rowHeight: CGFloat { Self.rowHeight(scale: theme.textScale, padding: theme.rowPadding) }
+
+    /// Calculée une fois par taille de texte et densité (lue par chaque cellule).
+    private static var heights: [String: CGFloat] = [:]
+
+    private static func rowHeight(scale: Double, padding: CGFloat) -> CGFloat {
+        let key = "\(scale)|\(padding)"
+        if let h = heights[key] { return h }
+        let f = NSFont.systemFont(ofSize: 12 * scale)
+        let h = ceil(f.ascender - f.descender + f.leading) + 4 + 2 * padding
+        heights[key] = h
+        return h
     }
 
     /// Ligne sélectionnée : fond de sélection du système (foncé), texte en blanc.
@@ -177,6 +197,55 @@ struct RegisterTable: View {
                 theme.accent.color.opacity(theme.isDark ? 0.10 : 0.07)
             }
             .padding(.horizontal, -8).padding(.vertical, -3)
+        }
+    }
+}
+
+/// Coupe la hauteur automatique des lignes du tableau AppKit sous le `Table` SwiftUI : toutes les lignes ont la même
+/// hauteur, inutile de mesurer chaque cellule de chaque ligne visible (le plus gros du temps d'un changement de compte
+/// ou d'un défilement). Sans tableau trouvé, rien ne change.
+private struct FixedRowHeight: NSViewRepresentable {
+    var height: CGFloat
+
+    func makeNSView(context: Context) -> NSView { Probe() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        (view as? Probe)?.height = height
+        (view as? Probe)?.apply()
+    }
+
+    final class Probe: NSView {
+        var height: CGFloat = 0
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+            // Le tableau peut être installé après la sonde.
+            DispatchQueue.main.async { [weak self] in self?.apply() }
+        }
+
+        func apply() {
+            guard height > 0, let table = findTable() else { return }
+            if table.usesAutomaticRowHeights { table.usesAutomaticRowHeights = false }
+            if table.rowHeight != height { table.rowHeight = height }
+        }
+
+        /// Le tableau voisin : même vue parente commune la plus proche qui en contient un.
+        private func findTable() -> NSTableView? {
+            var node: NSView? = superview
+            for _ in 0..<6 {
+                guard let current = node else { return nil }
+                if let t = Self.search(current) { return t }
+                node = current.superview
+            }
+            return nil
+        }
+
+        private static func search(_ view: NSView, depth: Int = 0) -> NSTableView? {
+            if let t = view as? NSTableView { return t }
+            guard depth < 8 else { return nil }
+            for sub in view.subviews { if let t = search(sub, depth: depth + 1) { return t } }
+            return nil
         }
     }
 }

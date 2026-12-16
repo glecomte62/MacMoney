@@ -41,7 +41,7 @@ struct AccountDetailView: View {
         VStack(spacing: 0) {
             AccountHeaderView(account: account)
             if account.kind == .cash {
-                CashHeaderView(account: account, onCount: { countingCash = true })
+                CashHeaderView(account: account, onCount: { countingCash = true }).id(account.key)
             }
             if account.kind == .loan {
                 Picker("", selection: $showsAmortization) {
@@ -54,7 +54,7 @@ struct AccountDetailView: View {
                 .padding(.vertical, 6)
             }
             if showsAmortization && account.kind == .loan {
-                AmortizationView(account: account)
+                AmortizationView(account: account).id(account.key)
             } else {
                 registerContent
             }
@@ -64,7 +64,7 @@ struct AccountDetailView: View {
     private var registerContent: some View {
         let s = model.summary
         return VStack(spacing: 0) {
-            InboxSection(account: account, onChanged: reload)
+            InboxSection(account: account, onChanged: { reload() }).id(account.key)
             plannedBanner
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete, onValidate: validate,
@@ -87,6 +87,8 @@ struct AccountDetailView: View {
                                      onError: { errorMessage = $0 },
                                      flushRequest: flushRequest,
                                      onFlushed: { saved in if saved { reconciling = true } })
+                    // Fiche neuve pour chaque compte (saisie en cours jamais reportée sur un autre compte).
+                    .id(account.key)
                     .frame(height: dragHeight ?? prefs.inspectorHeight)
             }
             ThemedStatusBar(cells: [
@@ -116,15 +118,17 @@ struct AccountDetailView: View {
         .searchable(text: $search, placement: .toolbar, prompt: "Rechercher dans le compte")
         .onAppear {
             customization = prefs.columnCustomization(forAccount: account.key)
-            reload()
+            reload(fresh: false)
         }
+        .onChange(of: account.key) { switchedAccount() }
         .onChange(of: search) { updateVisibleRows() }
         .onChange(of: sortOrder) { updateVisibleRows() }
         .onChange(of: prefs.showPlannedInRegister) { updateVisibleRows() }
         .onChange(of: customization) { prefs.setColumnCustomization(customization, forAccount: account.key) }
-        // Opérations ajoutées ou supprimées ailleurs (synchro, import, autre fenêtre) : vérifié à chaque enregistrement
-        // de la base, et non à chaque rendu (lire account.transactions coûtait à chaque clic dans le registre).
-        .onChange(of: cache.generation) { if model.byID.count != account.transactions.count { reload() } }
+        // Opérations modifiées ailleurs (synchro, import, autre fenêtre) : vérifié à chaque enregistrement de la base.
+        // Le registre est relu depuis le cache : recalculé une fois par enregistrement, y compris quand l'autre côté
+        // d'un virement ou une catégorie a changé ailleurs.
+        .onChange(of: cache.generation) { reload(fresh: false) }
         // ⌘Z / ⇧⌘Z : le registre est un instantané, relu après chaque annulation ou rétablissement.
         // Seulement le gestionnaire des données (pas l'annulation de frappe dans un champ).
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { reloadAfterUndo($0) }
@@ -145,8 +149,8 @@ struct AccountDetailView: View {
     private func dialogs(_ view: some View) -> some View {
         view
         .sheet(isPresented: $countingCash) { WalletCountSheet(account: account) }
-        .sheet(item: $editingSplits, onDismiss: reload) { SplitEditorSheet(transaction: $0) }
-        .sheet(isPresented: $reconciling, onDismiss: reload) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
+        .sheet(item: $editingSplits, onDismiss: { reload() }) { SplitEditorSheet(transaction: $0) }
+        .sheet(isPresented: $reconciling, onDismiss: { reload() }) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
         .confirmationDialog("Supprimer cette opération ?",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
             Button("Supprimer", role: .destructive) { if let id = pendingDelete { delete(id) }; pendingDelete = nil }
@@ -227,8 +231,30 @@ struct AccountDetailView: View {
         reload()
     }
 
-    private func reload() {
-        model.reload(account: account, context: context)
+    /// Autre compte affiché dans la même vue : tout ce qui était propre au compte précédent est remis à zéro.
+    private func switchedAccount() {
+        selection = nil
+        scrollTarget = nil
+        search = ""
+        sortOrder = [KeyPathComparator(\RegisterRowData.order, order: .reverse)]
+        customization = prefs.columnCustomization(forAccount: account.key)
+        editingSplits = nil
+        reconciling = false
+        pendingDelete = nil
+        reconciledAlert = false
+        dragStart = nil
+        dragHeight = nil
+        showsAmortization = false
+        countingCash = false
+        reload(fresh: false)
+        // Le tableau est gardé d'un compte à l'autre : on repart du haut (opérations les plus récentes).
+        scrollTarget = visibleRows.first?.id
+    }
+
+    /// `fresh` vrai (par défaut) : après une modification faite ici, recalculé même si la base n'a pas encore été
+    /// enregistrée ; faux : à l'ouverture du compte, repris du cache si la base n'a pas changé depuis.
+    private func reload(fresh: Bool = true) {
+        model.reload(account: account, context: context, cache: cache, fresh: fresh)
         updateVisibleRows()
         revealRequested()
     }

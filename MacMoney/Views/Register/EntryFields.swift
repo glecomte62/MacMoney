@@ -170,7 +170,8 @@ struct CategoryField: View {
 
     /// Menu hiérarchique en AppKit : les menus SwiftUI de macOS n'affichent pas les icônes des éléments.
     private var menu: some View {
-        CategoryMenuButton(roots: roots, accounts: otherAccounts, onChoose: choose)
+        // Listes lues seulement à l'ouverture du menu, pas à chaque rendu de la fiche.
+        CategoryMenuButton(roots: { roots }, accounts: { otherAccounts }, onChoose: choose)
             .frame(width: 18, height: 18).padding(.trailing, 3)
             .help("Choisir une catégorie ou un virement dans la liste")
     }
@@ -342,8 +343,8 @@ struct AboveField: ViewModifier {
 /// Bouton « ⌄ » qui ouvre le menu des catégories (icône colorée de chaque catégorie) et des virements (logo ou
 /// symbole du compte, dans sa couleur).
 struct CategoryMenuButton: NSViewRepresentable {
-    var roots: [Category]
-    var accounts: [Account]
+    var roots: () -> [Category]
+    var accounts: () -> [Account]
     var onChoose: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -366,13 +367,14 @@ struct CategoryMenuButton: NSViewRepresentable {
 
         @objc func open(_ sender: NSButton) {
             let menu = NSMenu()
-            for c in parent.roots { menu.addItem(item(c)) }
-            if !parent.accounts.isEmpty {
+            for c in parent.roots() { menu.addItem(item(c)) }
+            let accounts = parent.accounts()
+            if !accounts.isEmpty {
                 menu.addItem(.separator())
                 let transfers = NSMenuItem(title: "Virement vers…", action: nil, keyEquivalent: "")
                 Self.decorate(transfers, CategoryMenuLabel.image(symbol: "arrow.left.arrow.right", colorHex: nil))
                 let sub = NSMenu()
-                for a in parent.accounts {
+                for a in accounts {
                     let name = "[\(a.name)]"
                     let entry = NSMenuItem(title: name, action: #selector(pick(_:)), keyEquivalent: "")
                     entry.target = self

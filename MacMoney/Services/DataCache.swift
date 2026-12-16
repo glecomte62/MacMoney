@@ -63,6 +63,9 @@ final class DataCache {
         return v
     }
 
+    /// Retire une seule valeur (recalculée au prochain accès), sans redessiner les vues qui lisent le cache.
+    func forget(_ key: String) { memo.removeValue(forKey: key) }
+
     private func rollDay() {
         let today = Day.normalize(Date())
         if today != day { balances.removeAll(); clearedBalances.removeAll(); memo.removeAll(); day = today }

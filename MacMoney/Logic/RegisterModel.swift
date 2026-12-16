@@ -33,7 +33,33 @@ final class RegisterModel {
     /// Incrémenté à chaque rechargement : la fiche du bas s'en sert pour relire une opération modifiée ailleurs.
     private(set) var revision = 0
 
+    /// Lignes, opérations et totaux d'un compte : ce que `reload` calcule, gardable dans le `DataCache`.
+    struct Snapshot {
+        var rows: [RegisterRowData]
+        var byID: [UUID: Transaction]
+        var summary: Ledger.Summary
+    }
+
     func reload(account: Account, context: ModelContext, today: Date = Date()) {
+        apply(Self.snapshot(account: account, context: context, today: today))
+    }
+
+    /// Changement de compte : registre repris du cache s'il est encore valable (base non enregistrée depuis) ;
+    /// `fresh` (après une modification faite ici) : recalculé puis gardé.
+    func reload(account: Account, context: ModelContext, cache: DataCache, fresh: Bool) {
+        let key = "register|\(String(describing: account.persistentModelID))"
+        if fresh { cache.forget(key) }
+        apply(cache.value(key) { Self.snapshot(account: account, context: context, today: Date()) })
+    }
+
+    private func apply(_ s: Snapshot) {
+        rows = s.rows
+        byID = s.byID
+        summary = s.summary
+        revision += 1
+    }
+
+    static func snapshot(account: Account, context: ModelContext, today: Date) -> Snapshot {
         let txs = Self.transactionsWithSplits(account, context: context)
         let entries = txs.map(\.ledgerEntry)
         let balances = Ledger.runningBalances(opening: account.openingBalanceCents, entries: entries, includePlanned: false)
@@ -53,7 +79,7 @@ final class RegisterModel {
         }
         // Chemin, icône et couleur d'une catégorie : calculés une fois par catégorie, pas une fois par opération.
         var known: [PersistentIdentifier: CategoryDisplay] = [:]
-        rows = Ledger.sorted(entries).enumerated().compactMap { i, e in
+        let rows: [RegisterRowData] = Ledger.sorted(entries).enumerated().compactMap { i, e in
             guard let t = lookup[e.id] else { return nil }
             let shown = Self.categoryDisplay(t, peers: peers, known: &known)
             let icon = (symbol: shown.symbol, colorHex: shown.colorHex)
@@ -65,9 +91,8 @@ final class RegisterModel {
                                    valueDate: t.valueDate, order: i,
                                    categorySymbol: icon.symbol, categoryColorHex: icon.colorHex)
         }
-        byID = lookup
-        summary = Ledger.summary(opening: account.openingBalanceCents, entries: entries, today: today)
-        revision += 1
+        return Snapshot(rows: rows, byID: lookup,
+                        summary: Ledger.summary(opening: account.openingBalanceCents, entries: entries, today: today))
     }
 
     /// Opérations du compte avec leurs ventilations chargées en une seule requête (au lieu d'une par opération).

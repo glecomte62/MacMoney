@@ -53,7 +53,9 @@ struct ReportData {
     static func make(accounts all: [Account], categories: [Category], grouping: ReportGrouping, months: [ReportMonth],
                      dark: Bool, today: Date = Date(), archived: (String) -> Bool = { _ in false }) -> ReportData {
         let accounts = ReportSource.accounts(all)
-        let entries = ReportSource.entries(accounts: accounts, grouping: grouping)
+        // Une seule lecture des opérations (ventilations comprises) pour les catégories, soldes et patrimoine.
+        let loaded = ReportSource.realTransactions(of: accounts)
+        let entries = ReportSource.entries(accounts: accounts, grouping: grouping, loaded: loaded)
         let lineCategories = ReportSource.lineCategories(categories, grouping: grouping)
         let style = ReportSource.treeStyle(categories)
         let first = months.first ?? ReportMonth(containing: today), last = months.last ?? first
@@ -69,8 +71,8 @@ struct ReportData {
             tree: Reports.tree(entries, from: first.start, to: last.end, order: ReportSource.treeOrder(categories)),
             treeColors: style.colors, treeSymbols: style.symbols,
             monthly: Reports.monthly(entries, months: single ? trend : months),
-            wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today),
-            accounts: ReportSource.accountLines(accounts, month: last, archived: archived),
+            wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today, loaded: loaded),
+            accounts: ReportSource.accountLines(accounts, month: last, archived: archived, loaded: loaded),
             largest: Reports.largestExpenses(entries, from: first.start, to: last.end),
             operations: Reports.operations(entries, from: first.start, to: last.end),
             payees: Reports.topPayees(entries, from: first.start, to: last.end),

@@ -113,10 +113,12 @@ enum FixedChargeSource {
         var ends: [Int: Int] = [:]
         if let account {
             let now = ReportMonth(containing: today)
-            for month in 1...12 {
-                let m = ReportMonth(year: year, month: month)
-                if m <= now { starts[month] = ReportSource.balance(account, before: m.start) }
-                if m < now { ends[month] = ReportSource.balance(account, before: m.end) }
+            // Tous les soldes de l'année en un seul passage sur les opérations du compte.
+            let months = (1...12).map { ReportMonth(year: year, month: $0) }
+            let b = ReportSource.balances(account, before: months.map(\.start) + months.map(\.end))
+            for (i, m) in months.enumerated() {
+                if m <= now { starts[i + 1] = b[i] }
+                if m < now { ends[i + 1] = b[12 + i] }
             }
         }
         let summaries = FixedCharges.summaries(data, grid: grid, year: year, opening: setup?.openingCents ?? 0,

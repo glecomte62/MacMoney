@@ -6,6 +6,7 @@ import SwiftUI
 struct SchedulesView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
+    @Environment(DataCache.self) private var cache
     @Query private var schedules: [ScheduledTransaction]
     @Query(filter: #Predicate<Transaction> { $0.isPlanned }, sort: \Transaction.date) private var planned: [Transaction]
     @AppStorage(ScheduleEngine.horizonKey) private var horizon = 31
@@ -30,8 +31,13 @@ struct SchedulesView: View {
     }
 
     private var sorted: [(schedule: ScheduledTransaction, next: Date?)] {
-        schedules.filter { !$0.isDeleted }
-            .map { ($0, ScheduleEngine.nextDate($0, context: context)) }
+        // Prochaine date : une requête par échéance, gardée jusqu'au prochain enregistrement.
+        let next = cache.value("schedules.next") {
+            Dictionary(schedules.filter { !$0.isDeleted }.map { ($0.persistentModelID, ScheduleEngine.nextDate($0, context: context)) },
+                       uniquingKeysWith: { a, _ in a })
+        }
+        return schedules.filter { !$0.isDeleted }
+            .map { s in (s, next[s.persistentModelID] ?? ScheduleEngine.nextDate(s, context: context)) }
             .sorted { ($0.next ?? .distantFuture, $0.schedule.payee) < ($1.next ?? .distantFuture, $1.schedule.payee) }
     }
 

@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.34 — décembre 2026 — Plus fluide
+
+- **Rapports** : les chiffres sont gardés tant que rien n'est enregistré (avant : tout recalculé à chaque affichage,
+  ≈ 1,3 s) ; soldes et patrimoine calculés en un seul passage sur les opérations, ventilations chargées en une
+  seule lecture : ≈ 1,1 s la première fois après une modification, ≈ 0,2 s ensuite ;
+- **Charges fixes** : l'écran ne relit plus les ~10 000 opérations à chaque affichage (≈ 0,45 s → 0,1 s) ;
+  **Échéances** : prochaines dates gardées entre deux enregistrements ;
+- **registre** : même tableau d'un compte à l'autre (seules les lignes changent), lignes de hauteur fixe (plus de
+  mesure de chaque cellule), registre de chaque compte gardé jusqu'au prochain enregistrement : changer de compte
+  ≈ 0,4 s → 0,25 s ; la fiche ne prépare plus le menu des catégories à chaque affichage (seulement à l'ouverture).
+
 ## 2.33.1 — décembre 2026 — Taux d'endettement : salaires et pensions seulement
 
 - le taux d'endettement ne retient plus que les **salaires et pensions** comme revenus (catégories dont le nom

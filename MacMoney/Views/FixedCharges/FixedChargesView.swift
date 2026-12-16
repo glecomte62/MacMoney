@@ -7,12 +7,14 @@ struct FixedChargesView: View {
     var storeURL: URL?
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
-    // Requêtes observées : l'écran se recalcule quand charges, saisies, réglages ou opérations changent.
+    @Environment(DataCache.self) private var cache
+    // Requêtes observées : l'écran se recalcule quand charges, saisies ou réglages changent ; les opérations
+    // passent par le cache, vidé à chaque enregistrement (une requête sur toutes les opérations relisait les
+    // ~10 000 opérations à chaque affichage de l'écran).
     @Query private var charges: [FixedCharge]
     @Query private var overrides: [FixedChargeMonth]
     @Query private var setups: [FixedChargeYear]
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
-    @Query private var transactions: [Transaction]
     @State private var year = Calendar.current.component(.year, from: Date())
     @State private var editing: EditRequest?
     @State private var selectedCell: CellRef?
@@ -35,7 +37,8 @@ struct FixedChargesView: View {
 
     var body: some View {
         let p = theme.palette
-        let result = try? FixedChargeSource.compute(year: year, context: context)
+        // Même clé que la carte de l'Accueil : un seul calcul par état de la base.
+        let result = cache.value("fixed|\(year)") { try? FixedChargeSource.compute(year: year, context: context) }
         VStack(spacing: 0) {
             header(result)
             if let info { Text(info).font(theme.font(11)).foregroundStyle(p.registerText.color).padding(.horizontal, 12).padding(.bottom, 6).frame(maxWidth: .infinity, alignment: .leading) }

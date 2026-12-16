@@ -9,6 +9,7 @@ struct ReportsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Environment(AppPreferences.self) private var prefs
+    @Environment(DataCache.self) private var cache
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(sort: \Category.name) private var categories: [Category]
     @AppStorage("reports.period") private var periodRaw = ReportPeriod.thisMonth.rawValue
@@ -26,8 +27,14 @@ struct ReportsView: View {
     var body: some View {
         let p = theme.palette
         let months = period.months(chosen: chosenMonth)
-        let data = ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: months, dark: theme.isDark,
-                                   archived: prefs.isHiddenOnHome)
+        // Recalculé seulement quand la base, la période, le regroupement, le thème ou les groupes d'archives changent
+        // (sinon chaque redessin de l'écran relisait toutes les opérations).
+        let hidden = prefs.homeHiddenGroups.map { $0.sorted().joined(separator: "\u{1F}") } ?? "auto"
+        let key = "report|\(months.map(\.id))|\(grouping.rawValue)|\(theme.isDark)|\(hidden)"
+        let data = cache.value(key) {
+            ReportData.make(accounts: accounts, categories: categories, grouping: grouping, months: months, dark: theme.isDark,
+                            archived: prefs.isHiddenOnHome)
+        }
         let single = months.count == 1
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {

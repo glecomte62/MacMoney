@@ -155,7 +155,9 @@ struct MainWindow: View {
         case .account(let key):
             // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
             if let a = accounts.first(where: { !$0.isDeleted && $0.key == key }) {
-                AccountDetailView(account: a, commands: commands).id(a.key)
+                // Même vue d'un compte à l'autre : le tableau du registre est gardé et seules ses lignes changent
+                // (le reconstruire entièrement coûtait l'essentiel du temps d'un changement de compte).
+                AccountDetailView(account: a, commands: commands)
             } else {
                 ContentUnavailableView("Compte introuvable", systemImage: "questionmark.folder")
             }
