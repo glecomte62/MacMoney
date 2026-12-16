@@ -79,6 +79,55 @@ enum Budget {
     /// Montant à mettre de côté pour un mois terminé : le reste net s'il est positif.
     static func toSave(_ m: Month) -> Int { max(0, m.remainingCents) }
 
+    /// Enveloppe proposée : ligne « par sous-catégorie » des rapports, plafond = moyenne des 6 derniers mois complets
+    /// arrondie à la dizaine d'euros supérieure.
+    struct Suggestion: Equatable, Identifiable {
+        var path: [String]
+        var capCents: Int
+        var averageCents: Int
+        /// Nombre de mois (sur 6) avec des dépenses.
+        var months: Int
+        var id: String { path.joined(separator: " › ") }
+    }
+
+    /// Mots (sans casse ni accents) qui écartent une catégorie des propositions : charges fixes et revenus.
+    static let excludedWords = ["credit", "emprunt", "pret", "assurance", "epargne", "impot", "salaire", "pension"]
+
+    /// `excluded` : chemins des catégories reliées à une charge fixe et des enveloppes existantes ; une ligne est
+    /// écartée si son chemin commence l'un d'eux ou commence par l'un d'eux.
+    static func suggestions(entries: [ReportEntry], current: ReportMonth, excluded: [[String]]) -> [Suggestion] {
+        let months = current.lastMonths(7).dropLast()   // les 6 mois complets avant le mois en cours
+        guard let first = months.first, let last = months.last else { return [] }
+        let skipRoots = Set([Reports.uncategorized, Reports.transfers, Reports.loanRepayment].map(CategoryPath.key))
+        let excludedKeys = excluded.map(key)
+        var net: [String: [Int: Int]] = [:]     // ligne → mois → montant signé
+        var paths: [String: [String]] = [:]
+        for e in entries where e.date >= first.start && e.date < last.end && e.kind != .income {
+            let full = e.fullPath
+            guard let root = full.first, !skipRoots.contains(CategoryPath.key(root)) else { continue }
+            let line = Array(full.prefix(2))
+            let id = key(line).joined(separator: "›")
+            net[id, default: [:]][ReportMonth(containing: e.date).id, default: 0] += e.amountCents
+            paths[id] = paths[id] ?? line
+        }
+        return net.compactMap { id, byMonth -> Suggestion? in
+            guard let path = paths[id] else { return nil }
+            let k = key(path)
+            let text = k.joined(separator: " ")
+            if excludedWords.contains(where: { text.contains($0) }) { return nil }
+            if excludedKeys.contains(where: { x in
+                Array(x.prefix(k.count)) == k || Array(k.prefix(x.count)) == x
+            }) { return nil }
+            let spent = months.map { max(0, -(byMonth[$0.id] ?? 0)) }
+            let active = spent.filter { $0 > 0 }.count
+            guard active >= 3 else { return nil }
+            let average = spent.reduce(0, +) / months.count
+            let cap = (average + 999) / 1_000 * 1_000
+            return Suggestion(path: path, capCents: cap, averageCents: average, months: active)
+        }
+        .sorted { $0.averageCents != $1.averageCents ? $0.averageCents > $1.averageCents : $0.id < $1.id }
+    }
+
     /// (jour du mois, nombre de jours) si `today` est dans le mois.
     private static func position(_ month: ReportMonth, _ today: Date) -> (Int, Int)? {
         let d = Day.normalize(today)
