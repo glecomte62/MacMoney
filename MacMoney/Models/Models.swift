@@ -303,6 +303,8 @@ enum PendingOrigin: String { case file, bank }
     /// Couleur « RRGGBB » choisie ; nil = celle du parent, sinon couleur secondaire du thème.
     var colorHex: String?
     @Relationship(deleteRule: .cascade, inverse: \Category.parent) var children: [Category] = []
+    /// Enveloppes du budget : à la suppression de la catégorie, elles perdent leur catégorie (nil).
+    @Relationship(deleteRule: .nullify, inverse: \BudgetEnvelope.category) var budgetEnvelopes: [BudgetEnvelope] = []
 
     var kind: CategoryKind {
         get { CategoryKind(rawValue: kindRaw) ?? .expense }
@@ -626,11 +628,56 @@ enum PendingOrigin: String { case file, bank }
     }
 }
 
+/// Enveloppe du budget : plafond mensuel des dépenses d'une catégorie (et de ses sous-catégories).
+/// Catégorie supprimée : `category` devient nil, l'enveloppe est ignorée puis supprimée (`BudgetStore.purgeOrphans`).
+@Model final class BudgetEnvelope {
+    var uid: UUID = UUID()
+    var category: Category?
+    /// Plafond mensuel, positif.
+    var monthlyCents: Int = 0
+    var order: Int = 0
+
+    init(category: Category?, monthlyCents: Int, order: Int) {
+        self.category = category
+        self.monthlyCents = monthlyCents
+        self.order = order
+    }
+}
+
+/// Réglages du budget (une seule ligne) : comptes de la mise de côté et mois de début.
+@Model final class BudgetSetup {
+    /// `Account.key` du compte qui paie la mise de côté.
+    var fromAccountKey: String?
+    /// `Account.key` du livret qui la reçoit.
+    var savingsAccountKey: String?
+    var startYear: Int = 2026
+    var startMonth: Int = 1
+
+    init(startYear: Int, startMonth: Int) {
+        self.startYear = startYear
+        self.startMonth = startMonth
+    }
+}
+
+/// Mise de côté d'un mois terminé : virement créé, ou mois passé (« Pas ce mois-ci »).
+@Model final class BudgetMonth {
+    var year: Int = 2026
+    var month: Int = 1
+    var transactionUID: UUID?
+    var savedCents: Int = 0
+    var skipped: Bool = false
+
+    init(year: Int, month: Int) {
+        self.year = year
+        self.month = month
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
         LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
         ScheduledTransaction.self, ScheduledSplit.self, FixedCharge.self, FixedChargeMonth.self, FixedChargeYear.self,
-        BankLink.self,
+        BankLink.self, BudgetEnvelope.self, BudgetSetup.self, BudgetMonth.self,
     ]
 }
