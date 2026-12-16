@@ -34,6 +34,7 @@ final class BudgetSuggestionsTests: XCTestCase {
             entries.append(entry(m, -6_000, ["Reste à vivre", "Voiture"]))               // enveloppe existante
             entries.append(entry(m, -7_000, [Reports.uncategorized]))                    // sans catégorie
             entries.append(entry(m, -8_000, ["Reste à vivre", "Horeca"]))                // gardé
+            entries.append(entry(m, -9_000, ["Revenus divers", "Ventes"], kind: .income)) // revenu (négatif)
         }
         let s = Budget.suggestions(entries: entries, current: current,
                                    excluded: [["Énergie", "Électricité"], ["Reste à vivre", "Voiture"]])
@@ -43,5 +44,36 @@ final class BudgetSuggestionsTests: XCTestCase {
     func testRootCategoryWithoutChildIsItsOwnLine() {
         let entries = (6...11).map { entry($0, -2_000, ["Tabac"]) }
         XCTAssertEqual(Budget.suggestions(entries: entries, current: current, excluded: []).first?.path, ["Tabac"])
+    }
+
+    func testEmptyExcludedPathRemovesNothing() {
+        let entries = (6...11).map { entry($0, -2_000, ["Tabac"]) }
+        XCTAssertEqual(Budget.suggestions(entries: entries, current: current, excluded: [[]]).count, 1)
+    }
+
+    func testExcludedWordsMatchWholeWordsOnly() {
+        var entries: [ReportEntry] = []
+        for m in 6...11 {
+            entries.append(entry(m, -5_000, ["Loisirs", "Suspension vélo"]))   // « pension » dans « suspension »
+            entries.append(entry(m, -9_000, ["Crédits & emprunts", "Prêts"]))  // pluriels exclus
+        }
+        let s = Budget.suggestions(entries: entries, current: current, excluded: [])
+        XCTAssertEqual(s.map(\.path), [["Loisirs", "Suspension vélo"]])
+    }
+
+    func testCapIsCeilingOfExactAverage() {
+        // 6 × 6 000 centimes + 1 centime : total 36 001 → plafond 7 000 (et non 6 000).
+        var entries = (7...11).map { entry($0, -6_000, ["Tabac"]) }
+        entries.append(entry(6, -6_001, ["Tabac"]))
+        let s = Budget.suggestions(entries: entries, current: current, excluded: [])
+        XCTAssertEqual(s.first?.capCents, 7_000)
+        XCTAssertEqual(s.first?.averageCents, 6_000)
+    }
+
+    func testRootOnlyLineDroppedWhenRootHasSubLines() {
+        var entries = (6...11).map { entry($0, -3_000, ["Reste à vivre"]) }
+        entries += (6...11).map { entry($0, -4_000, ["Reste à vivre", "Courses"]) }
+        let s = Budget.suggestions(entries: entries, current: current, excluded: [])
+        XCTAssertEqual(s.map(\.path), [["Reste à vivre", "Courses"]])
     }
 }

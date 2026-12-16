@@ -10,6 +10,9 @@ enum Budget {
         var capCents: Int
     }
 
+    /// Ratio donné à une ligne sans plafond mais avec des dépenses : barre pleine, en dépassement.
+    static let fullBarRatio = 2.0
+
     enum Level: Equatable { case ok, warning, over }
 
     struct Line: Equatable, Identifiable {
@@ -21,7 +24,7 @@ enum Budget {
         var remainingCents: Int { capCents - spentCents }
         var level: Level { Budget.level(spentCents: spentCents, capCents: capCents) }
         /// Part du plafond dépensée (peut dépasser 1).
-        var ratio: Double { capCents > 0 ? Double(spentCents) / Double(capCents) : (spentCents > 0 ? 2 : 0) }
+        var ratio: Double { capCents > 0 ? Double(spentCents) / Double(capCents) : (spentCents > 0 ? Budget.fullBarRatio : 0) }
     }
 
     struct Month: Equatable {
@@ -40,6 +43,7 @@ enum Budget {
     static func envelope(for path: [String], among envelopes: [Envelope]) -> Envelope? {
         let k = key(path)
         return envelopes
+                        .filter { e in !e.path.isEmpty }   // un chemin vide ne rattache rien
             .filter { e in let ek = key(e.path); return ek.count <= k.count && Array(k.prefix(ek.count)) == ek }
             .max { $0.path.count < $1.path.count }
     }
@@ -99,7 +103,7 @@ enum Budget {
         let months = current.lastMonths(7).dropLast()   // les 6 mois complets avant le mois en cours
         guard let first = months.first, let last = months.last else { return [] }
         let skipRoots = Set([Reports.uncategorized, Reports.transfers, Reports.loanRepayment].map(CategoryPath.key))
-        let excludedKeys = excluded.map(key)
+        let excludedKeys = excluded.filter { !$0.isEmpty }.map(key)   // un chemin vide n'écarte rien
         var net: [String: [Int: Int]] = [:]     // ligne → mois → montant signé
         var paths: [String: [String]] = [:]
         for e in entries where e.date >= first.start && e.date < last.end && e.kind != .income {
@@ -110,19 +114,25 @@ enum Budget {
             net[id, default: [:]][ReportMonth(containing: e.date).id, default: 0] += e.amountCents
             paths[id] = paths[id] ?? line
         }
+        // Racines qui ont aussi des lignes à deux niveaux : leur ligne « racine seule » est écartée.
+        let rootsWithSubLines = Set(paths.values.filter { $0.count >= 2 }.map { CategoryPath.key($0[0]) })
         return net.compactMap { id, byMonth -> Suggestion? in
             guard let path = paths[id] else { return nil }
             let k = key(path)
-            let text = k.joined(separator: " ")
-            if excludedWords.contains(where: { text.contains($0) }) { return nil }
+            if path.count == 1, rootsWithSubLines.contains(k[0]) { return nil }
+            // Mots entiers uniquement (pluriel simple accepté) : « suspension » ne contient pas « pension ».
+            let tokens = k.joined(separator: " ").split { !$0.isLetter }.map(String.init)
+            if excludedWords.contains(where: { w in tokens.contains { $0 == w || $0 == w + "s" } }) { return nil }
             if excludedKeys.contains(where: { x in
                 Array(x.prefix(k.count)) == k || Array(k.prefix(x.count)) == x
             }) { return nil }
             let spent = months.map { max(0, -(byMonth[$0.id] ?? 0)) }
             let active = spent.filter { $0 > 0 }.count
             guard active >= 3 else { return nil }
-            let average = spent.reduce(0, +) / months.count
-            let cap = (average + 999) / 1_000 * 1_000
+            let total = spent.reduce(0, +)
+            let average = total / months.count
+            // Plafond = total/6 arrondi au 1 000 centimes supérieur, sans tronquer la moyenne avant.
+            let cap = (total + 6_000 - 1) / 6_000 * 1_000
             return Suggestion(path: path, capCents: cap, averageCents: average, months: active)
         }
         .sorted { $0.averageCents != $1.averageCents ? $0.averageCents > $1.averageCents : $0.id < $1.id }

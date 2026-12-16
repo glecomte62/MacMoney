@@ -17,6 +17,11 @@ final class BudgetTests: XCTestCase {
         XCTAssertNil(Budget.envelope(for: ["Voiture"], among: envs))
     }
 
+    func testEmptyPathEnvelopeMatchesNothing() {
+        let envs = [Budget.Envelope(id: "vide", path: [], capCents: 10_000)]
+        XCTAssertNil(Budget.envelope(for: ["Reste à vivre", "Courses"], among: envs))
+    }
+
     func testMonthSpentNetOfRefundsBoundedAndRemainingIsNet() {
         let envs = [Budget.Envelope(id: "c", path: ["Courses"], capCents: 30_000),
                     Budget.Envelope(id: "h", path: ["Horeca"], capCents: 10_000),
