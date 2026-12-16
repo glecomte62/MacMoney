@@ -56,6 +56,7 @@ final class BudgetSuggestionsTests: XCTestCase {
         for m in 6...11 {
             entries.append(entry(m, -5_000, ["Loisirs", "Suspension vélo"]))   // « pension » dans « suspension »
             entries.append(entry(m, -9_000, ["Crédits & emprunts", "Prêts"]))  // pluriels exclus
+            entries.append(entry(m, -7_000, ["Frais fixes mensuels", "Télécoms"])) // enveloppe de charges fixes
         }
         let s = Budget.suggestions(entries: entries, current: current, excluded: [])
         XCTAssertEqual(s.map(\.path), [["Loisirs", "Suspension vélo"]])

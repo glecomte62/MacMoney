@@ -29,12 +29,14 @@ struct BudgetView: View {
         VStack(spacing: 0) {
             header
             if data.lines.isEmpty {
-                EmptyStateView(title: "Aucune enveloppe",
-                               message: "Fixez un plafond par mois pour vos dépenses du quotidien (courses, sorties, voiture…).",
-                               value: 50)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Button("Proposer mes enveloppes") { proposing = true }
-                    .buttonStyle(ThemedButtonStyle(prominent: true)).padding(.bottom, 30)
+                VStack(spacing: 16) {
+                    EmptyStateView(title: "Aucune enveloppe",
+                                   message: "Fixez un plafond par mois pour vos dépenses du quotidien (courses, sorties, voiture…).",
+                                   value: 50)
+                    Button("Proposer mes enveloppes") { proposing = true }
+                        .buttonStyle(ThemedButtonStyle(prominent: true))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {

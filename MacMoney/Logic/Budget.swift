@@ -95,7 +95,8 @@ enum Budget {
     }
 
     /// Mots (sans casse ni accents) qui écartent une catégorie des propositions : charges fixes et revenus.
-    static let excludedWords = ["credit", "emprunt", "pret", "assurance", "epargne", "impot", "salaire", "pension"]
+    /// « fixe » : enveloppes « Frais fixes … » d'iCompta (charges fixes pas toujours reliées à une catégorie).
+    static let excludedWords = ["credit", "emprunt", "pret", "assurance", "epargne", "impot", "salaire", "pension", "fixe"]
 
     /// `excluded` : chemins des catégories reliées à une charge fixe et des enveloppes existantes ; une ligne est
     /// écartée si son chemin commence l'un d'eux ou commence par l'un d'eux.

@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 2.35 — décembre 2026 — Budget à enveloppes
+
+- écran **Budget** (barre latérale) : une enveloppe par catégorie de dépenses du quotidien, plafond mensuel ;
+  tuiles plafond / dépensé / reste (avec « par jour jusqu'à la fin du mois »), barre par enveloppe (vert, orange
+  à 80 %, rouge au-delà) et repère du rythme régulier ; double-clic : opérations du mois de l'enveloppe ;
+- **propositions** à partir des 6 derniers mois (hors charges fixes, crédits, assurances, épargne, impôts,
+  revenus), plafond = moyenne arrondie à la dizaine supérieure, à cocher ;
+- **fin de mois** : le reste net (dépassements déduits) est proposé en épargne ; « Mettre de côté… » crée le
+  virement vers le livret choisi (montant modifiable), « Pas ce mois-ci » sinon ;
+- carte **Budget du mois** à l'Accueil.
+
 ## 2.34 — décembre 2026 — Plus fluide
 
 - **Rapports** : les chiffres sont gardés tant que rien n'est enregistré (avant : tout recalculé à chaque affichage,
