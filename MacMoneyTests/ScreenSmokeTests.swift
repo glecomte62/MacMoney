@@ -300,4 +300,9 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ EnvelopesEditorSheet() }, size: CGSize(width: 720, height: 600))
         renderInEveryTheme({ EnvelopesEditorSheet(proposeOnOpen: true) }, size: CGSize(width: 720, height: 600))
     }
+
+    func testSaveAsideSheetRenders() {
+        renderInEveryTheme({ SaveAsideSheet(month: ReportMonth(year: 2026, month: 11), amountCents: 8_420) },
+                           size: CGSize(width: 480, height: 300))
+    }
 }
