@@ -35,13 +35,8 @@ enum Destination: Hashable {
         }
     }
 
-    /// Écrans construits dans ce plan ; les autres arrivent avec les plans suivants.
-    var isAvailable: Bool {
-        switch self {
-        case .home, .account, .importer, .categories, .rules, .reports, .scheduled, .fixedCharges, .backups: true
-        default: false
-        }
-    }
+    /// Tous les écrans sont construits.
+    var isAvailable: Bool { true }
 
     static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports, .categories, .rules, .backups]
 }
@@ -183,9 +178,11 @@ struct MainWindow: View {
             SchedulesView()
         case .fixedCharges:
             FixedChargesView(storeURL: storeURL)
-        default:
-            ContentUnavailableView(destination.title, systemImage: destination.symbol,
-                                   description: Text("Arrive dans une prochaine étape."))
+        case .budget:
+            BudgetView(onOpenTransaction: { account, uid in
+                commands.reveal = uid
+                destination = .account(account.key)
+            })
         }
     }
 }

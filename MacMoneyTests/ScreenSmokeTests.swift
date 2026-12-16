@@ -283,4 +283,13 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ BankConnectSheet(reconnecting: nil, onLinked: { _ in }) }, size: CGSize(width: 620, height: 420))
         renderInEveryTheme({ HomeView(onOpenAccount: { _ in }) })
     }
+
+    func testBudgetViewRenders() throws {
+        let ctx = container.mainContext
+        let food = try ctx.fetch(FetchDescriptor<MacMoney.Category>()).first!
+        renderInEveryTheme({ BudgetView() })                                    // état vide
+        try BudgetStore.add(category: food, capCents: 30_000, context: ctx, today: Day.make(2026, 12, 1))
+        renderInEveryTheme({ BudgetView(initialMonth: ReportMonth(year: 2026, month: 12)) })
+        renderInEveryTheme({ BudgetView(initialMonth: ReportMonth(year: 2026, month: 11)) })   // mois passé, bandeau
+    }
 }
