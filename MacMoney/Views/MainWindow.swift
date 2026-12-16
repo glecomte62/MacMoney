@@ -146,7 +146,7 @@ struct MainWindow: View {
     @ViewBuilder private var detail: some View {
         switch destination {
         case .home:
-            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled }, onOpenFixedCharges: { destination = .fixedCharges }, onOpenBanks: { showingBanks = true })
+            HomeView(onOpenAccount: { destination = .account($0) }, onOpenSchedules: { destination = .scheduled }, onOpenFixedCharges: { destination = .fixedCharges }, onOpenBudget: { destination = .budget }, onOpenBanks: { showingBanks = true })
         case .account(let key):
             // Résolu à chaque rendu depuis la requête vivante : jamais un compte supprimé.
             if let a = accounts.first(where: { !$0.isDeleted && $0.key == key }) {

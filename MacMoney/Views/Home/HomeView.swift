@@ -6,11 +6,14 @@ struct HomeView: View {
     var onOpenAccount: (String) -> Void
     var onOpenSchedules: () -> Void = {}
     var onOpenFixedCharges: () -> Void = {}
+    var onOpenBudget: () -> Void = {}
     var onOpenBanks: () -> Void = {}
     @Query(sort: \BankLink.createdAt) private var bankLinks: [BankLink]
     @Environment(\.modelContext) private var context
     @Query private var fixedCharges: [FixedCharge]
     @Query private var fixedChargeMonths: [FixedChargeMonth]
+    @Query private var budgetEnvelopes: [BudgetEnvelope]
+    @Query private var budgetSetups: [BudgetSetup]
     @Environment(\.theme) private var theme
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(filter: #Predicate<Transaction> { $0.isPlanned }, sort: \Transaction.date) private var planned: [Transaction]
@@ -165,6 +168,19 @@ struct HomeView: View {
         return s
     }
 
+    /// Carte Budget : mois en cours, et mois précédent s'il reste quelque chose à mettre de côté.
+    @ViewBuilder private var budgetCard: some View {
+        let now = ReportMonth(containing: Date())
+        let prev = now.previous
+        let entries = cache.value("budget.entries") { BudgetSource.entries(context: context) }
+        let current = cache.value("budget.home|\(now.id)") { BudgetSource.month(now, entries: entries, context: context) }
+        let previous = cache.value("budget.home|\(prev.id)") { BudgetSource.month(prev, entries: entries, context: context) }
+        let start = budgetSetups.first.map { ReportMonth(year: $0.startYear, month: $0.startMonth) } ?? now
+        let pending = !(prev < start) && ((try? BudgetStore.status(month: prev, context: context)) ?? .none) == .none
+        BudgetHomeCard(current: current, previous: previous, previousToSave: pending ? Budget.toSave(previous) : 0,
+                       onOpen: onOpenBudget)
+    }
+
     @ViewBuilder
     private func leftColumn(sections: [SidebarModel.Section], balances: [String: Int], projections: [LoanOutlook.Projection]) -> some View {
         let p = theme.palette
@@ -181,6 +197,7 @@ struct HomeView: View {
             if !fixedCharges.isEmpty, let r = fixedChargesThisYear {
                 FixedChargesHomeCard(result: r, onOpen: onOpenFixedCharges)
             }
+            if !budgetEnvelopes.isEmpty { budgetCard }
         }
     }
 

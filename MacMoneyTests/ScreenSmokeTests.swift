@@ -305,4 +305,13 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ SaveAsideSheet(month: ReportMonth(year: 2026, month: 11), amountCents: 8_420) },
                            size: CGSize(width: 480, height: 300))
     }
+
+    func testBudgetHomeCardRenders() {
+        let dec = ReportMonth(year: 2026, month: 12)
+        let current = Budget.Month(month: dec, lines: [Budget.Line(id: "a", path: ["Courses"], capCents: 30_000, spentCents: 32_000),
+                                                       Budget.Line(id: "b", path: ["Horeca"], capCents: 10_000, spentCents: 2_000)])
+        let previous = Budget.Month(month: dec.previous, lines: [Budget.Line(id: "a", path: ["Courses"], capCents: 30_000, spentCents: 21_580)])
+        renderInEveryTheme({ BudgetHomeCard(current: current, previous: previous, previousToSave: 8_420, onOpen: {}) },
+                           size: CGSize(width: 520, height: 160))
+    }
 }
