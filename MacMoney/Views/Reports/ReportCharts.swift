@@ -498,6 +498,7 @@ struct LargestExpensesList: View {
                 HStack(spacing: 6) {
                     Text(Day.format(e.date)).monospacedDigit().foregroundStyle(p.registerSecondaryText.color)
                     CategoryIconView(symbol: data.symbols[e.root] ?? CategoryIcons.neutral, colorHex: data.colors.byName[e.root])
+                    PayeeLogoView(payees: [e.payee])
                     Text(e.payee.isEmpty ? "—" : e.payee).lineLimit(1)
                     Text(e.sub.map { "\(e.root) › \($0)" } ?? e.root).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)
                     Spacer(minLength: 6)
@@ -520,7 +521,11 @@ struct TopPayeesList: View {
         VStack(spacing: 4) {
             ForEach(data.payees) { x in
                 HStack(spacing: 6) {
-                    Text(x.payee).lineLimit(1).frame(width: 170, alignment: .leading)
+                    HStack(spacing: 4) {
+                        PayeeLogoView(payees: [x.payee])
+                        Text(x.payee).lineLimit(1)
+                    }
+                    .frame(width: 170, alignment: .leading)
                     GeometryReader { g in
                         RoundedRectangle(cornerRadius: 2).fill(theme.accent.color.opacity(0.75))
                             .frame(width: max(2, g.size.width * CGFloat(x.amountCents) / CGFloat(top)))

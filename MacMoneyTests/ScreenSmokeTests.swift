@@ -329,4 +329,19 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
                            size: CGSize(width: 260, height: 600))
     }
+
+    func testPayeeLogosRender() throws {
+        let logos = PayeeLogos(fetcher: nil)
+        logos.attach(container)
+        try logos.setManual(pattern: "boulangerie", domain: "", imageData: PayeeLogosCatalogTests.pngData, symbolName: nil, disabled: false)
+        let model = RegisterModel()
+        model.reload(account: firstAccount, context: container.mainContext)
+        let rows = model.rows
+        renderInEveryTheme({
+            RegisterTable(rows: rows, selection: .constant(nil), sortOrder: .constant([KeyPathComparator(\RegisterRowData.order)]),
+                          customization: .constant(TableColumnCustomization()), onToggleCleared: { _ in }, onDelete: { _ in })
+                .environment(logos)
+        })
+        renderInEveryTheme({ PayeeLogoSheet(payee: "Boulangerie fictive").environment(logos) }, size: CGSize(width: 520, height: 360))
+    }
 }

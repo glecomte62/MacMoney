@@ -46,6 +46,7 @@ struct RootView: View {
     @State private var backupWarning: String?
     @State private var restoredNotice: String?
     @State private var cache = DataCache()
+    @State private var logos = PayeeLogos()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.theme) private var theme
 
@@ -53,7 +54,7 @@ struct RootView: View {
         Group {
             if let container {
                 MainWindow(storeURL: DataLocation.storeURL(in: folder), backupWarning: backupWarning ?? restoredNotice)
-                    .modelContainer(container).environment(cache)
+                    .modelContainer(container).environment(cache).environment(logos)
             } else if let error {
                 VStack(spacing: 12) {
                     ThemedTitle(text: "Impossible d'ouvrir les données")
@@ -104,6 +105,7 @@ struct RootView: View {
             try AccountStore.assignMissingKeys(context: opened.mainContext)
             container = opened
             cache.invalidate()
+            logos.attach(opened)
             error = nil
             canCreateEmpty = false
         } catch {

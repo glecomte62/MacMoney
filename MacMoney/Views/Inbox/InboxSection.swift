@@ -147,21 +147,29 @@ private struct InboxRow: View {
     var onIgnore: () -> Void
     var onRule: () -> Void
     @Environment(\.modelContext) private var context
+    @State private var logoRequest: PayeeLogoRequest?
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             row
+                .contextMenu {
+                    Button("Logo du bénéficiaire…") {
+                        logoRequest = PayeeLogoRequest(payee: pending.rawPayee.isEmpty ? pending.payee : pending.rawPayee)
+                    }
+                }
             if pending.duplicateUID != nil {
                 SimilarOperationsZone(pending: pending, account: account)
             }
         }
+        .sheet(item: $logoRequest) { PayeeLogoSheet(payee: $0.payee) }
     }
 
     private var row: some View {
         let p = theme.palette
         return HStack(alignment: .center, spacing: 10) {
             Text(Day.format(pending.date)).monospacedDigit().frame(width: 64, alignment: .leading)
+            PayeeLogoView(payees: [pending.payee, pending.rawPayee], size: 18).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 ThemedField(placeholder: "Bénéficiaire", text: $pending.payee)
                 Text(details).font(theme.font(10)).foregroundStyle(p.registerSecondaryText.color).lineLimit(1)

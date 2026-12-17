@@ -728,12 +728,36 @@ enum PaymentPlanState: String, Codable { case open, paid, closed }
     }
 }
 
+/// Logo de bénéficiaire, retrouvé par son mot repère (mots entiers, sans casse ni accents) dans le libellé.
+@Model final class PayeeLogo {
+    var uid: UUID = UUID()
+    /// Mot repère normalisé (`ImportPipeline.normalize`).
+    var pattern: String = ""
+    /// Site d'où vient le logo (annuaire des enseignes ou saisi).
+    var domain: String = ""
+    /// Vignette PNG ; nil = pas d'image (recherche ratée, symbole ou « Pas de logo »).
+    var imageData: Data?
+    var symbolName: String?
+    /// Réglé à la main : prioritaire sur l'annuaire.
+    var isManual: Bool = false
+    /// « Pas de logo » : aucun logo pour ce mot repère, même automatique.
+    var isDisabled: Bool = false
+    /// Dernière recherche automatique (après un échec, pas de nouvel essai avant 30 jours).
+    var lastAttempt: Date?
+
+    init(pattern: String, domain: String, isManual: Bool) {
+        self.pattern = pattern
+        self.domain = domain
+        self.isManual = isManual
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
         LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
         ScheduledTransaction.self, ScheduledSplit.self, FixedCharge.self, FixedChargeMonth.self, FixedChargeYear.self,
         BankLink.self, BudgetEnvelope.self, BudgetSetup.self, BudgetMonth.self,
-        PaymentPlan.self, PaymentPlanInstallment.self,
+        PaymentPlan.self, PaymentPlanInstallment.self, PayeeLogo.self,
     ]
 }

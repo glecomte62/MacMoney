@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.37 — décembre 2026 — Logos des bénéficiaires
+
+- petit logo devant le bénéficiaire dans le registre, « À valider », la fiche de l'opération et les listes des Rapports
+  (pas dans le PDF) ;
+- **automatique** pour une soixantaine d'enseignes courantes (Delhaize, Aldi, Lidl, Colruyt, SNCB, Proximus, Engie,
+  Q8, McDonald's, Amazon, Netflix…) : logo cherché une seule fois sur le site de l'enseigne puis gardé ; seuls ces
+  sites sont interrogés, jamais vos libellés ;
+- **clic droit › Logo du bénéficiaire…** : mot repère (toutes les opérations qui le contiennent), logo cherché sur un
+  site, image, symbole, ou « Pas de logo » ; un réglage à la main l'emporte sur l'annuaire.
+
 ## 2.36.1 — décembre 2026 — Charges fixes : écran vide corrigé
 
 - un calcul des charges fixes raté une seule fois restait gardé jusqu'au prochain enregistrement : l'écran (et la carte

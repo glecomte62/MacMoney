@@ -17,6 +17,7 @@ struct AccountDetailView: View {
     @State private var search = ""
     @State private var customization = TableColumnCustomization<RegisterRowData>()
     @State private var editingSplits: Transaction?
+    @State private var logoRequest: PayeeLogoRequest?
     @State private var reconciling = false
     /// Demande à la fiche d'enregistrer ses modifications avant le rapprochement.
     @State private var flushRequest = 0
@@ -69,7 +70,9 @@ struct AccountDetailView: View {
             RegisterTable(rows: visibleRows, selection: $selection, sortOrder: $sortOrder, customization: $customization,
                           onToggleCleared: toggle, onDelete: askDelete, onValidate: validate,
                           onCopy: copy, onPaste: paste, onDuplicate: duplicate,
-                          canPaste: { TransactionClipboard.pending() != nil }, onMove: move, scrollTarget: $scrollTarget)
+                          canPaste: { TransactionClipboard.pending() != nil }, onMove: move,
+                          onPayeeLogo: { id in logoRequest = visibleRows.first { $0.id == id }.map { PayeeLogoRequest(payee: $0.payee) } },
+                          scrollTarget: $scrollTarget)
                 .overlay {
                     if model.rows.isEmpty && account.pendingCount == 0 {
                         EmptyStateView(title: "Aucune opération",
@@ -150,6 +153,7 @@ struct AccountDetailView: View {
         view
         .sheet(isPresented: $countingCash) { WalletCountSheet(account: account) }
         .sheet(item: $editingSplits, onDismiss: { reload() }) { SplitEditorSheet(transaction: $0) }
+        .sheet(item: $logoRequest) { PayeeLogoSheet(payee: $0.payee) }
         .sheet(isPresented: $reconciling, onDismiss: { reload() }) { ReconcileSheet(account: account, clearedCents: model.summary.cleared) }
         .confirmationDialog("Supprimer cette opération ?",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {

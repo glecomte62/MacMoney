@@ -17,6 +17,8 @@ struct RegisterTable: View {
     var canPaste: () -> Bool = { false }
     /// Opération déposée avant la ligne `offset` des lignes affichées.
     var onMove: (UUID, Int) -> Void = { _, _ in }
+    /// Clic droit « Logo du bénéficiaire… ».
+    var onPayeeLogo: (UUID) -> Void = { _ in }
     /// Ligne à amener à l'écran ; remise à nil une fois faite.
     var scrollTarget: Binding<UUID?> = .constant(nil)
     @Environment(\.theme) private var theme
@@ -43,7 +45,7 @@ struct RegisterTable: View {
                     .width(min: 56, ideal: 66, max: 90).customizationID("valueDate").defaultVisibility(.hidden)
                 TableColumn("N°", value: \.number) { text($0.number, $0) }
                     .width(min: 30, ideal: 60, max: 120).customizationID("number")
-                TableColumn("Bénéficiaire", value: \.payee) { text($0.payee, $0) }
+                TableColumn("Bénéficiaire", value: \.payee) { payeeCell($0) }
                     .width(min: 120, ideal: 220).customizationID("payee")
                 TableColumn("Catégorie", value: \.category) { r in categoryCell(r) }
                 .width(min: 100, ideal: 190).customizationID("category")
@@ -91,6 +93,7 @@ struct RegisterTable: View {
                 Button("Copier") { onCopy(id) }
                 Button("Coller") { onPaste() }.disabled(!canPaste())
                 Button("Dupliquer") { onDuplicate(id) }
+                Button("Logo du bénéficiaire…") { onPayeeLogo(id) }
                 Divider()
                 if rows.first(where: { $0.id == id })?.isPlanned == true {
                     Button("Valider l'échéance") { onValidate(id) }
@@ -130,6 +133,17 @@ struct RegisterTable: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: rowHeight)
             .background(stripe(r))
+    }
+
+    /// Bénéficiaire précédé de son logo s'il en a un.
+    private func payeeCell(_ r: RegisterRowData) -> some View {
+        HStack(spacing: 5) {
+            PayeeLogoView(payees: [r.payee], size: 14).opacity(r.isPlanned ? 0.55 : 1)
+            Text(r.payee).lineLimit(1).foregroundStyle(ink(theme.palette.registerText.color, r))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: rowHeight)
+        .background(stripe(r))
     }
 
     /// `bold` : montant de l'opération (Débit, Crédit, Montant) ; le solde reste en graisse normale.

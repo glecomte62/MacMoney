@@ -181,9 +181,12 @@ struct TransactionInspector: View {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     GridRow {
                         field("Bénéficiaire", "person.fill") {
-                            PayeeField(text: $entry.payee) { payee in
-                                if entry.category.isEmpty, let c = payee.lastCategory { entry.category = c.path }
-                                focus = .amount
+                            HStack(spacing: 6) {
+                                PayeeLogoView(payees: [entry.payee], size: 18)
+                                PayeeField(text: $entry.payee) { payee in
+                                    if entry.category.isEmpty, let c = payee.lastCategory { entry.category = c.path }
+                                    focus = .amount
+                                }
                             }
                         }
                         field("Date", "calendar") { dateControl }.frame(width: 300, alignment: .leading)
