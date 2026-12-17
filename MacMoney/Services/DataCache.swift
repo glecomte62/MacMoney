@@ -63,6 +63,21 @@ final class DataCache {
         return v
     }
 
+    /// Comme `value`, mais un échec n'est pas gardé : il est recalculé au prochain accès et son erreur est rendue
+    /// (un `try?` dans `value` gardait `nil` jusqu'au prochain enregistrement : écran vide sans explication).
+    func attempt<T>(_ key: String, compute: () throws -> T) -> Swift.Result<T, Error> {
+        _ = generation
+        rollDay()
+        if let v = memo[key] as? T { return .success(v) }
+        do {
+            let v = try compute()
+            memo[key] = v
+            return .success(v)
+        } catch {
+            return .failure(error)
+        }
+    }
+
     /// Retire une seule valeur (recalculée au prochain accès), sans redessiner les vues qui lisent le cache.
     func forget(_ key: String) { memo.removeValue(forKey: key) }
 

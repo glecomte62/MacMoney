@@ -32,4 +32,15 @@ final class DataCacheTests: XCTestCase {
         cache.invalidate()
         XCTAssertEqual(cache.value("k") { calls += 1; return 8 }, 8)
     }
+
+    /// Un échec n'est pas gardé : le calcul est refait au prochain accès.
+    func testAttemptDoesNotKeepFailures() {
+        struct Boom: Error {}
+        let cache = DataCache(observe: false)
+        var calls = 0
+        if case .success = cache.attempt("k", compute: { () throws -> Int in calls += 1; throw Boom() }) { XCTFail("échec attendu") }
+        XCTAssertEqual(try cache.attempt("k") { calls += 1; return 5 }.get(), 5)
+        XCTAssertEqual(try cache.attempt("k") { calls += 1; return 6 }.get(), 5)
+        XCTAssertEqual(calls, 2)
+    }
 }

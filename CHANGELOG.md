@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.36.1 — décembre 2026 — Charges fixes : écran vide corrigé
+
+- un calcul des charges fixes raté une seule fois restait gardé jusqu'au prochain enregistrement : l'écran (et la carte
+  de l'Accueil) montrait « Aucune charge fixe » et le compte « Aucun ». Un échec n'est plus gardé ; s'il se reproduit,
+  l'écran affiche l'erreur et un bouton « Réessayer ».
+
 ## 2.36 — décembre 2026 — Plans de paiement
 
 - module **Plans de paiement** (étalement d'une taxe, d'une facture) : compte de départ au choix, mensualités proposées

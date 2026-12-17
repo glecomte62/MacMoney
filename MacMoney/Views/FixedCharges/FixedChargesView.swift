@@ -21,6 +21,8 @@ struct FixedChargesView: View {
     @State private var selectedSummary: SummaryRef?
     @State private var error: String?
     @State private var info: String?
+    /// « Réessayer » après un échec de calcul (les échecs ne sont pas gardés : redessiner suffit).
+    @State private var retry = 0
 
     struct EditRequest: Identifiable { var charge: FixedCharge?; let id = UUID() }
     struct CellRef: Hashable { var charge: UUID; var month: Int }
@@ -38,7 +40,9 @@ struct FixedChargesView: View {
     var body: some View {
         let p = theme.palette
         // Même clé que la carte de l'Accueil : un seul calcul par état de la base.
-        let result = cache.value("fixed|\(year)") { try? FixedChargeSource.compute(year: year, context: context) }
+        let _ = retry
+        let attempt = cache.attempt("fixed|\(year)") { try FixedChargeSource.compute(year: year, context: context) }
+        let result = try? attempt.get()
         VStack(spacing: 0) {
             header(result)
             if let info { Text(info).font(theme.font(11)).foregroundStyle(p.registerText.color).padding(.horizontal, 12).padding(.bottom, 6).frame(maxWidth: .infinity, alignment: .leading) }
@@ -51,6 +55,15 @@ struct FixedChargesView: View {
                     }
                     .padding(.horizontal, 12).padding(.bottom, 12)
                 }
+            } else if case .failure(let failure) = attempt {
+                VStack(spacing: 10) {
+                    Text("Les charges fixes n'ont pas pu être calculées.").font(theme.font(14, weight: .semibold))
+                    Text(failure.localizedDescription).font(theme.font(11)).foregroundStyle(p.registerSecondaryText.color)
+                        .textSelection(.enabled)
+                    Button("Réessayer") { retry += 1 }.buttonStyle(ThemedButtonStyle())
+                }
+                .foregroundStyle(p.registerText.color)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 EmptyStateView(title: "Aucune charge fixe",
                                message: "Importez votre feuille FFMO ou créez vos charges (loyer, énergie, assurances…).", value: 100)

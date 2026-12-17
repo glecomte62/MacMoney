@@ -202,7 +202,7 @@ struct HomeView: View {
     /// Charges fixes de l'année en cours (carte de l'Accueil), gardées jusqu'au prochain enregistrement.
     private var fixedChargesThisYear: FixedChargeSource.Result? {
         let year = Calendar.current.component(.year, from: Date())
-        return cache.value("fixed|\(year)") { try? FixedChargeSource.compute(year: year, context: context) }
+        return try? cache.attempt("fixed|\(year)") { try FixedChargeSource.compute(year: year, context: context) }.get()
     }
 
     /// Liste de soldes ; pour les prêts, la mensualité et la fin prévue sous le nom.
