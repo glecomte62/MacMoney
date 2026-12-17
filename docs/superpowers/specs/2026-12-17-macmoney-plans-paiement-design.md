@@ -34,7 +34,7 @@ est en cours.
 
 `PaymentPlan`
 - `uid: UUID`, `name: String`, `payee: String`, `iban: String = ""`, `reference: String = ""` (communication)
-- `category: Category?` (relation, `.nullify`), `account: Account?` (relation, `.nullify`)
+- `category: Category?` (relation, inverse `Category.paymentPlans`, `.nullify`), `accountKey: String?` (`Account.key`, comme `BudgetSetup`)
 - `totalCents: Int` (dû, positif), `stateRaw: String` (`open` | `paid` | `closed`), `createdAt: Date`
 - `installments: [PaymentPlanInstallment]` (`.cascade`)
 
