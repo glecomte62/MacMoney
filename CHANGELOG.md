@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.35.1 — décembre 2026 — Plus de demande du Trousseau à chaque version
+
+- la clé Enable Banking est maintenant lue et rangée par l'outil `security` d'Apple : macOS ne redemande plus
+  l'accès au Trousseau après chaque mise à jour de Mac Money (avant : l'autorisation était liée à l'empreinte
+  de chaque version) ; l'ancienne clé est reprise automatiquement — une dernière autorisation — puis remplacée.
+
 ## 2.35 — décembre 2026 — Budget à enveloppes
 
 - écran **Budget** (barre latérale) : une enveloppe par catégorie de dépenses du quotidien, plafond mensuel ;

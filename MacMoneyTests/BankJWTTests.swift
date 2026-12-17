@@ -75,4 +75,19 @@ final class BankJWTTests: XCTestCase {
         XCTAssertTrue(BankKeychain.delete(account: "app", service: service))
         XCTAssertNil(BankKeychain.load(account: "app", service: service))
     }
+
+    /// Un PEM (plusieurs lignes) passe par l'outil security en hexadécimal et revient identique.
+    func testKeychainRoundTripMultiline() throws {
+        let service = "fr.glecomte.MacMoney.tests.\(UUID().uuidString)"
+        defer { BankKeychain.delete(account: "app", service: service) }
+        let pem = "-----BEGIN PRIVATE KEY-----\nFICTIF\n-----END PRIVATE KEY-----\n"
+        try BankKeychain.save(pem: pem, account: "app", service: service)
+        XCTAssertEqual(BankKeychain.load(account: "app", service: service), pem)
+    }
+
+    func testKeychainDecode() {
+        XCTAssertEqual(BankKeychain.decode("6c69676e65310a6c69676e6532\n"), "ligne1\nligne2")
+        XCTAssertEqual(BankKeychain.decode("texte fictif\n"), "texte fictif")
+        XCTAssertNil(BankKeychain.decode("\n"))
+    }
 }

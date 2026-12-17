@@ -6,8 +6,8 @@ CONFIGURATION=Release scripts/build.sh
 APP="$HOME/Library/Developer/Xcode/DerivedData/MacMoney-cli/Build/Products/Release/MacMoney.app"
 rm -rf "/Applications/MacMoney.app"
 cp -R "$APP" "/Applications/"
-# Signature stable (certificat local « Mac Money (signature locale) » du trousseau de session) : le trousseau
-# reconnaît l'app d'une version à l'autre et « Toujours autoriser » reste valable. Sans ce certificat : ad hoc.
+# Signature par le certificat local « Mac Money (signature locale) » s'il existe, sinon ad hoc. Elle ne suffit pas
+# au Trousseau (partition = empreinte de chaque version) : la clé Enable Banking passe par /usr/bin/security (2.35.1).
 IDENTITY="Mac Money (signature locale)"
 if security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
   codesign --force --deep --sign "$IDENTITY" --timestamp=none "/Applications/MacMoney.app"
