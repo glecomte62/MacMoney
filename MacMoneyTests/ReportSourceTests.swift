@@ -92,7 +92,7 @@ final class ReportSourceTests: XCTestCase {
         XCTAssertEqual(ReportSource.entries(accounts: [a]).first { $0.payee == "Épicerie fictive" }?.root, "Reste à vivre")
     }
 
-    func testBalancesAndWealth() throws {
+    func testAccountBalances() throws {
         let a = Account(name: "Courant fictif", kind: .checking, group: nil, order: 0); ctx.insert(a)
         a.openingBalanceCents = 100_000
         let out = Account(name: "Hors total fictif", kind: .other, group: nil, order: 1); ctx.insert(out)
@@ -107,10 +107,6 @@ final class ReportSourceTests: XCTestCase {
         XCTAssertEqual(lines.first?.end, 75_000)
         let accounts = ReportSource.accounts([a, out])
         XCTAssertEqual(accounts.count, 1)
-        let w = ReportSource.wealth(accounts, months: march.lastMonths(2), today: Day.make(2026, 3, 15))
-        XCTAssertEqual(w.map(\.cents), [80_000, 75_000])
-        // Le mois en cours s'arrête à aujourd'hui : l'opération du 10 n'est pas encore passée le 5.
-        XCTAssertEqual(ReportSource.wealth(accounts, months: [march], today: Day.make(2026, 3, 5)).first?.cents, 80_000)
     }
 
     func testChoiceInEntryFormOverridesAutomaticRule() throws {

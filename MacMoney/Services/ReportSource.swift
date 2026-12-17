@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// Du modèle vers les rapports : ventilations hors virements (sauf remboursements de prêts) et opérations prévues,
-/// soldes, patrimoine.
+/// soldes.
 @MainActor
 enum ReportSource {
     /// Comptes pris en compte : ceux inclus dans le total.
@@ -141,7 +141,7 @@ enum ReportSource {
     }
 
     /// Soldes du compte au début de chacun des jours `dates`, en un seul passage sur ses opérations
-    /// (le patrimoine sur 12 mois relisait toutes les opérations de chaque compte douze fois).
+    /// (début et fin de mois).
     /// `real` : opérations non prévues du compte déjà chargées (sinon `account.transactions`).
     static func balances(_ account: Account, before dates: [Date], real: [Transaction]? = nil) -> [Int] {
         if account.hasLoanSchedule, let p = account.loanTerms?.parameters {
@@ -180,23 +180,5 @@ enum ReportSource {
             }
             // Comptes vides au début comme à la fin (anciens comptes) : sans intérêt dans le rapport.
             .filter { $0.start != 0 || $0.end != 0 }
-    }
-
-    struct WealthPoint: Identifiable {
-        var month: ReportMonth
-        var cents: Int
-        var id: Int { month.id }
-    }
-
-    /// Patrimoine (comptes inclus dans le total) en fin de chaque mois ; le mois en cours s'arrête à aujourd'hui.
-    static func wealth(_ accounts: [Account], months: [ReportMonth], today: Date = Date(),
-                       loaded: [PersistentIdentifier: [Transaction]]? = nil) -> [WealthPoint] {
-        let limit = Day.calendar.date(byAdding: .day, value: 1, to: Day.normalize(today)) ?? today
-        let ends = months.map { min($0.end, limit) }
-        var totals = Array(repeating: 0, count: months.count)
-        for a in accounts {
-            for (i, b) in balances(a, before: ends, real: loaded.map { $0[a.persistentModelID] ?? [] }).enumerated() { totals[i] += b }
-        }
-        return months.indices.map { WealthPoint(month: months[$0], cents: totals[$0]) }
     }
 }

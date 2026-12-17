@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 2.35.3 — décembre 2026 — Rapports allégés
+
+- le patrimoine sur 12 mois n'est plus calculé à chaque ouverture des Rapports (la courbe avait été retirée en 2.35.2).
+
 ## 2.35.2 — décembre 2026 — Détail des opérations lisible en entier
 
 - PDF du mois, **Détail des opérations** : bénéficiaire et catégorie affichés en entier, sur plusieurs lignes si

@@ -37,7 +37,6 @@ struct ReportData {
     var treeColors: [String: UInt32] = [:]
     var treeSymbols: [String: String] = [:]
     var monthly: [Reports.MonthTotals]
-    var wealth: [ReportSource.WealthPoint]
     var accounts: [ReportSource.AccountLine]
     var largest: [ReportEntry]
     /// Détail des opérations de la période (rapport PDF).
@@ -54,7 +53,7 @@ struct ReportData {
     static func make(accounts all: [Account], categories: [Category], grouping: ReportGrouping, months: [ReportMonth],
                      dark: Bool, today: Date = Date(), archived: (String) -> Bool = { _ in false }) -> ReportData {
         let accounts = ReportSource.accounts(all)
-        // Une seule lecture des opérations (ventilations comprises) pour les catégories, soldes et patrimoine.
+        // Une seule lecture des opérations (ventilations comprises) pour les catégories et les soldes.
         let loaded = ReportSource.realTransactions(of: accounts)
         let entries = ReportSource.entries(accounts: accounts, grouping: grouping, loaded: loaded)
         let lineCategories = ReportSource.lineCategories(categories, grouping: grouping)
@@ -72,7 +71,6 @@ struct ReportData {
             tree: Reports.tree(entries, from: first.start, to: last.end, order: ReportSource.treeOrder(categories)),
             treeColors: style.colors, treeSymbols: style.symbols,
             monthly: Reports.monthly(entries, months: single ? trend : months),
-            wealth: ReportSource.wealth(accounts, months: single ? trend : months, today: today, loaded: loaded),
             accounts: ReportSource.accountLines(accounts, month: last, archived: archived, loaded: loaded),
             largest: Reports.largestExpenses(entries, from: first.start, to: last.end),
             operations: Reports.operations(entries, from: first.start, to: last.end),
@@ -340,57 +338,6 @@ private struct XSelection: ViewModifier {
     @Binding var value: String?
     func body(content: Content) -> some View {
         if enabled { content.chartXSelection(value: $value) } else { content }
-    }
-}
-
-/// Patrimoine en fin de mois (courbe ; axe des mois comme les barres, pour des étiquettes centrées).
-struct WealthChart: View {
-    var data: ReportData
-    var interactive = true
-    @State private var selected: String?
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        let p = theme.palette
-        let accent = theme.accent.color
-        let values = data.wealth.map { Double($0.cents) / 100 }
-        let lo = values.min() ?? 0, hi = values.max() ?? 0
-        let pad = max((hi - lo) * 0.15, 1)
-        let point = selected.flatMap { s in data.wealth.first { MonthlyBars.axisLabel($0.month) == s } }
-        Chart {
-            ForEach(data.wealth) { w in
-                let x = MonthlyBars.axisLabel(w.month)
-                AreaMark(x: .value("Mois", x), yStart: .value("Bas", lo - pad), yEnd: .value("Patrimoine", Double(w.cents) / 100))
-                    .foregroundStyle(accent.opacity(0.12))
-                LineMark(x: .value("Mois", x), y: .value("Patrimoine", Double(w.cents) / 100))
-                    .foregroundStyle(accent).lineStyle(StrokeStyle(lineWidth: 2))
-            }
-            if let point {
-                let x = MonthlyBars.axisLabel(point.month)
-                RuleMark(x: .value("Mois", x)).foregroundStyle(p.registerSecondaryText.color.opacity(0.3))
-                PointMark(x: .value("Mois", x), y: .value("Patrimoine", Double(point.cents) / 100))
-                    .foregroundStyle(accent).symbolSize(70)
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Fin \(point.month.label)").fontWeight(.semibold)
-                            Text(Money.format(point.cents, currency: true))
-                        }
-                        .font(theme.font(10)).monospacedDigit().foregroundStyle(p.registerText.color)
-                        .padding(6).background(p.fieldBackground.color)
-                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(p.fieldBorder.color))
-                    }
-            }
-        }
-        .chartYScale(domain: (lo - pad)...(hi + pad))
-        .chartYAxis {
-            AxisMarks { v in
-                AxisGridLine().foregroundStyle(p.paperLine.color)
-                AxisValueLabel { if let d = v.as(Double.self) { Text(Money.compact(d)).foregroundStyle(p.registerSecondaryText.color) } }
-            }
-        }
-        .chartXAxis { AxisMarks { v in AxisValueLabel { if let t = v.as(String.self) { Text(t).foregroundStyle(p.registerSecondaryText.color) } } } }
-        .modifier(XSelection(enabled: interactive, value: $selected))
-        .font(theme.font(10))
     }
 }
 
