@@ -11,6 +11,7 @@ struct SidebarView: View {
     @Environment(DataCache.self) private var cache
     @Query(sort: [SortDescriptor(\Account.order), SortDescriptor(\Account.name)]) private var accounts: [Account]
     @Query(sort: \AccountGroup.order) private var groups: [AccountGroup]
+    @Query private var paymentPlans: [PaymentPlan]
     @State private var renaming: AccountGroup?
     @State private var newName = ""
     @State private var error: String?
@@ -25,7 +26,7 @@ struct SidebarView: View {
         let p = theme.palette
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(Destination.navigation, id: \.self) { d in navRow(d) }
+                ForEach(Destination.navigation.filter(showsInSidebar), id: \.self) { d in navRow(d) }
                 Divider().overlay(p.sidebarSecondaryText.color.opacity(0.4)).padding(.vertical, 6)
                 ForEach(SidebarModel.sections(accounts: accounts, groups: groups, showHidden: prefs.showHiddenAccounts,
                                                   balance: totalBalance)) { section in
@@ -70,6 +71,11 @@ struct SidebarView: View {
             Button("Annuler", role: .cancel) { renaming = nil }
             Button("Renommer") { rename() }
         }
+    }
+
+    /// « Plans de paiement » : seulement tant qu'un plan est en cours (ou si l'écran est affiché).
+    private func showsInSidebar(_ d: Destination) -> Bool {
+        d != .paymentPlans || destination == .paymentPlans || paymentPlans.contains { $0.state == .open }
     }
 
     private func navRow(_ d: Destination) -> some View {

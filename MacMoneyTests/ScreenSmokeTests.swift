@@ -314,4 +314,19 @@ final class ScreenSmokeTests: XCTestCase {
         renderInEveryTheme({ BudgetHomeCard(current: current, previous: previous, previousToSave: 8_420, onOpen: {}) },
                            size: CGSize(width: 520, height: 160))
     }
+
+    func testPaymentPlansRender() throws {
+        let ctx = container.mainContext
+        firstAccount.key = "courant-fictif"
+        try ctx.save()
+        let rows = zip(PaymentPlanMath.monthlyDates(first: Day.make(2027, 1, 15), count: 3), PaymentPlanMath.split(totalCents: 30_000, count: 3))
+            .map { (date: $0.0, amountCents: $0.1) }
+        _ = try PaymentPlanStore.create(PaymentPlanStore.Draft(name: "Plan fictif", payee: "Receveur fictif", iban: "", reference: "",
+                                                               categoryPath: "Taxe fictive", accountKey: "courant-fictif",
+                                                               totalCents: 30_000, rows: rows), context: ctx)
+        renderInEveryTheme({ PaymentPlansView(creating: .constant(false), onOpenTransaction: { _, _ in }) })
+        renderInEveryTheme({ PaymentPlanEditorSheet(plan: nil) }, size: CGSize(width: 640, height: 640))
+        renderInEveryTheme({ SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {}) },
+                           size: CGSize(width: 260, height: 600))
+    }
 }

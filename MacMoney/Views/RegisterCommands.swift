@@ -40,12 +40,27 @@ extension FocusedValues {
     @Entry var registerCommands: RegisterCommands?
 }
 
+/// Fichier › Nouveau plan de paiement… : ouvre l'écran des plans et la feuille de création.
+struct NewPaymentPlanAction {
+    var run: () -> Void
+    func callAsFunction() { run() }
+}
+
+extension FocusedValues {
+    @Entry var newPaymentPlan: NewPaymentPlanAction?
+}
+
 /// Menu « Opérations » : porte les raccourcis clavier, qui restent actifs même si l'utilisateur retire les
 /// boutons de la barre d'outils. Grisé quand aucun compte n'est affiché.
 struct RegisterMenuCommands: Commands {
     @FocusedValue(\.registerCommands) private var commands
+    @FocusedValue(\.newPaymentPlan) private var newPaymentPlan
 
     var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("Nouveau plan de paiement…") { newPaymentPlan?() }
+                .disabled(newPaymentPlan == nil)
+        }
         CommandGroup(replacing: .printItem) {
             Button("Imprimer le registre…") { commands?.print += 1 }
                 .keyboardShortcut("p", modifiers: .command)

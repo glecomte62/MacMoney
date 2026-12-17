@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Ce qu'affiche la partie droite de la fenêtre.
 enum Destination: Hashable {
-    case home, account(String), importer, fixedCharges, scheduled, budget, reports, categories, rules, backups
+    case home, account(String), importer, fixedCharges, scheduled, paymentPlans, budget, reports, categories, rules, backups
 
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum Destination: Hashable {
         case .importer: "Importer"
         case .fixedCharges: "Charges fixes"
         case .scheduled: "Échéances"
+        case .paymentPlans: "Plans de paiement"
         case .budget: "Budget"
         case .reports: "Rapports"
         case .categories: "Catégories"
@@ -27,6 +28,7 @@ enum Destination: Hashable {
         case .importer: "tray.and.arrow.down.fill"
         case .fixedCharges: "pin.fill"
         case .scheduled: "calendar"
+        case .paymentPlans: "calendar.badge.clock"
         case .budget: "chart.bar.fill"
         case .reports: "chart.pie.fill"
         case .categories: "tag.fill"
@@ -38,7 +40,7 @@ enum Destination: Hashable {
     /// Tous les écrans sont construits.
     var isAvailable: Bool { true }
 
-    static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .budget, .reports, .categories, .rules, .backups]
+    static let navigation: [Destination] = [.home, .fixedCharges, .scheduled, .paymentPlans, .budget, .reports, .categories, .rules, .backups]
 }
 
 struct MainWindow: View {
@@ -56,6 +58,8 @@ struct MainWindow: View {
     @State private var creatingAccount = false
     @State private var showingBanks = false
     @State private var columns = NavigationSplitViewVisibility.all
+    /// Feuille de création d'un plan de paiement (Fichier › Nouveau plan de paiement… ou bouton de l'écran).
+    @State private var creatingPlan = false
 
     private var showsAccount: Bool { if case .account = destination { true } else { false } }
 
@@ -128,6 +132,8 @@ struct MainWindow: View {
         .onOpenURL { url in BankCallback.shared.url = url; showingBanks = true }
         // Menu « Opérations » : disponible seulement quand un compte est affiché.
         .focusedSceneValue(\.registerCommands, showsAccount ? commands : nil)
+        .focusedSceneValue(\.newPaymentPlan, NewPaymentPlanAction { destination = .paymentPlans; creatingPlan = true })
+
         // Le gestionnaire d'annulation peut ne pas être encore fourni à la première apparition : réessayé à chaque changement.
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) { context.undoManager = undoManager }
         // Échéances : opérations prévues créées à l'ouverture (jusqu'à l'horizon choisi).
@@ -176,6 +182,11 @@ struct MainWindow: View {
             })
         case .scheduled:
             SchedulesView()
+        case .paymentPlans:
+            PaymentPlansView(creating: $creatingPlan, onOpenTransaction: { account, uid in
+                commands.reveal = uid
+                destination = .account(account.key)
+            })
         case .fixedCharges:
             FixedChargesView(storeURL: storeURL)
         case .budget:

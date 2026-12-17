@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 2.36 — décembre 2026 — Plans de paiement
+
+- module **Plans de paiement** (étalement d'une taxe, d'une facture) : compte de départ au choix, mensualités proposées
+  à date fixe (écart d'arrondi sur la dernière) puis modifiables une à une ; chaque mensualité est une **opération
+  prévue** du compte, avec IBAN et communication dans la note ;
+- changer le montant d'une mensualité **répartit le reste dû** sur les suivantes (ou pas, au choix) ; changer de
+  compte déplace les mensualités encore prévues ; opération supprimée par erreur : « Recréer l'opération » ;
+- **Clôturer…** : un seul paiement du reste dû (modifiable) remplace les mensualités restantes ;
+- entrée de la barre latérale visible tant qu'un plan est en cours ; **Fichier › Nouveau plan de paiement…** ;
+- synchronisation et relevés : un débit de même montant à ± 5 jours d'une **opération prévue** (plan ou échéance) est
+  proposé au rapprochement dans « À valider » ; le valider valide l'opération prévue à la date réelle du débit.
+
 ## 2.35.3 — décembre 2026 — Rapports allégés
 
 - le patrimoine sur 12 mois n'est plus calculé à chaque ouverture des Rapports (la courbe avait été retirée en 2.35.2).
