@@ -114,4 +114,18 @@ final class ImportPipelineTests: XCTestCase {
         XCTAssertEqual(r.proposals[0].payee, "Propriétaire fictif")
         XCTAssertEqual(r.proposals[0].categoryText, "Logement")
     }
+
+    func testPlannedOperationIsProposedForReconciliation() {
+        let near = UUID(), far = UUID()
+        let existing = [
+            P.Existing(uid: far, date: Day.make(2026, 12, 1), amountCents: -16_929, payee: "Receveur", sourceID: "plan:x#1",
+                       isUncleared: true, isPlanned: true),
+            P.Existing(uid: near, date: Day.make(2026, 12, 15), amountCents: -16_929, payee: "Receveur", sourceID: "plan:x#2",
+                       isUncleared: true, isPlanned: true),
+        ]
+        let r = run([line(14, -16_929, "VIREMENT SPW")], existing: existing)
+        XCTAssertEqual(r.proposals.first?.matchUID, near)
+        XCTAssertTrue(run([line(25, -16_929, "VIREMENT SPW")], existing: existing).proposals.first?.matchUID == nil,
+                      "au-delà de 5 jours : pas de rapprochement")
+    }
 }

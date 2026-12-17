@@ -184,4 +184,19 @@ final class ImportInboxTests: XCTestCase {
         try ctx.save()
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<PendingTransaction>()), 0)
     }
+
+    func testReconcileValidatesPlannedOperation() throws {
+        let planned = Transaction(account: account, date: Day.make(2026, 12, 15), payee: "Receveur fictif"); ctx.insert(planned)
+        planned.setSplits([(-16_929, food, "")])
+        planned.isPlanned = true
+        try ctx.save()
+        _ = try ImportInbox.stage([line(14, -16_929, "VIREMENT RECEVEUR")], into: account, origin: .bank, context: ctx)
+        let p = try XCTUnwrap(pending.first)
+        XCTAssertEqual(p.matchUID, planned.uid)
+        try ImportInbox.reconcile(p, context: ctx)
+        XCTAssertFalse(planned.isPlanned)
+        XCTAssertEqual(planned.status, .cleared)
+        XCTAssertEqual(planned.date, Day.make(2026, 12, 14), "date réelle du débit")
+        XCTAssertEqual(account.transactions.count, 1)
+    }
 }

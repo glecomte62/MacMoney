@@ -12,7 +12,7 @@ enum ImportPipeline {
         var sourceID: String?
         /// Non pointée (ni pointée ni rapprochée).
         var isUncleared: Bool
-        /// Échéance pas encore validée.
+        /// Échéance pas encore validée (candidate au rapprochement proposé, jamais reconnue seule).
         var isPlanned = false
     }
 
@@ -172,7 +172,7 @@ enum ImportPipeline {
             if knownFingerprints.contains(fp) || knownSources.contains(fp) { alreadyKnown += 1; continue }
             let (payee, category) = applyRules(line, rules: rules, lastCategory: lastCategory)
             let match = existing
-                .filter { $0.isUncleared && !$0.isPlanned && !isBankFingerprint($0.sourceID) && $0.amountCents == line.amountCents
+                .filter { $0.isUncleared && !isBankFingerprint($0.sourceID) && $0.amountCents == line.amountCents
                     && days($0.date, line.date) <= 5 && !usedMatch.contains($0.uid) }
                 .min { days($0.date, line.date) < days($1.date, line.date) }
             if match == nil, let twin = recognized(date: line.date, amountCents: line.amountCents, payees: [line.payee, payee],

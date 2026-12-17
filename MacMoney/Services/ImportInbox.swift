@@ -124,9 +124,14 @@ enum ImportInbox {
         return t
     }
 
-    /// Fusion avec l'opération saisie à la main : elle reçoit l'empreinte et passe pointée.
+    /// Fusion avec l'opération saisie à la main ou prévue (échéance, plan de paiement) : elle reçoit l'empreinte et
+    /// passe pointée ; une opération prévue est validée à la date réelle du débit.
     static func reconcile(_ p: PendingTransaction, context: ModelContext) throws {
         guard let uid = p.matchUID, let t = try TransactionStore.live(uid: uid, context: context) else { throw InboxError.matchGone }
+        if t.isPlanned {
+            t.date = Day.normalize(p.date)
+            try ScheduleEngine.validate(t, context: context)
+        }
         t.sourceID = p.fingerprint
         if t.status == .none { t.status = .cleared }
         context.delete(p)
