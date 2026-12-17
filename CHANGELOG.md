@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.35.2 — décembre 2026 — Détail des opérations lisible en entier
+
+- PDF du mois, **Détail des opérations** : bénéficiaire et catégorie affichés en entier, sur plusieurs lignes si
+  besoin (avant : coupés par « … ») ; les pages sont découpées selon la hauteur réelle des lignes ;
+- écran **Rapports** : courbe « Patrimoine » retirée (Revenus et dépenses sur toute la largeur).
+
 ## 2.35.1 — décembre 2026 — Plus de demande du Trousseau à chaque version
 
 - la clé Enable Banking est maintenant lue et rangée par l'outil `security` d'Apple : macOS ne redemande plus

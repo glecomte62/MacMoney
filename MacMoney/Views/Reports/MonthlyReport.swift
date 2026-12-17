@@ -19,8 +19,6 @@ enum MonthlyReport {
 
     /// Lignes du « Détail par catégorie » par page A4 (la première porte aussi la ligne du total).
     static let treeRowsPerPage = 33
-    /// Lignes du « Détail des opérations » par page A4.
-    static let operationRowsPerPage = 42
 
     static func pages(_ data: ReportData, month: ReportMonth, theme: ResolvedTheme, generated: Date = Date()) -> [AnyView] {
         let treeRows = CategoryTreeTable.fullRowCount(data)
@@ -49,9 +47,8 @@ enum MonthlyReport {
             }),
         ]
         let count = data.operations.count
-        let operationPages: [AnyView] = stride(from: 0, to: max(count, 1), by: operationRowsPerPage).map { start in
-            let range = start..<(start + operationRowsPerPage)
-            return AnyView(ReportCard(title: start == 0 ? "Détail des opérations" : "Détail des opérations (suite)") {
+        let operationPages: [AnyView] = OperationsTable.pageRanges(data, theme: theme).map { range in
+            AnyView(ReportCard(title: range.lowerBound == 0 ? "Détail des opérations" : "Détail des opérations (suite)") {
                 if count == 0 { Text("Aucune opération ce mois-ci.") } else {
                     OperationsTable(data: data, rowRange: range, showTotal: range.upperBound >= count)
                 }

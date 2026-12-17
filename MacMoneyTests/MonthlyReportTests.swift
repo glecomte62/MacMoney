@@ -27,7 +27,7 @@ final class MonthlyReportTests: XCTestCase {
             }
             t(1, "Employeur fictif", 280_000 + i * 1_000, salaire)
             t(3, "Propriétaire fictif", -95_000, loyer)
-            t(8, "Fournisseur d'énergie fictif", -(12_000 + (i % 3) * 2_500), energie)
+            t(8, "Fournisseur d'énergie fictif, acompte mensuel électricité et gaz", -(12_000 + (i % 3) * 2_500), energie)
             t(10, "Épicerie fictive", -(38_000 + (i % 4) * 3_000), alim)
             t(17, "Marché fictif", -9_500, alim)
             t(21, "Cinéma fictif", -(2_400 + i * 150), loisirs)
@@ -67,6 +67,22 @@ final class MonthlyReportTests: XCTestCase {
         if let out = ProcessInfo.processInfo.environment["MM_PREVIEW_OUT"] {
             try? FileManager.default.copyItem(at: url, to: URL(fileURLWithPath: out).appendingPathComponent("rapport-fictif.pdf"))
         }
+    }
+
+    /// Détail des opérations : bénéficiaire et catégorie entiers (retour à la ligne), pages découpées selon la hauteur.
+    func testOperationRowsWrapAndPaginateByHeight() {
+        let theme = ResolvedTheme.make(.ledger, dark: false)
+        let short = ReportEntry(date: Day.make(2026, 11, 5), amountCents: -947, kind: .expense, root: "Courses", sub: nil,
+                                payee: "Épicerie", account: "COURANT", path: ["Courses"])
+        var long = short
+        long.payee = "Précompte immobilier 2026 de la maison fictive, deuxième versement"
+        long.path = ["Taxes", "Précompte immobilier", "Maison fictive"]
+        XCTAssertEqual(OperationsTable.rowHeight(short, theme: theme), OperationsTable.singleRowHeight)
+        XCTAssertGreaterThan(OperationsTable.rowHeight(long, theme: theme), OperationsTable.singleRowHeight)
+        XCTAssertEqual(OperationsTable.pageRanges(heights: Array(repeating: 14, count: 42)), [0..<42])
+        XCTAssertEqual(OperationsTable.pageRanges(heights: Array(repeating: 14, count: 43)), [0..<42, 42..<43])
+        XCTAssertEqual(OperationsTable.pageRanges(heights: [300, 300, 300]), [0..<1, 1..<2, 2..<3])
+        XCTAssertEqual(OperationsTable.pageRanges(heights: []), [0..<0])
     }
 
     func testFolderFallsBackWithoutStore() {

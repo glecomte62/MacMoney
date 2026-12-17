@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Écran Rapports : période au choix, synthèse, dépenses par catégorie, revenus / dépenses par mois, patrimoine.
+/// Écran Rapports : période au choix, synthèse, dépenses par catégorie, revenus / dépenses par mois.
 struct ReportsView: View {
     var storeURL: URL?
     /// Double-clic sur une opération de la liste d'une catégorie : ouvre le registre de son compte.
@@ -75,13 +75,8 @@ struct ReportsView: View {
                         CategoryTreeTable(data: data, onOpen: { openedKey = OpenedKey(key: $0) })
                     }
                 }
-                HStack(alignment: .top, spacing: 12) {
-                    ReportCard(title: single ? "Revenus et dépenses, 12 derniers mois" : "Revenus et dépenses par mois") {
-                        MonthlyBars(data: data).frame(height: 220)
-                    }
-                    ReportCard(title: single ? "Patrimoine, 12 derniers mois" : "Patrimoine en fin de mois") {
-                        WealthChart(data: data).frame(height: 220)
-                    }
+                ReportCard(title: single ? "Revenus et dépenses, 12 derniers mois" : "Revenus et dépenses par mois") {
+                    MonthlyBars(data: data).frame(height: 220)
                 }
                 HStack(alignment: .top, spacing: 12) {
                     ReportCard(title: "Plus grosses dépenses") { LargestExpensesList(data: data) }

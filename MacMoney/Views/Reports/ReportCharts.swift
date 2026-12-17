@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import SwiftUI
 
@@ -449,7 +450,7 @@ struct OperationsTable: View {
                      income: e.incomeCents > 0 ? Money.format(e.incomeCents, currency: false) : "",
                      symbol: data.treeSymbols[e.fullPath.joined(separator: " › ")] ?? data.symbols[e.root],
                      colorHex: data.treeColors[e.fullPath.joined(separator: " › ")] ?? data.colors.byName[e.root])
-                    .frame(height: Self.rowHeight)
+                    .frame(height: Self.rowHeight(e, theme: theme), alignment: .center)
                     .background(i % 2 == 1 ? p.fieldBorder.color.opacity(0.12) : Color.clear)
             }
             if showTotal {
@@ -470,8 +471,45 @@ struct OperationsTable: View {
         .font(theme.font(8.5)).foregroundStyle(p.registerText.color)
     }
 
-    /// Hauteur fixe d'une ligne : le nombre de lignes par page A4 en dépend (`MonthlyReport.operationRowsPerPage`).
-    static let rowHeight: CGFloat = 14
+    /// Largeurs des colonnes (page A4 : 595 − marges 72 − encadré 24 = 499 pt).
+    static let dateWidth: CGFloat = 40, accountWidth: CGFloat = 74, payeeWidth: CGFloat = 113
+    static let categoryWidth: CGFloat = 136, amountWidth: CGFloat = 58, spacing: CGFloat = 4
+    /// Texte de la catégorie : colonne moins l'icône (11) et son espace (3).
+    static var categoryTextWidth: CGFloat { categoryWidth - 14 }
+    /// Hauteur d'une ligne d'une ligne de texte (comme avant le retour à la ligne).
+    static let singleRowHeight: CGFloat = 14
+    /// Hauteur des lignes du tableau par page A4 (avant : 42 lignes × 14 pt).
+    static let pageBudget: CGFloat = 588
+
+    /// Bénéficiaire et catégorie entiers, sur plusieurs lignes si besoin : la hauteur est mesurée pour la pagination.
+    static func rowHeight(_ e: ReportEntry, theme: ResolvedTheme) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 8.5 * theme.textScale)
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+        func lines(_ text: String, _ width: CGFloat) -> Int {
+            let r = (text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                                                    options: [.usesLineFragmentOrigin], attributes: [.font: font])
+            return max(1, Int((r.height / lineHeight).rounded(.up)))
+        }
+        let payee = e.payee.isEmpty ? "—" : e.payee
+        let n = max(lines(payee, payeeWidth - 2), lines(shortCategory(e.fullPath), categoryTextWidth - 2))
+        return n == 1 ? singleRowHeight : singleRowHeight + CGFloat(n - 1) * lineHeight.rounded(.up)
+    }
+
+    /// Découpe des opérations en pages selon la hauteur réelle des lignes.
+    static func pageRanges(_ data: ReportData, theme: ResolvedTheme, budget: CGFloat = pageBudget) -> [Range<Int>] {
+        pageRanges(heights: data.operations.map { rowHeight($0, theme: theme) }, budget: budget)
+    }
+
+    static func pageRanges(heights: [CGFloat], budget: CGFloat = pageBudget) -> [Range<Int>] {
+        var ranges: [Range<Int>] = []
+        var start = 0, used: CGFloat = 0
+        for (i, h) in heights.enumerated() {
+            if used + h > budget, i > start { ranges.append(start..<i); start = i; used = 0 }
+            used += h
+        }
+        ranges.append(start..<heights.count)
+        return ranges
+    }
 
     /// « CRELAN - FACTURES » → « FACTURES » : la banque se répète sur toutes les lignes.
     static func shortAccount(_ name: String) -> String {
@@ -487,17 +525,17 @@ struct OperationsTable: View {
     private func line(date: String, account: String, payee: String, category: String, expense: String, income: String,
                       symbol: String? = nil, colorHex: UInt32? = nil) -> some View {
         let p = theme.palette
-        return HStack(spacing: 4) {
-            Text(date).monospacedDigit().frame(width: 40, alignment: .leading)
-            Text(account).lineLimit(1).truncationMode(.middle).frame(width: 74, alignment: .leading)
-            Text(payee).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 3) {
+        return HStack(alignment: .center, spacing: Self.spacing) {
+            Text(date).monospacedDigit().frame(width: Self.dateWidth, alignment: .leading)
+            Text(account).lineLimit(1).truncationMode(.middle).frame(width: Self.accountWidth, alignment: .leading)
+            Text(payee).fixedSize(horizontal: false, vertical: true).frame(width: Self.payeeWidth, alignment: .leading)
+            HStack(alignment: .center, spacing: 3) {
                 if let symbol { CategoryIconView(symbol: symbol, colorHex: colorHex).scaleEffect(0.7).frame(width: 11, height: 11) }
-                Text(category).lineLimit(1).truncationMode(.tail)
+                Text(category).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: 136, alignment: .leading)
-            Text(expense).monospacedDigit().foregroundStyle(p.debit.color).frame(width: 58, alignment: .trailing)
-            Text(income).monospacedDigit().foregroundStyle(p.credit.color).frame(width: 58, alignment: .trailing)
+            .frame(width: Self.categoryWidth, alignment: .leading)
+            Text(expense).monospacedDigit().foregroundStyle(p.debit.color).frame(width: Self.amountWidth, alignment: .trailing)
+            Text(income).monospacedDigit().foregroundStyle(p.credit.color).frame(width: Self.amountWidth, alignment: .trailing)
         }
     }
 }
