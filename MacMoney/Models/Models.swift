@@ -305,6 +305,7 @@ enum PendingOrigin: String { case file, bank }
     @Relationship(deleteRule: .cascade, inverse: \Category.parent) var children: [Category] = []
     /// Enveloppes du budget : à la suppression de la catégorie, elles perdent leur catégorie (nil).
     @Relationship(deleteRule: .nullify, inverse: \BudgetEnvelope.category) var budgetEnvelopes: [BudgetEnvelope] = []
+    @Relationship(deleteRule: .nullify, inverse: \PaymentPlan.category) var paymentPlans: [PaymentPlan] = []
 
     var kind: CategoryKind {
         get { CategoryKind(rawValue: kindRaw) ?? .expense }
@@ -673,11 +674,66 @@ enum PendingOrigin: String { case file, bank }
     }
 }
 
+enum PaymentPlanState: String, Codable { case open, paid, closed }
+
+/// Plan de paiement (étalement d'une taxe, d'une facture) : mensualités datées, chacune une opération prévue
+/// (`sourceID` « plan:<uid>#<n> ») dans le compte `accountKey`.
+@Model final class PaymentPlan {
+    var uid: UUID = UUID()
+    var name: String = ""
+    var payee: String = ""
+    var iban: String = ""
+    /// Communication (structurée ou libre).
+    var reference: String = ""
+    var category: Category?
+    /// `Account.key` du compte qui paie.
+    var accountKey: String?
+    /// Montant dû, positif.
+    var totalCents: Int = 0
+    var stateRaw: String = PaymentPlanState.open.rawValue
+    var createdAt: Date = Date()
+    @Relationship(deleteRule: .cascade, inverse: \PaymentPlanInstallment.plan) var installments: [PaymentPlanInstallment] = []
+
+    init(name: String, payee: String, totalCents: Int) {
+        self.name = name
+        self.payee = payee
+        self.totalCents = totalCents
+    }
+
+    var state: PaymentPlanState {
+        get { PaymentPlanState(rawValue: stateRaw) ?? .open }
+        set { stateRaw = newValue.rawValue }
+    }
+
+    var ordered: [PaymentPlanInstallment] { installments.sorted { $0.number < $1.number } }
+}
+
+/// Mensualité d'un plan ; son statut (prévue, payée…) se lit sur l'opération `transactionUID`.
+@Model final class PaymentPlanInstallment {
+    var number: Int = 0
+    var date: Date = Date(timeIntervalSince1970: 0)
+    /// Positif.
+    var amountCents: Int = 0
+    var transactionUID: UUID?
+    /// Mensualité retirée (clôture anticipée, reste ramené à 0).
+    var isCancelled: Bool = false
+    /// Paiement du solde à la clôture anticipée.
+    var isClosure: Bool = false
+    var plan: PaymentPlan?
+
+    init(number: Int, date: Date, amountCents: Int) {
+        self.number = number
+        self.date = Day.normalize(date)
+        self.amountCents = amountCents
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
         LoanTerms.self, CashCount.self, PendingTransaction.self, ImportRule.self,
         ScheduledTransaction.self, ScheduledSplit.self, FixedCharge.self, FixedChargeMonth.self, FixedChargeYear.self,
         BankLink.self, BudgetEnvelope.self, BudgetSetup.self, BudgetMonth.self,
+        PaymentPlan.self, PaymentPlanInstallment.self,
     ]
 }
