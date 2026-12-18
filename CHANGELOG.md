@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.38.2 — décembre 2026 — Frais et taux de la BCE
+
+- fiche Achat / Vente : champ **Frais** à côté du **Total** ; les deux sont liés (taper les frais calcule le total,
+  taper le total calcule les frais), comme l'écran Revolut (valeur négociée, frais, débit / crédit total) ;
+- bouton **↓** à côté du taux : télécharge le **taux officiel de la BCE** à la date de l'opération (un taux par jour
+  ouvré ; week-end ou jour férié : dernier jour coté avant, indiqué sous le champ). Seules la date et la devise sont
+  envoyées au service gratuit Frankfurter. Pas de taux à l'heure près (service payant) ;
+- Portefeuille : bouton **« Taux BCE du jour »** ;
+- la liste des titres de la fiche n'affiche que le symbole (NVDA), le nom reste dans le Portefeuille.
+
 ## 2.38.1 — décembre 2026 — Compte titres : saisie comme Revolut
 
 - la fiche Achat / Vente demande ce qu'affiche Revolut : **quantité, prix et montant total** (frais compris, ex.

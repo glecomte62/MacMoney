@@ -84,6 +84,7 @@ struct PortfolioView: View {
     @State private var showing: Security?
     @State private var showsClosed = true
     @State private var converting = false
+    @State private var downloading = false
 
     private let widths: [CGFloat] = [100, 110, 110, 50, 110, 200, 90]
 
@@ -188,6 +189,11 @@ struct PortfolioView: View {
                     .onSubmit(saveRate)
                 Text("$")
                 Button("Enregistrer le taux", action: saveRate).buttonStyle(ThemedButtonStyle()).controlSize(.small)
+                Button { downloadToday() } label: {
+                    Label(downloading ? "…" : "Taux BCE du jour", systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(ThemedButtonStyle()).controlSize(.small).disabled(downloading)
+                .help("Télécharger le dernier taux officiel de la Banque centrale européenne")
                 Button("€ → $…") { converting = true }.buttonStyle(ThemedButtonStyle()).controlSize(.small)
                     .help("Calculer le taux d'après un change EUR → USD de Revolut")
                     .popover(isPresented: $converting) {
@@ -293,6 +299,19 @@ struct PortfolioView: View {
 
     private func loadRate() {
         rateText = PortfolioStore.rate("USD", context: context).map { PortfolioMath.format($0.ratePerEurMicros, scale: 6, maxFraction: 6) } ?? ""
+    }
+
+    private func downloadToday() {
+        downloading = true
+        Task {
+            do {
+                let r = try await ExchangeRates.fetch(date: Date(), currency: "USD")
+                try PortfolioStore.setRate("USD", micros: r.rateMicros, date: r.date, context: context)
+                error = nil
+                loadRate()
+            } catch { self.error = "Taux non téléchargé : \(error.localizedDescription)" }
+            downloading = false
+        }
     }
 
     private func saveRate() {

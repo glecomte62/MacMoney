@@ -80,4 +80,44 @@ final class TradeEntryTests: XCTestCase {
         XCTAssertNil(TradeEntry.rateMicros(euros: "0", foreign: "39,93"))
         XCTAssertNil(TradeEntry.rateMicros(euros: "", foreign: "1"))
     }
+
+    func testFeesAndTotalStayLinked() throws {
+        // Écran Revolut de la vente : valeur négociée 32,01 $, frais 1,07 $, crédit total 30,94 $.
+        var e = TradeEntry(kind: .sell, securityUID: UUID(), quantity: "0,26404864", price: "121,23", rate: "1,0704")
+        e.setFees("1,07")
+        XCTAssertEqual(e.total, "30,94")
+        e.setTotal("30,95")
+        XCTAssertEqual(e.fees, "1,06")
+        var b = TradeEntry(kind: .buy, securityUID: UUID(), quantity: "0,26404864", price: "147,32", rate: "1,0751")
+        b.setFees("1,09")
+        XCTAssertEqual(b.total, "39,99")
+        // Saisie incomplète : l'autre champ n'est pas touché.
+        var c = TradeEntry(kind: .buy, securityUID: UUID(), quantity: "", price: "147,32")
+        c.setFees("1")
+        XCTAssertEqual(c.total, "")
+        XCTAssertEqual(c.fees, "1")
+    }
+
+    func testFeesAloneWithoutTotal() throws {
+        let e = TradeEntry(kind: .buy, securityUID: UUID(), quantity: "2", price: "10", fees: "1", rate: "")
+        XCTAssertEqual(try e.values(currency: "EUR").feesMicros, 1_000_000)
+        XCTAssertEqual(e.proposedAmountCents(currency: "EUR"), -2_100)
+    }
+
+    func testStoredValuesShowFees() {
+        let e = TradeEntry(kind: .sell, securityUID: nil, quantityE8: 26_404_864, unitPriceMicros: 121_230_000,
+                           feesMicros: 1_070_617, fxRateMicros: 1_070_400, currency: "USD")
+        XCTAssertEqual(e.fees, "1,07")
+        XCTAssertEqual(e.total, "30,94")
+    }
+
+    func testECBResponseParsing() throws {
+        let json = #"{"amount":1.0,"base":"EUR","date":"2026-11-27","rates":{"USD":1.0957}}"#.data(using: .utf8)!
+        let r = try ExchangeRates.parse(json, currency: "USD")
+        XCTAssertEqual(r.rateMicros, 1_095_700)
+        XCTAssertEqual(r.date, Day.make(2026, 11, 27))
+        XCTAssertThrowsError(try ExchangeRates.parse(Data("{}".utf8), currency: "USD"))
+        XCTAssertEqual(ExchangeRates.url(date: Day.make(2026, 12, 16), currency: "USD").absoluteString,
+                       "https://api.frankfurter.dev/v1/2026-12-16?base=EUR&symbols=USD")
+    }
 }

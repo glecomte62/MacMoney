@@ -209,7 +209,7 @@ struct TransactionInspector: View {
                     }
                     GridRow {
                         if trade != nil {
-                            TradeFields(account: account, trade: tradeBinding, onNewSecurity: { creatingSecurity = true })
+                            TradeFields(account: account, trade: tradeBinding, onNewSecurity: { creatingSecurity = true }, date: entry.date)
                         } else if isTransfer {
                             field(income ? "Depuis le compte" : "Vers le compte", income ? "arrow.down.left" : "arrow.up.right") {
                                 transferAccountPicker
@@ -384,7 +384,7 @@ struct TransactionInspector: View {
         let text: String = switch trade?.kind {
         case .dividend: "Revenu (« Placements › Dividendes »). Montant reçu, converti en euros."
         case .sell: "Vente : ni dépense ni revenu ; la plus-value est suivie dans le Portefeuille."
-        default: "Recopiez la ligne Revolut : quantité, prix et montant total (frais compris). Ni dépense ni revenu."
+        default: "Recopiez l'écran Revolut : quantité, prix, frais (ou le total). Flèche ↓ : taux BCE du jour. Ni dépense ni revenu."
         }
         return Text(text)
             .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)

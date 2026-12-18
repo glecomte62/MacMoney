@@ -1,23 +1,26 @@
 import Foundation
 
-/// Saisie titre de la fiche, comme l'écran du courtier (Revolut) : quantité, prix et **montant total** frais compris,
-/// dans la devise du titre ; les frais en sont déduits. Dividende : `total` = montant reçu.
+/// Saisie titre de la fiche, comme l'écran du courtier (Revolut) : quantité, prix, frais et **montant total** frais
+/// compris, dans la devise du titre. Frais et total sont liés (`setFees` / `setTotal`) ; à l'enregistrement le total
+/// fait foi s'il est rempli, sinon les frais. Dividende : `total` = montant reçu.
 /// `rate` : 1 € = x devise (ignoré pour un titre en euros).
 struct TradeEntry: Equatable {
     var kind: SecurityTradeKind
     var securityUID: UUID? = nil
     var quantity = ""
     var price = ""
+    var fees = ""
     var total = ""
     var rate = ""
 
     enum EntryError: Error, LocalizedError, Equatable {
-        case missingSecurity, quantity, price, total, rate
+        case missingSecurity, quantity, price, fees, total, rate
         var errorDescription: String? {
             switch self {
             case .missingSecurity: "Choisissez le titre (ou créez-le avec « + »)."
             case .quantity: "Quantité illisible ou nulle (ex. 0,26404864)."
             case .price: "Prix illisible ou nul (ex. 147,32)."
+            case .fees: "Frais illisibles (ex. 1,07)."
             case .total: "Montant illisible (ex. 39,99)."
             case .rate: "Il manque le taux de change : cliquez sur « € → $ » à côté du taux et recopiez un change EUR → USD de Revolut (ex. 37,14 € → 39,93 $)."
             }
@@ -40,14 +43,48 @@ struct TradeEntry: Equatable {
         price = PortfolioMath.format(unitPriceMicros, scale: 6, maxFraction: 6)
         let gross = Self.grossMicros(quantityE8: quantityE8, unitPriceMicros: unitPriceMicros)
         total = PortfolioMath.format(kind == .buy ? gross + feesMicros : gross - feesMicros, scale: 6, maxFraction: 4)
+        fees = feesMicros == 0 ? "" : Self.formatCents(feesMicros)
     }
 
-    init(kind: SecurityTradeKind, securityUID: UUID? = nil, quantity: String = "", price: String = "", total: String = "",
-         rate: String = "") {
+    /// Montant × 10⁶ affiché au centime (« 1,07 »).
+    static func formatCents(_ micros: Int) -> String {
+        let cents = Int((Double(micros) / 10_000).rounded())
+        return PortfolioMath.format(abs(cents) * 10_000, scale: 6, maxFraction: 2).withSign(cents < 0)
+    }
+
+    private var grossMicros: Int? {
+        guard let q = PortfolioMath.parse(quantity, scale: 8), q > 0, let p = PortfolioMath.parse(price, scale: 6), p > 0 else { return nil }
+        return Self.grossMicros(quantityE8: q, unitPriceMicros: p)
+    }
+
+    /// Frais saisis : le total est recalculé (quantité × prix ± frais) si quantité et prix sont lisibles.
+    mutating func setFees(_ text: String) {
+        fees = text
+        guard kind != .dividend, let gross = grossMicros else { return }
+        if text.trimmingCharacters(in: .whitespaces).isEmpty { total = ""; return }
+        guard let f = PortfolioMath.parse(text, scale: 6) else { return }
+        total = Self.formatCents(kind == .buy ? gross + f : gross - f)
+    }
+
+    /// Total saisi : les frais sont recalculés (total − quantité × prix, ou l'inverse pour une vente).
+    mutating func setTotal(_ text: String) {
+        total = text
+        refreshFees()
+    }
+
+    /// Quantité ou prix changés : les frais suivent le total s'il est rempli.
+    mutating func refreshFees() {
+        guard kind != .dividend, let gross = grossMicros, let t = PortfolioMath.parse(total, scale: 6), t > 0 else { return }
+        fees = Self.formatCents(kind == .buy ? t - gross : gross - t)
+    }
+
+    init(kind: SecurityTradeKind, securityUID: UUID? = nil, quantity: String = "", price: String = "", fees: String = "",
+         total: String = "", rate: String = "") {
         self.kind = kind
         self.securityUID = securityUID
         self.quantity = quantity
         self.price = price
+        self.fees = fees
         self.total = total
         self.rate = rate
     }
@@ -76,14 +113,17 @@ struct TradeEntry: Equatable {
         }
         guard let q = PortfolioMath.parse(quantity, scale: 8), q > 0 else { throw EntryError.quantity }
         guard let p = PortfolioMath.parse(price, scale: 6), p > 0 else { throw EntryError.price }
-        var fees = 0
+        var f = 0
         if !total.trimmingCharacters(in: .whitespaces).isEmpty {
             guard let t = PortfolioMath.parse(total, scale: 6), t > 0 else { throw EntryError.total }
             let gross = Self.grossMicros(quantityE8: q, unitPriceMicros: p)
             // Prix affiché arrondi : les « frais » peuvent être légèrement négatifs ; le total saisi fait foi.
-            fees = kind == .buy ? t - gross : gross - t
+            f = kind == .buy ? t - gross : gross - t
+        } else if !fees.trimmingCharacters(in: .whitespaces).isEmpty {
+            guard let v = PortfolioMath.parse(fees, scale: 6) else { throw EntryError.fees }
+            f = v
         }
-        return Values(quantityE8: q, unitPriceMicros: p, feesMicros: fees, fxRateMicros: r)
+        return Values(quantityE8: q, unitPriceMicros: p, feesMicros: f, fxRateMicros: r)
     }
 
     /// Montant en euros de l'opération ; nil tant que la saisie est incomplète.
@@ -103,4 +143,8 @@ struct TradeEntry: Equatable {
             return "\(verb) \(PortfolioMath.format(q, scale: 8, maxFraction: 8)) \(symbol)"
         }
     }
+}
+
+private extension String {
+    func withSign(_ negative: Bool) -> String { negative ? "−" + self : self }
 }
