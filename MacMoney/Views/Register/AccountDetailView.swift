@@ -32,6 +32,8 @@ struct AccountDetailView: View {
     @State private var visibleRows: [RegisterRowData] = []
     /// Comptes de prêt : onglet « Amortissement » au lieu du registre.
     @State private var showsAmortization = false
+    /// Comptes Placements : panneau « Portefeuille » au lieu du registre.
+    @State private var showsPortfolio = false
     @State private var countingCash = false
 
     var body: some View {
@@ -43,6 +45,17 @@ struct AccountDetailView: View {
             AccountHeaderView(account: account)
             if account.kind == .cash {
                 CashHeaderView(account: account, onCount: { countingCash = true }).id(account.key)
+            }
+            if account.kind == .investment {
+                PortfolioHeaderView(account: account)
+                Picker("", selection: $showsPortfolio) {
+                    Text("Registre").tag(false)
+                    Text("Portefeuille").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 280)
+                .padding(.vertical, 6)
             }
             if account.kind == .loan {
                 Picker("", selection: $showsAmortization) {
@@ -56,6 +69,12 @@ struct AccountDetailView: View {
             }
             if showsAmortization && account.kind == .loan {
                 AmortizationView(account: account).id(account.key)
+            } else if showsPortfolio && account.kind == .investment {
+                PortfolioView(account: account, onOpenTransaction: { uid in
+                    showsPortfolio = false
+                    commands.reveal = uid
+                })
+                .id(account.key)
             } else {
                 registerContent
             }
@@ -249,6 +268,7 @@ struct AccountDetailView: View {
         dragStart = nil
         dragHeight = nil
         showsAmortization = false
+        showsPortfolio = false
         countingCash = false
         reload(fresh: false)
         // Le tableau est gardé d'un compte à l'autre : on repart du haut (opérations les plus récentes).

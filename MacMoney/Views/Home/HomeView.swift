@@ -227,6 +227,7 @@ struct HomeView: View {
                             if let l = loans[a.key], l.monthlyCents > 0 {
                                 Text(loanDetail(l)).font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
                             }
+                            if a.kind == .investment, !a.securities.isEmpty { portfolioDetail(a) }
                         }
                         Spacer()
                         Text(Money.format(b, currency: true)).monospacedDigit()
@@ -254,6 +255,20 @@ struct HomeView: View {
         .clipShape(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: theme.style.cornerRadius, style: .continuous).strokeBorder(p.fieldBorder.color))
         .shadow(color: .black.opacity(theme.style.relief ? 0.2 : 0), radius: 3, y: 2)
+    }
+
+    /// Compte Placements : valeur des titres, plus-value latente, rappel si un cours est ancien.
+    private func portfolioDetail(_ a: Account) -> some View {
+        let p = theme.palette
+        let s = cache.value("portfolio|\(a.key)") { PortfolioStore.summary(a) }
+        return HStack(spacing: 6) {
+            Text("Titres \(Money.format(s.securitiesCents, currency: true)) · \(GainText.signed(s.unrealizedCents))")
+                .foregroundStyle((s.unrealizedCents < 0 ? p.debit : p.registerSecondaryText).color)
+            if s.missingPrice || s.stale {
+                Text(s.missingPrice ? "cours manquant" : "cours à mettre à jour").foregroundStyle(Color.orange)
+            }
+        }
+        .font(theme.font(10.5))
     }
 
     private func loanDetail(_ l: LoanOutlook.Projection) -> String {

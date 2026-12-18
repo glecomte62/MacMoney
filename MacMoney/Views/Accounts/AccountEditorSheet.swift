@@ -225,6 +225,10 @@ struct AccountEditorSheet: View {
 
     private func save() {
         guard account == nil || account?.modelContext != nil else { dismiss(); return }
+        if let account, !account.securities.isEmpty, kind != .investment {
+            error = "Ce compte a des titres : il doit rester de type « Placements »."
+            return
+        }
         let a = account ?? {
             let last = (try? context.fetch(FetchDescriptor<Account>()))?.map(\.order).max() ?? -1
             let n = Account(name: name, kind: kind, order: last + 1)
