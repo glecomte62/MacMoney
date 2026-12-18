@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 2.39 — décembre 2026 — Rapport annuel PDF
+
+- écran Rapports : bouton **« Rapport annuel PDF… »** (choix de l'année, l'année en cours s'arrête au mois actuel) ;
+- **page de garde** (année, période, revenus, dépenses, solde, reste dû sur les prêts, soldes des comptes, graphique de
+  l'année) puis **sommaire** avec les numéros de page, et **pagination** « Page n / N » sur chaque page ;
+- **synthèse** : comparaison avec l'année précédente (mêmes mois pour l'année en cours), moyenne par mois, part des
+  revenus épargnée, mensualités de crédits, taux d'endettement, mois le plus dépensier et le plus économe ;
+- **évolution mois par mois** : tableau (revenus, dépenses, solde, épargne cumulée, dépenses de l'an dernier, écart),
+  courbe de l'épargne cumulée, dépenses de l'année et de la précédente ;
+- **dépenses par catégorie** (anneau, tableau avec part, moyenne par mois, variation), **catégories mois par mois**
+  (grille 12 mois + barres empilées), **revenus** (tableau, grille, barres), **soldes des comptes** au 1er janvier et en
+  fin d'année ;
+- **crédits** : restant dû au début et à la fin, capital remboursé, intérêts et assurance, mensualités payées par mois,
+  capital restant dû mois par mois, extinction de la dette année par année ; puis **une page par prêt** avec
+  l'avancement, les **échéances de l'année** (tableau d'amortissement si les conditions sont saisies, sinon estimation
+  d'après le compte) et la **suite du remboursement année par année** ;
+- **plus grosses dépenses** et bénéficiaires principaux, **une page par mois** (chiffres, catégories comparées à la
+  moyenne, plus grosses dépenses), **détail par catégorie** complet ; en option, le détail de toutes les opérations.
+
 ## 2.38.2 — décembre 2026 — Frais et taux de la BCE
 
 - fiche Achat / Vente : champ **Frais** à côté du **Total** ; les deux sont liés (taper les frais calcule le total,

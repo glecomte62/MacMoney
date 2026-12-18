@@ -172,10 +172,16 @@ enum ReportSource {
     /// `archived` : groupes d'archives (masqués de l'Accueil), dont les comptes ne sont pas listés.
     static func accountLines(_ accounts: [Account], month: ReportMonth, archived: (String) -> Bool = { _ in false },
                              loaded: [PersistentIdentifier: [Transaction]]? = nil) -> [AccountLine] {
+        accountLines(accounts, from: month.start, to: month.end, archived: archived, loaded: loaded)
+    }
+
+    /// Soldes au début des jours `start` et `end` (rapport annuel : 1er janvier et 1er janvier suivant).
+    static func accountLines(_ accounts: [Account], from start: Date, to end: Date, archived: (String) -> Bool = { _ in false },
+                             loaded: [PersistentIdentifier: [Transaction]]? = nil) -> [AccountLine] {
         accounts.filter { a in !a.hidden && !(a.group.map { archived($0.name) } ?? false) }
             .sorted { ($0.order, $0.name) < ($1.order, $1.name) }
             .map { a in
-                let b = balances(a, before: [month.start, month.end], real: loaded.map { $0[a.persistentModelID] ?? [] })
+                let b = balances(a, before: [start, end], real: loaded.map { $0[a.persistentModelID] ?? [] })
                 return AccountLine(name: a.name, key: a.key, start: b[0], end: b[1])
             }
             // Comptes vides au début comme à la fin (anciens comptes) : sans intérêt dans le rapport.

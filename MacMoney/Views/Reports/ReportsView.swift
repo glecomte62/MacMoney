@@ -16,6 +16,7 @@ struct ReportsView: View {
     @AppStorage("reports.month") private var chosenMonth = 0
     @AppStorage("reports.grouping") private var groupingRaw = ReportGrouping.sub.rawValue
     @State private var showPDF = false
+    @State private var showAnnualPDF = false
     /// Ligne de l'arbre dont on affiche les opérations (double-clic).
     @State private var openedKey: OpenedKey?
 
@@ -57,6 +58,8 @@ struct ReportsView: View {
                     .labelsHidden().frame(width: 200)
                     Button("Rapport PDF du mois…") { showPDF = true }
                         .buttonStyle(ThemedButtonStyle(prominent: true))
+                    Button("Rapport annuel PDF…") { showAnnualPDF = true }
+                        .buttonStyle(ThemedButtonStyle(prominent: true))
                 }
                 ReportSummary(data: data)
                 ReportCard(title: "Dépenses par catégorie") {
@@ -92,6 +95,7 @@ struct ReportsView: View {
         .themedSurface(.window)
         .navigationTitle("Rapports")
         .sheet(isPresented: $showPDF) { MonthlyReportSheet(storeURL: storeURL, grouping: grouping) }
+        .sheet(isPresented: $showAnnualPDF) { AnnualReportSheet(storeURL: storeURL, grouping: grouping) }
         .sheet(item: $openedKey) { opened in
             let first = months.first ?? ReportMonth(containing: Date()), last = months.last ?? first
             CategoryOperationsSheet(title: opened.key, period: title(months),
