@@ -25,13 +25,15 @@ enum PortfolioStore {
     static let staleDays = 7
 
     enum StoreError: Error, LocalizedError, Equatable {
-        case oversold(available: String)
+        case oversold(available: String, laterBuy: Date? = nil)
         case invalid(String)
         case securityInUse
 
         var errorDescription: String? {
             switch self {
-            case .oversold(let available): "Vente impossible : seulement \(available) titre(s) détenu(s) à cette date."
+            case .oversold(let available, let later?):
+                "Vente impossible : seulement \(available) titre(s) détenu(s) à cette date. Un achat de ce titre est enregistré le \(Day.format(later)), après cette vente : vérifiez la date de l'achat (sélectionnez-le dans le registre et corrigez sa date)."
+            case .oversold(let available, nil): "Vente impossible : seulement \(available) titre(s) détenu(s) à cette date."
             case .invalid(let message): message
             case .securityInUse: "Ce titre a des opérations : supprimez-les d'abord."
             }
@@ -230,7 +232,8 @@ enum PortfolioStore {
         // Une vente du jour passe après les opérations du même jour.
         let held = PortfolioMath.quantity(list, before: Day.normalize(date), order: .max)
         if draft.quantityE8 > held {
-            throw StoreError.oversold(available: PortfolioMath.format(held, scale: 8, maxFraction: 8))
+            let later = list.filter { $0.kind == .buy && $0.date > Day.normalize(date) }.map(\.date).min()
+            throw StoreError.oversold(available: PortfolioMath.format(held, scale: 8, maxFraction: 8), laterBuy: later)
         }
     }
 

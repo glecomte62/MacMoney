@@ -193,4 +193,14 @@ final class PortfolioStoreTests: XCTestCase {
         XCTAssertEqual(open.position.costMicros, 29_990_000)
         XCTAssertEqual(open.position.quantityE8, 21_919_054)
     }
+
+    func testOversellPointsToLaterBuy() throws {
+        let s = try PortfolioStore.createSecurity(in: titres, name: "Fictive", symbol: "FICT", isin: "", currency: "EUR", context: ctx)
+        try trade(.buy, s, day: 18, qty: 1, priceMicros: 10_000_000, amountCents: -1_000)
+        let sell = TradeDraft(kind: .sell, security: s, quantityE8: e8, unitPriceMicros: 10_000_000, feesMicros: 0, fxRateMicros: 1_000_000)
+        XCTAssertThrowsError(try PortfolioStore.validate(sell, date: Day.make(2026, 1, 16), excluding: nil)) { error in
+            XCTAssertEqual(error as? PortfolioStore.StoreError, .oversold(available: "0", laterBuy: Day.make(2026, 1, 18)))
+            XCTAssertTrue(error.localizedDescription.contains("18/01/26"))
+        }
+    }
 }
