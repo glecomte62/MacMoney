@@ -9,15 +9,46 @@ extension ThemeID {
         case (.aqua, true): .aquaDark
         case (.modern, false): .modernLight
         case (.modern, true): .modernDark
+        case (.foret, false): .foretLight
+        case (.foret, true): .foretDark
+        case (.bordeaux, false): .bordeauxLight
+        case (.bordeaux, true): .bordeauxDark
+        case (.chocolat, false): .chocolatLight
+        case (.chocolat, true): .chocolatDark
+        case (.emeraude, false): .emeraudeLight
+        case (.emeraude, true): .emeraudeDark
+        case (.ocean, false): .oceanLight
+        case (.ocean, true): .oceanDark
+        case (.provence, false): .provenceLight
+        case (.provence, true): .provenceDark
+        case (.pastel, false): .pastelLight
+        case (.pastel, true): .pastelDark
+        case (.agrumes, false): .agrumesLight
+        case (.agrumes, true): .agrumesDark
+        case (.ciel, false): .cielLight
+        case (.ciel, true): .cielDark
+        case (.ardoise, false): .ardoiseLight
+        case (.ardoise, true): .ardoiseDark
+        case (.nordique, false): .nordiqueLight
+        case (.nordique, true): .nordiqueDark
+        case (.lavande, false): .lavandeLight
+        case (.lavande, true): .lavandeDark
+        case (.sakura, false): .sakuraLight
+        case (.sakura, true): .sakuraDark
+        case (.listing, false): .listingLight
+        case (.listing, true): .listingDark
         }
     }
 
     var style: ThemeStyle {
-        switch self {
+        var s: ThemeStyle = switch family {
         case .ledger: ThemeStyle(cornerRadius: 4, relief: true, sunkenFields: true, paperMargin: true, titleDesign: .serif)
         case .aqua: ThemeStyle(cornerRadius: 11, relief: true, sunkenFields: true, paperMargin: false, titleDesign: .default)
         case .modern: ThemeStyle(cornerRadius: 6, relief: false, sunkenFields: false, paperMargin: false, titleDesign: .default)
         }
+        if self == .listing { s.titleDesign = .monospaced; s.cornerRadius = 2 }
+        if self == .nordique || self == .lavande || self == .sakura { s.titleDesign = .rounded; s.cornerRadius = 8 }
+        return s
     }
 }
 

@@ -3,22 +3,41 @@ import SwiftUI
 /// Réglages (⌘,), onglet Apparence.
 struct AppearanceSettingsView: View {
     @Environment(AppPreferences.self) private var prefs
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Aperçus de la galerie : clairs ou sombres selon l'apparence choisie.
+    private var previewDark: Bool {
+        switch prefs.appearance {
+        case .system: colorScheme == .dark
+        case .light: false
+        case .dark: true
+        }
+    }
 
     var body: some View {
         @Bindable var prefs = prefs
         TabView {
-            Form {
-                Picker("Thème", selection: $prefs.theme) {
-                    ForEach(ThemeID.allCases) { Text($0.label).tag($0) }
-                }
-                Picker("Apparence", selection: $prefs.appearance) {
-                    ForEach(Appearance.allCases) { Text($0.label).tag($0) }
-                }
-                HStack {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 16) {
+                    Picker("Apparence", selection: $prefs.appearance) {
+                        ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                    }
+                    .frame(width: 260)
+                    Spacer()
                     ColorPicker("Couleur d'accent", selection: accentBinding, supportsOpacity: false)
                     Button("Par défaut") { prefs.setAccentHex(nil, for: prefs.theme) }
                         .disabled(prefs.accentHex(for: prefs.theme) == nil)
                 }
+                Text("Cliquez un thème pour l'appliquer. « Livre » : relief et papier à marge ; « Aqua » : bombé et arrondi ; « Plat » : comme macOS.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                ScrollView {
+                    ThemeGallery(selection: $prefs.theme, dark: previewDark, columns: 4)
+                        .padding(.vertical, 4)
+                }
+            }
+            .padding(16)
+            .tabItem { Label("Thème", systemImage: "swatchpalette") }
+            Form {
                 Picker("Densité", selection: $prefs.density) {
                     ForEach(Density.allCases) { Text($0.label).tag($0) }
                 }
@@ -39,7 +58,7 @@ struct AppearanceSettingsView: View {
             .formStyle(.grouped)
             .tabItem { Label("Apparence", systemImage: "paintpalette") }
         }
-        .frame(width: 540, height: 500)
+        .frame(width: 720, height: 620)
     }
 
     private var accentBinding: Binding<Color> {

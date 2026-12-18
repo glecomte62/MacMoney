@@ -36,13 +36,20 @@ final class ThemeTests: XCTestCase {
                 check(p.debit, p.paperAlt, 3, "débit / ligne alternée")
                 check(p.credit, p.paper, 3, "crédit / papier")
                 check(p.credit, p.paperAlt, 3, "crédit / ligne alternée")
+                // Sélection du registre et pastilles : texte blanc sur l'accent (anciens thèmes sombres tolérés).
+                if !(dark && (id == .ledger || id == .aqua)) { check(0xFFFFFF, p.accent, 3, "texte blanc / accent") }
+                check(p.accent, p.paper, dark ? 2.5 : 1.5, "accent visible sur le papier")
             }
         }
     }
 
     func testThemesAreDistinct() {
-        let papers = Set(ThemeID.allCases.map { $0.palette(dark: false).paper })
-        XCTAssertEqual(papers.count, 3)
+        let all = ThemeID.allCases.flatMap { [$0.palette(dark: false), $0.palette(dark: true)] }
+        for i in all.indices { for j in all.indices where j > i { XCTAssertNotEqual(all[i], all[j], "palettes \(i) et \(j) identiques") } }
+        XCTAssertEqual(ThemeID.allCases.count, 17)
+        XCTAssertEqual(ThemeID.foret.family, .ledger)
+        XCTAssertTrue(ThemeID.bordeaux.style.paperMargin)
+        XCTAssertEqual(ThemeID.listing.style.titleDesign, .monospaced)
         XCTAssertNotEqual(ThemeID.ledger.palette(dark: false).paper, ThemeID.ledger.palette(dark: true).paper)
         XCTAssertTrue(ThemeID.ledger.style.paperMargin)
         XCTAssertFalse(ThemeID.modern.style.relief)

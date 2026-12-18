@@ -54,7 +54,7 @@ struct BanknoteView: View {
 
     /// Livre coloré : papier ancien ; Aqua : reflet ; macOS : rien.
     @ViewBuilder private var tint: some View {
-        switch theme.id {
+        switch theme.id.family {
         case .ledger: Color(hex: 0xC8A56A).opacity(theme.isDark ? 0.06 : 0.12).blendMode(.multiply)
         case .aqua:
             LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0)], startPoint: .top, endPoint: .center)

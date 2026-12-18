@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 2.40 — décembre 2026 — 14 nouveaux thèmes de couleurs
+
+- Réglages (⌘,) : nouvel onglet **Thème** avec une **galerie de vignettes** (barre d'outils, barre latérale, registre,
+  boutons) ; un clic applique le thème, les vignettes suivent le mode clair ou sombre choisi ;
+- 14 thèmes en plus des trois d'origine, chacun en **clair et en sombre** :
+  - forme « Livre » (relief, papier à marge) : **Forêt**, **Bordeaux**, **Chocolat**, **Émeraude et or** ;
+  - forme « Aqua » (bombé, arrondi) : **Océan**, **Provence**, **Pastel**, **Agrumes**, **Ciel d'ULM** ;
+  - forme « Plat » : **Ardoise**, **Nordique**, **Lavande**, **Sakura** (titres arrondis), **Listing / Phosphore**
+    (papier listing zébré vert, écran vert en sombre, titres à chasse fixe) ;
+- toutes les palettes passent les contrôles de lisibilité (textes, soldes, boutons, et texte blanc sur la couleur
+  d'accent de la ligne sélectionnée) ; la couleur d'accent reste réglable pour chaque thème.
+
 ## 2.39 — décembre 2026 — Rapport annuel PDF
 
 - écran Rapports : bouton **« Rapport annuel PDF… »** (choix de l'année, l'année en cours s'arrête au mois actuel) ;

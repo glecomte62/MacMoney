@@ -9,6 +9,8 @@ import XCTest
 final class RegisterPreviewExportTests: XCTestCase {
     func testExport() throws {
         guard let out = ProcessInfo.processInfo.environment["MM_PREVIEW_OUT"] else { throw XCTSkip("MM_PREVIEW_OUT non défini") }
+        // Thème de l'aperçu : MM_PREVIEW_THEME (identifiant, ex. « ciel »), sinon Livre coloré.
+        let themeID = ProcessInfo.processInfo.environment["MM_PREVIEW_THEME"].flatMap(ThemeID.init(rawValue:)) ?? .ledger
         let container = try ModelContainer(for: Schema(SchemaModels.all),
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let ctx = container.mainContext
@@ -36,13 +38,13 @@ final class RegisterPreviewExportTests: XCTestCase {
         try ctx.save()
         prefs.sidebarBalance = .both
         let sidebar = SidebarView(destination: .constant(.home), onEditAccount: { _ in }, onNewAccount: {})
-            .environment(prefs).environment(DataCache(observe: false)).environment(\.theme, ResolvedTheme.make(.ledger, dark: false))
+            .environment(prefs).environment(DataCache(observe: false)).environment(\.theme, ResolvedTheme.make(themeID, dark: false))
             .modelContainer(container)
         let srep = try XCTUnwrap(ThemedComponentsTests.render(sidebar, size: CGSize(width: 320, height: 420)))
         try XCTUnwrap(srep.representation(using: .png, properties: [:]))
             .write(to: URL(fileURLWithPath: out).appendingPathComponent("barre-laterale.png"))
         for (name, dark) in [("clair", false), ("sombre", true)] {
-            let theme = ResolvedTheme.make(.ledger, dark: dark)
+            let theme = ResolvedTheme.make(themeID, dark: dark)
             let view = VStack(spacing: 0) {
                 RegisterTable(rows: rows, selection: .constant(rows[3].id), sortOrder: .constant([KeyPathComparator(\RegisterRowData.order, order: .reverse)]),
                               customization: .constant(TableColumnCustomization()), onToggleCleared: { _ in }, onDelete: { _ in })

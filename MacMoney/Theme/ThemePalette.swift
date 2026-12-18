@@ -1,13 +1,73 @@
 import SwiftUI
 
+/// Forme d'un thème : Livre coloré (relief, papier à marge), Aqua (bombé, arrondi) ou macOS (plat).
+enum ThemeFamily: String {
+    case ledger, aqua, modern
+    var label: String {
+        switch self {
+        case .ledger: "Livre"
+        case .aqua: "Aqua"
+        case .modern: "Plat"
+        }
+    }
+}
+
 enum ThemeID: String, CaseIterable, Identifiable, Codable {
     case ledger, aqua, modern
+    case foret, bordeaux, chocolat, emeraude
+    case ocean, provence, pastel, agrumes, ciel
+    case ardoise, nordique, lavande, sakura, listing
     var id: String { rawValue }
     var label: String {
         switch self {
         case .ledger: "Livre coloré"
         case .aqua: "Aqua"
         case .modern: "macOS"
+        case .foret: "Forêt"
+        case .bordeaux: "Bordeaux"
+        case .chocolat: "Chocolat"
+        case .emeraude: "Émeraude et or"
+        case .ocean: "Océan"
+        case .provence: "Provence"
+        case .pastel: "Pastel"
+        case .agrumes: "Agrumes"
+        case .ciel: "Ciel d'ULM"
+        case .ardoise: "Ardoise"
+        case .nordique: "Nordique"
+        case .lavande: "Lavande"
+        case .sakura: "Sakura"
+        case .listing: "Listing / Phosphore"
+        }
+    }
+
+    /// Une ligne pour la galerie des thèmes.
+    var blurb: String {
+        switch self {
+        case .ledger: "Cuir brun, colonne bleu nuit, papier crème"
+        case .aqua: "Gris brossé et bleu, boutons bombés"
+        case .modern: "Blanc et gris, comme macOS"
+        case .foret: "Vert sapin, papier crème, touches d'or"
+        case .bordeaux: "Bordeaux, anthracite et ivoire"
+        case .chocolat: "Chocolat, praliné et crème"
+        case .emeraude: "Vert banque et boutons dorés"
+        case .ocean: "Bleu marine, turquoise et blanc"
+        case .provence: "Terre cuite, lavande et olive"
+        case .pastel: "Menthe, pêche et lilas"
+        case .agrumes: "Orange, citron et vert lime"
+        case .ciel: "Ciel bleu, tableau de bord, orange signal"
+        case .ardoise: "Gris ardoise et orange"
+        case .nordique: "Gris bleutés froids, calme"
+        case .lavande: "Violet doux et blanc"
+        case .sakura: "Rose cerisier et blanc"
+        case .listing: "Papier listing zébré vert ; écran vert en sombre"
+        }
+    }
+
+    var family: ThemeFamily {
+        switch self {
+        case .ledger, .foret, .bordeaux, .chocolat, .emeraude: .ledger
+        case .aqua, .ocean, .provence, .pastel, .agrumes, .ciel: .aqua
+        case .modern, .ardoise, .nordique, .lavande, .sakura, .listing: .modern
         }
     }
 }
