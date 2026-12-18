@@ -24,9 +24,14 @@ enum AccountBalance {
         return Amortization.remaining(result.installments, principalCents: p.principalCents, at: today)
     }
 
-    /// Prêt avec tableau : − capital restant dû ; sinon solde des opérations.
+    /// Prêt avec tableau : − capital restant dû ; compte Placements avec des titres : espèces + valeur des titres
+    /// (voir `PortfolioStore.summary`) ; sinon solde des opérations.
+    @MainActor
     static func current(_ account: Account, today: Date = Date()) -> Int {
         if let remaining = remainingPrincipal(account, today: today) { return -remaining }
+        if account.kind == .investment, !account.securities.isEmpty {
+            return fromTransactions(account, today: today) + PortfolioStore.summary(account, today: today).securitiesCents
+        }
         return fromTransactions(account, today: today)
     }
 }
