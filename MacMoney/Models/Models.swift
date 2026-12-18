@@ -138,6 +138,8 @@ enum CategoryKind: String, Codable { case expense, income }
 
     /// Liaisons bancaires (Enable Banking) ; supprimées avec le compte.
     @Relationship(deleteRule: .cascade, inverse: \BankLink.account) var bankLinks: [BankLink] = []
+    /// Titres (comptes Placements) ; supprimés avec le compte.
+    @Relationship(deleteRule: .cascade, inverse: \Security.account) var securities: [Security] = []
     /// Échéances du compte ; supprimées avec lui.
     @Relationship(deleteRule: .cascade, inverse: \ScheduledTransaction.account) var schedules: [ScheduledTransaction] = []
     /// Ventilations d'échéances d'autres comptes qui virent vers celui-ci.
@@ -384,6 +386,8 @@ enum PendingOrigin: String { case file, bank }
     /// Contrepartie d'une ventilation vers ce compte : `uid` de l'opération ventilée (voir `Split.linkedTransactionUID`).
     var splitParentUID: UUID?
     @Relationship(deleteRule: .cascade, inverse: \Split.transaction) var splits: [Split] = []
+    /// Détail titre (achat, vente, dividende) d'une opération d'un compte Placements ; supprimé avec elle.
+    @Relationship(deleteRule: .cascade, inverse: \SecurityTrade.transaction) var securityTrade: SecurityTrade?
 
     var status: TransactionStatus {
         get { TransactionStatus(rawValue: statusRaw) ?? .none }
@@ -752,6 +756,69 @@ enum PaymentPlanState: String, Codable { case open, paid, closed }
     }
 }
 
+enum SecurityTradeKind: String, Codable, CaseIterable { case buy, sell, dividend }
+
+/// Titre (action, ETF) d'un compte Placements ; cours saisi à la main, dans la devise du titre.
+@Model final class Security {
+    var uid: UUID = UUID()
+    var name: String = ""
+    var symbol: String = ""
+    var isin: String = ""
+    /// « EUR » ou « USD ».
+    var currency: String = "EUR"
+    /// Dernier cours saisi × 1 000 000, dans la devise du titre.
+    var priceMicros: Int?
+    var priceDate: Date?
+    var account: Account?
+    /// La suppression d'un titre utilisé est refusée par `PortfolioStore` (pas par la base : supprimer le compte
+    /// doit rester possible).
+    @Relationship(deleteRule: .nullify, inverse: \SecurityTrade.security) var trades: [SecurityTrade] = []
+
+    init(name: String, symbol: String, currency: String) {
+        self.name = name
+        self.symbol = symbol
+        self.currency = currency
+    }
+
+    /// Symbole, ou le nom s'il n'y a pas de symbole.
+    var label: String { symbol.isEmpty ? name : symbol }
+}
+
+/// Détail titre d'une opération du registre. Le montant en euros est celui de l'opération.
+@Model final class SecurityTrade {
+    var kindRaw: String = SecurityTradeKind.buy.rawValue
+    var transaction: Transaction?
+    var security: Security?
+    /// Quantité × 10⁸ (fractions d'action) ; 0 pour un dividende.
+    var quantityE8: Int = 0
+    /// Prix unitaire × 10⁶, devise du titre ; pour un dividende : montant brut total.
+    var unitPriceMicros: Int = 0
+    /// Frais (achat, vente) ou retenue à la source (dividende), × 10⁶, devise du titre.
+    var feesMicros: Int = 0
+    /// Taux du jour : 1 € = x devise, × 10⁶ (1 000 000 pour un titre en euros).
+    var fxRateMicros: Int = 1_000_000
+
+    var kind: SecurityTradeKind {
+        get { SecurityTradeKind(rawValue: kindRaw) ?? .buy }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    init(kind: SecurityTradeKind) { self.kindRaw = kind.rawValue }
+}
+
+/// Taux de change actuel saisi : 1 € = `ratePerEurMicros` / 10⁶ unités de `currency`.
+@Model final class CurrencyRate {
+    var currency: String = "USD"
+    var ratePerEurMicros: Int = 1_000_000
+    var date: Date = Date(timeIntervalSince1970: 0)
+
+    init(currency: String, ratePerEurMicros: Int, date: Date) {
+        self.currency = currency
+        self.ratePerEurMicros = ratePerEurMicros
+        self.date = date
+    }
+}
+
 enum SchemaModels {
     static let all: [any PersistentModel.Type] = [
         AccountGroup.self, Account.self, Category.self, Transaction.self, Split.self, Payee.self,
@@ -759,5 +826,6 @@ enum SchemaModels {
         ScheduledTransaction.self, ScheduledSplit.self, FixedCharge.self, FixedChargeMonth.self, FixedChargeYear.self,
         BankLink.self, BudgetEnvelope.self, BudgetSetup.self, BudgetMonth.self,
         PaymentPlan.self, PaymentPlanInstallment.self, PayeeLogo.self,
+        Security.self, SecurityTrade.self, CurrencyRate.self,
     ]
 }
