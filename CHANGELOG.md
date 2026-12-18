@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 2.38.1 — décembre 2026 — Compte titres : saisie comme Revolut
+
+- la fiche Achat / Vente demande ce qu'affiche Revolut : **quantité, prix et montant total** (frais compris, ex.
+  39,99 $) ; les frais sont déduits tout seuls. Dividende : le montant reçu ;
+- le taux 1 € = … $ est proposé tout seul (dernier taux connu) ; bouton **« € → $ »** pour le calculer d'après un change
+  Revolut (ex. 37,14 € → 39,93 $ = 1,0751). Le premier taux saisi devient le taux du Portefeuille. Le message d'erreur
+  explique quoi faire quand il manque (c'est ce qui empêchait l'enregistrement en 2.38) ;
+- gain ou perte en **dollars et en euros** pour un titre en dollars ; titres vendus : « NVDA vendu : perte de 9,05 $
+  (8,42 €) » ;
+- « + » reprend un titre existant (même symbole, même devise) au lieu de créer un double ; les doublons sans opération
+  sont retirés ; les titres sans opération sont listés à part.
+
 ## 2.38 — décembre 2026 — Compte titres
 
 - compte de type **Placements** : la fiche propose **Achat**, **Vente** et **Dividende** ; on choisit le titre

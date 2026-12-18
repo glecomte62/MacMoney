@@ -288,6 +288,7 @@ struct TransactionInspector: View {
             entry.isRefund = false
             var t = trade ?? originalTrade ?? TradeEntry(kind: kind, securityUID: account.securities.count == 1 ? account.securities.first?.uid : nil)
             t.kind = kind
+            prefillRate(&t)
             trade = t
             applyTradeMode()
             recomputeFromTrade()
@@ -336,6 +337,13 @@ struct TransactionInspector: View {
 
     private func security(_ uid: UUID?) -> Security? { account.securities.first { $0.uid == uid } }
 
+    /// Taux vide d'un titre en devise : le dernier taux connu est proposé.
+    private func prefillRate(_ t: inout TradeEntry) {
+        guard let sec = security(t.securityUID), sec.currency != "EUR", t.rate.trimmingCharacters(in: .whitespaces).isEmpty,
+              let r = PortfolioStore.rateMicros(sec.currency, context: context) else { return }
+        t.rate = PortfolioMath.format(r, scale: 6, maxFraction: 6)
+    }
+
     private func recomputeFromTrade() {
         guard let trade else { return }
         let sec = security(trade.securityUID)
@@ -363,15 +371,20 @@ struct TransactionInspector: View {
         guard let draft else { return }
         try PortfolioStore.validate(draft, date: date, excluding: uid)
         if draft.kind == .dividend { _ = try PortfolioStore.dividendCategory(context: context) }
+        // Premier taux saisi dans la fiche : il devient le taux actuel du Portefeuille.
+        let currency = draft.security.currency
+        if currency != "EUR", PortfolioStore.rate(currency, context: context) == nil {
+            try PortfolioStore.setRate(currency, micros: draft.fxRateMicros, date: date, context: context)
+        }
     }
 
     /// Note du mode titre : ce que l'opération représente dans les rapports.
     private var tradeNote: some View {
         let p = theme.palette
         let text: String = switch trade?.kind {
-        case .dividend: "Revenu (« Placements › Dividendes »). Montant net en euros."
+        case .dividend: "Revenu (« Placements › Dividendes »). Montant reçu, converti en euros."
         case .sell: "Vente : ni dépense ni revenu ; la plus-value est suivie dans le Portefeuille."
-        default: "Achat : ni dépense ni revenu ; les titres entrent dans le Portefeuille."
+        default: "Recopiez la ligne Revolut : quantité, prix et montant total (frais compris). Ni dépense ni revenu."
         }
         return Text(text)
             .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)

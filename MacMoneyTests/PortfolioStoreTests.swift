@@ -134,4 +134,63 @@ final class PortfolioStoreTests: XCTestCase {
         XCTAssertEqual(summary.securitiesCents, 0)
         XCTAssertFalse(summary.missingPrice)
     }
+
+    func testDuplicatesAreReusedAndCleaned() throws {
+        let a = try PortfolioStore.createSecurity(in: titres, name: "Fictive", symbol: "fict", isin: "", currency: "USD", context: ctx)
+        let b = try PortfolioStore.createSecurity(in: titres, name: "Fictive", symbol: "FICT", isin: "", currency: "USD", context: ctx)
+        XCTAssertEqual(a.persistentModelID, b.persistentModelID)
+        // Doublon déjà en base (créé par la 2.38) : retiré s'il n'a pas d'opération.
+        let dup = Security(name: "Fictive", symbol: "FICT", currency: "USD"); ctx.insert(dup); dup.account = titres
+        try ctx.save()
+        try trade(.buy, a, day: 2, qty: 1, priceMicros: 10_000_000, fx: 1_000_000, amountCents: -1_000)
+        XCTAssertEqual(try PortfolioStore.removeUnusedDuplicates(in: titres, context: ctx), 1)
+        XCTAssertEqual(titres.securities.count, 1)
+        XCTAssertEqual(titres.securities.first?.persistentModelID, a.persistentModelID)
+    }
+
+    func testUnusedSecuritiesAreNotClosedLines() throws {
+        _ = try PortfolioStore.createSecurity(in: titres, name: "Fictive", symbol: "FICT", isin: "", currency: "USD", context: ctx)
+        let s = PortfolioStore.summary(titres, today: Day.make(2026, 2, 1))
+        XCTAssertEqual(s.unused.count, 1)
+        XCTAssertTrue(s.closed.isEmpty)
+        XCTAssertFalse(s.missingPrice)
+    }
+
+    /// Chemin de la fiche (TradeEntry → RegisterEntry → TransactionStore → détail titre) avec les lignes Revolut.
+    func save(_ e: TradeEntry, on date: Date, security s: Security) throws {
+        let v = try e.values(currency: s.currency)
+        let draft = TradeDraft(kind: e.kind, security: s, quantityE8: v.quantityE8, unitPriceMicros: v.unitPriceMicros,
+                               feesMicros: v.feesMicros, fxRateMicros: v.fxRateMicros)
+        try PortfolioStore.validate(draft, date: date, excluding: nil)
+        var entry = RegisterEntry.empty(date: date)
+        entry.payee = e.autoPayee(symbol: s.label)
+        let cents = try XCTUnwrap(e.proposedAmountCents(currency: s.currency))
+        entry.setAmount(Money.format(abs(cents)), income: e.kind != .buy)
+        entry.countsInReports = false
+        let t = try TransactionStore.create(try entry.draft(account: titres, context: ctx), in: titres, context: ctx)
+        try PortfolioStore.apply(draft, to: t, context: ctx)
+    }
+
+    func testRevolutScenarioEndToEnd() throws {
+        let nvda = try PortfolioStore.createSecurity(in: titres, name: "NVIDIA", symbol: "NVDA", isin: "", currency: "USD", context: ctx)
+        let ant = try PortfolioStore.createSecurity(in: titres, name: "Anthropic", symbol: "ANT", isin: "", currency: "USD", context: ctx)
+        let rate = try XCTUnwrap(TradeEntry.rateMicros(euros: "37,14", foreign: "39,93"))
+        let r = PortfolioMath.format(rate, scale: 6, maxFraction: 6)
+        try save(TradeEntry(kind: .buy, securityUID: nvda.uid, quantity: "0,26404864", price: "147,32", total: "39,99", rate: r),
+                 on: Day.make(2026, 11, 30), security: nvda)
+        try save(TradeEntry(kind: .sell, securityUID: nvda.uid, quantity: "0,26404864", price: "121,23", total: "30,94", rate: r),
+                 on: Day.make(2026, 12, 16), security: nvda)
+        try save(TradeEntry(kind: .buy, securityUID: ant.uid, quantity: "0,21919054", price: "131,94", total: "29,99", rate: r),
+                 on: Day.make(2026, 12, 16), security: ant)
+        let s = PortfolioStore.summary(titres, today: Day.make(2026, 12, 18))
+        let closed = try XCTUnwrap(s.closed.first)
+        XCTAssertEqual(closed.security.symbol, "NVDA")
+        XCTAssertEqual(closed.position.realizedMicros, -9_050_000)
+        XCTAssertEqual(closed.position.realizedCents, -842)
+        XCTAssertEqual(GainText.closedSentence(closed), "NVDA vendu : perte de 9,05\u{00A0}$ (8,42\u{00A0}€)")
+        let open = try XCTUnwrap(s.open.first)
+        XCTAssertEqual(open.security.symbol, "ANT")
+        XCTAssertEqual(open.position.costMicros, 29_990_000)
+        XCTAssertEqual(open.position.quantityE8, 21_919_054)
+    }
 }

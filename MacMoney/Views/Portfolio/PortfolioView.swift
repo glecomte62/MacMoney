@@ -45,6 +45,29 @@ enum GainText {
         let v = Double(cents) / Double(base) * 100
         return " (" + (v > 0 ? "+" : "") + v.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_FR"))) + " %)"
     }
+
+    /// Montant en devise (× 10⁶) signé : « +12,34 $ ».
+    static func signedForeign(_ micros: Int, currency: String) -> String {
+        let cents = Int((Double(micros) / 10_000).rounded())
+        return (cents > 0 ? "+" : "") + Money.format(cents) + Money.nbsp + (currency == "USD" ? "$" : currency)
+    }
+
+    /// Gain ou perte « comme le courtier » : en dollars puis en euros pour un titre en dollars, en euros sinon.
+    static func both(cents: Int, micros: Int?, currency: String) -> String {
+        guard currency != "EUR", let micros else { return signed(cents) }
+        return "\(signedForeign(micros, currency: currency)) (\(signed(cents)))"
+    }
+
+    /// Phrase d'un titre vendu : « NVDA vendu : perte de 9,05 $ (−8,42 €) ».
+    static func closedSentence(_ line: PortfolioStore.Line) -> String {
+        let p = line.position
+        let currency = line.security.currency
+        let word = p.realizedCents < 0 ? "perte" : "gain"
+        let euros = Money.format(abs(p.realizedCents), currency: true)
+        if currency == "EUR" { return "\(line.security.label) vendu : \(word) de \(euros)" }
+        let foreign = Money.format(abs(Int((Double(p.realizedMicros) / 10_000).rounded()))) + Money.nbsp + "$"
+        return "\(line.security.label) vendu : \(word) de \(foreign) (\(euros))"
+    }
 }
 
 /// Panneau Portefeuille d'un compte Placements : une ligne par titre, cours modifiables, taux EUR/USD.
@@ -59,9 +82,10 @@ struct PortfolioView: View {
     @State private var editing: Security?
     @State private var creating = false
     @State private var showing: Security?
-    @State private var showsClosed = false
+    @State private var showsClosed = true
+    @State private var converting = false
 
-    private let widths: [CGFloat] = [90, 110, 110, 60, 120, 150, 100]
+    private let widths: [CGFloat] = [100, 110, 110, 50, 110, 200, 90]
 
     var body: some View {
         let p = theme.palette
@@ -106,7 +130,7 @@ struct PortfolioView: View {
                                 Text(line.security.label).fontWeight(.semibold)
                                 Text(line.security.name).foregroundStyle(p.registerSecondaryText.color)
                                 Spacer()
-                                Text("Plus-value réalisée \(GainText.signed(line.position.realizedCents))")
+                                Text(GainText.closedSentence(line))
                                     .foregroundStyle((line.position.realizedCents < 0 ? p.debit : p.credit).color)
                                 Text("Dividendes \(Money.format(line.position.dividendsCents, currency: true))")
                                     .foregroundStyle(p.registerSecondaryText.color)
@@ -118,10 +142,20 @@ struct PortfolioView: View {
                         }
                     }
                 } label: {
-                    Text("Titres soldés (\(s.closed.count))").font(theme.font(12, weight: .semibold))
+                    Text("Titres vendus (\(s.closed.count)) — gain ou perte réalisé").font(theme.font(12, weight: .semibold))
                 }
             }
-            Text("Le cours se saisit dans sa cellule (↩ pour enregistrer). Double-cliquez un titre pour voir ses opérations.")
+            if !s.unused.isEmpty {
+                HStack(spacing: 8) {
+                    Text("Titres sans opération :").foregroundStyle(p.registerSecondaryText.color)
+                    ForEach(s.unused) { sec in
+                        Button { editing = sec } label: { Text(sec.label) }.buttonStyle(ThemedButtonStyle()).controlSize(.small)
+                            .help("Modifier ou supprimer ce titre")
+                    }
+                }
+                .font(theme.font(11.5))
+            }
+            Text("Gain / perte : ce que valent vos titres au cours saisi, moins ce qu’ils vous ont coûté (frais compris). Tapez le cours du jour dans sa cellule puis ↩. Double-cliquez un titre pour voir ses opérations.")
                 .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
             Spacer(minLength: 0)
         }
@@ -130,7 +164,10 @@ struct PortfolioView: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(p.paperAlt.color)
-        .onAppear { loadRate() }
+        .onAppear {
+            _ = try? PortfolioStore.removeUnusedDuplicates(in: account, context: context)
+            loadRate()
+        }
         .sheet(item: $editing) { SecurityEditorSheet(account: account, security: $0) }
         .sheet(isPresented: $creating) { SecurityEditorSheet(account: account, security: nil) }
         .sheet(item: $showing) { sec in
@@ -151,6 +188,15 @@ struct PortfolioView: View {
                     .onSubmit(saveRate)
                 Text("$")
                 Button("Enregistrer le taux", action: saveRate).buttonStyle(ThemedButtonStyle()).controlSize(.small)
+                Button("€ → $…") { converting = true }.buttonStyle(ThemedButtonStyle()).controlSize(.small)
+                    .help("Calculer le taux d'après un change EUR → USD de Revolut")
+                    .popover(isPresented: $converting) {
+                        RateConverter { r in
+                            rateText = PortfolioMath.format(r, scale: 6, maxFraction: 6)
+                            converting = false
+                            saveRate()
+                        }
+                    }
                 if let r {
                     Text("saisi le \(Day.format(r.date))")
                         .font(theme.font(11))
@@ -173,7 +219,7 @@ struct PortfolioView: View {
             Text("Cours").frame(width: widths[2], alignment: .trailing)
             Text("").frame(width: widths[3])
             Text("Valeur").frame(width: widths[4], alignment: .trailing)
-            Text("Plus-value").frame(width: widths[5], alignment: .trailing)
+            Text("Gain / perte").frame(width: widths[5], alignment: .trailing)
             Text("Dividendes").frame(width: widths[6], alignment: .trailing)
         }
         .font(theme.font(10.5, weight: .semibold))
@@ -207,7 +253,7 @@ struct PortfolioView: View {
             Text(line.valueCents.map { Money.format($0, currency: true) } ?? "cours ?")
                 .foregroundStyle(line.valueCents == nil ? p.debit.color : p.registerText.color)
                 .frame(width: widths[4], alignment: .trailing)
-            Text(line.unrealizedCents.map { GainText.signed($0) + GainText.percent($0, of: pos.costCents) } ?? "—")
+            Text(line.unrealizedCents.map { GainText.both(cents: $0, micros: line.unrealizedMicros, currency: sec.currency) } ?? "—")
                 .foregroundStyle(((line.unrealizedCents ?? 0) < 0 ? p.debit : p.credit).color)
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(width: widths[5], alignment: .trailing)

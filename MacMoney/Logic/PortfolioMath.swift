@@ -12,6 +12,8 @@ enum PortfolioMath {
         var quantityE8: Int
         /// Montant en euros de l'opération du registre (achat négatif, vente et dividende positifs).
         var amountCents: Int
+        /// Même montant dans la devise du titre, × 10⁶ (frais compris ; achat négatif).
+        var currencyMicros: Int = 0
     }
 
     struct Position: Equatable {
@@ -20,6 +22,10 @@ enum PortfolioMath {
         var costCents = 0
         var realizedCents = 0
         var dividendsCents = 0
+        /// Mêmes grandeurs dans la devise du titre, × 10⁶ (gain ou perte « comme le courtier »).
+        var costMicros = 0
+        var realizedMicros = 0
+        var dividendsMicros = 0
 
         /// Prix de revient moyen d'un titre, en centimes ; nil sans titre détenu.
         var averageCostCents: Int? {
@@ -42,23 +48,45 @@ enum PortfolioMath {
         case .buy:
             p.quantityE8 += t.quantityE8
             p.costCents += abs(t.amountCents)
+            p.costMicros += abs(t.currencyMicros)
         case .sell:
             let before = p.quantityE8
-            let soldCost: Int
-            if before <= 0 { soldCost = 0 }
-            else if t.quantityE8 >= before { soldCost = p.costCents }
-            else { soldCost = Int((Double(p.costCents) * Double(t.quantityE8) / Double(before)).rounded()) }
+            func share(_ cost: Int) -> Int {
+                if before <= 0 { return 0 }
+                if t.quantityE8 >= before { return cost }
+                return Int((Double(cost) * Double(t.quantityE8) / Double(before)).rounded())
+            }
+            let soldCost = share(p.costCents)
+            let soldCostMicros = share(p.costMicros)
             p.realizedCents += t.amountCents - soldCost
+            p.realizedMicros += t.currencyMicros - soldCostMicros
             p.costCents -= soldCost
+            p.costMicros -= soldCostMicros
             p.quantityE8 = max(0, before - t.quantityE8)
         case .dividend:
             p.dividendsCents += t.amountCents
+            p.dividendsMicros += t.currencyMicros
         }
     }
 
     /// Quantité détenue juste avant le moment (date, ordre) : contrôle d'une vente.
     static func quantity(_ trades: [Trade], before date: Date, order: Int) -> Int {
         position(trades.filter { ($0.date, $0.order) < (date, order) }).quantityE8
+    }
+
+    /// Valeur dans la devise du titre, × 10⁶ : quantité × cours.
+    static func valueMicros(quantityE8: Int, priceMicros: Int) -> Int {
+        Int((Double(quantityE8) / 1e8 * Double(priceMicros)).rounded())
+    }
+
+    /// Montant de l'opération dans la devise du titre, × 10⁶ : achat −(brut + frais), vente brut − frais,
+    /// dividende brut − retenue.
+    static func currencyMicros(kind: SecurityTradeKind, quantityE8: Int, unitPriceMicros: Int, feesMicros: Int) -> Int {
+        switch kind {
+        case .buy: -(valueMicros(quantityE8: quantityE8, priceMicros: unitPriceMicros) + feesMicros)
+        case .sell: valueMicros(quantityE8: quantityE8, priceMicros: unitPriceMicros) - feesMicros
+        case .dividend: unitPriceMicros - feesMicros
+        }
     }
 
     /// Valeur en centimes d'euro : quantité × cours ÷ taux (1 € = taux devise).

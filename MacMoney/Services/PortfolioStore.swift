@@ -50,12 +50,19 @@ enum PortfolioStore {
             return Double(u) / Double(position.costCents) * 100
         }
         var priceStale: Bool
+        /// Valeur au dernier cours dans la devise du titre, × 10⁶ ; nil sans cours.
+        var valueMicros: Int? {
+            security.priceMicros.map { PortfolioMath.valueMicros(quantityE8: position.quantityE8, priceMicros: $0) }
+        }
+        var unrealizedMicros: Int? { valueMicros.map { $0 - position.costMicros } }
     }
 
     struct Summary {
         /// Titres détenus (quantité > 0), puis titres soldés.
         var open: [Line] = []
         var closed: [Line] = []
+        /// Titres créés mais sans aucune opération.
+        var unused: [Security] = []
         /// Valeur des titres détenus (au coût pour un titre sans cours).
         var securitiesCents = 0
         /// Plus-value latente des titres qui ont un cours.
@@ -73,10 +80,17 @@ enum PortfolioStore {
 
     /// Détails des opérations réelles du titre (les opérations prévues ne comptent pas, comme pour les soldes).
     static func trades(of security: Security) -> [PortfolioMath.Trade] {
-        security.trades.compactMap { trade in
+        mathTrades(security.trades)
+    }
+
+    private static func mathTrades(_ list: [SecurityTrade]) -> [PortfolioMath.Trade] {
+        list.compactMap { trade in
             guard let t = trade.transaction, !t.isPlanned else { return nil }
             return PortfolioMath.Trade(kind: trade.kind, date: t.date, order: t.sortIndex, quantityE8: trade.quantityE8,
-                                       amountCents: t.amountCents)
+                                       amountCents: t.amountCents,
+                                       currencyMicros: PortfolioMath.currencyMicros(kind: trade.kind, quantityE8: trade.quantityE8,
+                                                                                    unitPriceMicros: trade.unitPriceMicros,
+                                                                                    feesMicros: trade.feesMicros))
         }
     }
 
@@ -110,6 +124,7 @@ enum PortfolioStore {
             let rateStale = security.currency != "EUR" && isStale(rates[security.currency]??.date, today: today)
             let line = Line(security: security, position: position, valueCents: value,
                             priceStale: isStale(security.priceDate, today: today) || rateStale)
+            if security.trades.isEmpty { s.unused.append(security); continue }
             s.dividendsCents += position.dividendsCents
             s.realizedCents += position.realizedCents
             if position.quantityE8 > 0 {
@@ -134,6 +149,10 @@ enum PortfolioStore {
         let sym = symbol.trimmingCharacters(in: .whitespaces).uppercased()
         guard !n.isEmpty || !sym.isEmpty else { throw StoreError.invalid("Indiquez le nom ou le symbole du titre.") }
         guard currencies.contains(currency) else { throw StoreError.invalid("Devise non prise en charge.") }
+        // Même symbole et même devise dans le compte : on reprend le titre existant au lieu d'en créer un double.
+        if !sym.isEmpty, let existing = account.securities.first(where: { $0.symbol.uppercased() == sym && $0.currency == currency }) {
+            return existing
+        }
         let s = Security(name: n.isEmpty ? sym : n, symbol: sym, currency: currency)
         s.isin = isin.trimmingCharacters(in: .whitespaces).uppercased()
         context.insert(s)
@@ -176,6 +195,22 @@ enum PortfolioStore {
         try save(context)
     }
 
+    /// Supprime les doublons sans opération (même symbole, même devise) d'un compte ; renvoie le nombre supprimé.
+    @discardableResult
+    static func removeUnusedDuplicates(in account: Account, context: ModelContext) throws -> Int {
+        let groups = Dictionary(grouping: account.securities.filter { !$0.symbol.isEmpty }) { "\($0.symbol.uppercased())|\($0.currency)" }
+        var removed = 0
+        for (_, list) in groups where list.count > 1 {
+            let keep = list.max { ($0.trades.count, $0.priceMicros == nil ? 0 : 1) < ($1.trades.count, $1.priceMicros == nil ? 0 : 1) }
+            for s in list where s.persistentModelID != keep?.persistentModelID && s.trades.isEmpty {
+                context.delete(s)
+                removed += 1
+            }
+        }
+        if removed > 0 { try save(context) }
+        return removed
+    }
+
     static func deleteSecurity(_ s: Security, context: ModelContext) throws {
         guard s.trades.isEmpty else { throw StoreError.securityInUse }
         context.delete(s)
@@ -191,12 +226,7 @@ enum PortfolioStore {
         if draft.unitPriceMicros <= 0 { throw StoreError.invalid(draft.kind == .dividend ? "Indiquez le montant brut." : "Indiquez le prix unitaire.") }
         if draft.fxRateMicros <= 0 { throw StoreError.invalid("Indiquez le taux de change.") }
         guard draft.kind == .sell else { return }
-        let others = draft.security.trades.filter { $0.transaction?.uid != uid }
-        let list: [PortfolioMath.Trade] = others.compactMap { trade in
-            guard let t = trade.transaction, !t.isPlanned else { return nil }
-            return PortfolioMath.Trade(kind: trade.kind, date: t.date, order: t.sortIndex, quantityE8: trade.quantityE8,
-                                       amountCents: t.amountCents)
-        }
+        let list = mathTrades(draft.security.trades.filter { $0.transaction?.uid != uid })
         // Une vente du jour passe après les opérations du même jour.
         let held = PortfolioMath.quantity(list, before: Day.normalize(date), order: .max)
         if draft.quantityE8 > held {

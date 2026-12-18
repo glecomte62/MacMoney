@@ -1,27 +1,41 @@
 import XCTest
 @testable import MacMoney
 
+/// Saisie comme l'écran Revolut : quantité, prix, montant total (frais compris) ; frais déduits.
 final class TradeEntryTests: XCTestCase {
-    func testValuesInDollars() throws {
-        let e = TradeEntry(kind: .buy, securityUID: UUID(), quantity: "1,5", price: "200", fees: "1", rate: "1,08")
+    func testRevolutBuyAsShown() throws {
+        // « Acheter NVDA −39,99 $ — 0,26404864 action · 147,32 $ », change 37,14 € → 39,93 $.
+        let e = TradeEntry(kind: .buy, securityUID: UUID(), quantity: "0,26404864", price: "147,32", total: "39,99", rate: "1,0751")
         let v = try e.values(currency: "USD")
-        XCTAssertEqual(v.quantityE8, 150_000_000)
-        XCTAssertEqual(v.unitPriceMicros, 200_000_000)
-        XCTAssertEqual(v.feesMicros, 1_000_000)
-        XCTAssertEqual(v.fxRateMicros, 1_080_000)
-        // −(1,5 × 200 + 1) ÷ 1,08 = −278,70 €
-        XCTAssertEqual(e.proposedAmountCents(currency: "USD"), -27_870)
+        XCTAssertEqual(v.quantityE8, 26_404_864)
+        XCTAssertEqual(v.unitPriceMicros, 147_320_000)
+        // 0,26404864 × 147,32 = 38,8996… $ → frais 1,0904 $
+        XCTAssertEqual(v.feesMicros, 39_990_000 - 38_899_646)
+        XCTAssertEqual(v.fxRateMicros, 1_075_100)
+        // −39,99 ÷ 1,0751 = −37,20 €
+        XCTAssertEqual(e.proposedAmountCents(currency: "USD"), -3_720)
     }
 
-    func testEuroIgnoresRateAndFeesAreOptional() throws {
-        let e = TradeEntry(kind: .sell, securityUID: UUID(), quantity: "2", price: "50", fees: "", rate: "9")
+    func testRevolutSellAsShown() throws {
+        let e = TradeEntry(kind: .sell, securityUID: UUID(), quantity: "0,26404864", price: "121,23", total: "30,94", rate: "1,0751")
+        let v = try e.values(currency: "USD")
+        XCTAssertEqual(v.feesMicros, 32_010_617 - 30_940_000)
+        XCTAssertEqual(e.proposedAmountCents(currency: "USD"), 2_878)
+    }
+
+    func testTotalIsOptional() throws {
+        let e = TradeEntry(kind: .sell, securityUID: UUID(), quantity: "2", price: "50", total: "", rate: "9")
+        XCTAssertEqual(try e.values(currency: "EUR").feesMicros, 0)
         XCTAssertEqual(try e.values(currency: "EUR").fxRateMicros, 1_000_000)
         XCTAssertEqual(e.proposedAmountCents(currency: "EUR"), 10_000)
     }
 
-    func testDividendNeedsNoQuantity() throws {
-        let e = TradeEntry(kind: .dividend, securityUID: UUID(), quantity: "", price: "10", fees: "1,5", rate: "1,1")
-        XCTAssertEqual(try e.values(currency: "USD").quantityE8, 0)
+    func testDividendIsTheAmountReceived() throws {
+        let e = TradeEntry(kind: .dividend, securityUID: UUID(), total: "8,50", rate: "1,1")
+        let v = try e.values(currency: "USD")
+        XCTAssertEqual(v.quantityE8, 0)
+        XCTAssertEqual(v.unitPriceMicros, 8_500_000)
+        XCTAssertEqual(v.feesMicros, 0)
         XCTAssertEqual(e.proposedAmountCents(currency: "USD"), 773)
     }
 
@@ -31,7 +45,8 @@ final class TradeEntryTests: XCTestCase {
         XCTAssertThrowsError(try TradeEntry(kind: .buy, securityUID: UUID(), quantity: "0", price: "1").values(currency: "EUR"))
         XCTAssertThrowsError(try TradeEntry(kind: .buy, securityUID: UUID(), quantity: "1", price: "").values(currency: "EUR"))
         XCTAssertThrowsError(try TradeEntry(kind: .buy, securityUID: UUID(), quantity: "1", price: "2", rate: "").values(currency: "USD"))
-        XCTAssertThrowsError(try TradeEntry(kind: .buy, securityUID: UUID(), quantity: "1", price: "2", fees: "x").values(currency: "EUR"))
+        XCTAssertThrowsError(try TradeEntry(kind: .buy, securityUID: UUID(), quantity: "1", price: "2", total: "x").values(currency: "EUR"))
+        XCTAssertThrowsError(try TradeEntry(kind: .dividend, securityUID: UUID(), total: "").values(currency: "EUR"))
     }
 
     func testAutoPayee() {
@@ -41,15 +56,28 @@ final class TradeEntryTests: XCTestCase {
         XCTAssertEqual(TradeEntry(kind: .buy, quantity: "").autoPayee(symbol: "FICT"), "Achat FICT")
     }
 
-    func testFromStoredValuesRoundTrips() {
-        let e = TradeEntry(kind: .buy, securityUID: nil, quantityE8: 150_000_000, unitPriceMicros: 200_500_000,
-                           feesMicros: 0, fxRateMicros: 1_083_456, currency: "USD")
-        XCTAssertEqual(e.quantity, "1,5")
-        XCTAssertEqual(e.price, "200,5")
-        XCTAssertEqual(e.fees, "")
-        XCTAssertEqual(e.rate, "1,083456")
+    func testFromStoredValuesRoundTrips() throws {
+        let original = TradeEntry(kind: .buy, securityUID: UUID(), quantity: "0,26404864", price: "147,32", total: "39,99", rate: "1,0751")
+        let v = try original.values(currency: "USD")
+        let e = TradeEntry(kind: .buy, securityUID: original.securityUID, quantityE8: v.quantityE8, unitPriceMicros: v.unitPriceMicros,
+                           feesMicros: v.feesMicros, fxRateMicros: v.fxRateMicros, currency: "USD")
+        XCTAssertEqual(e.quantity, "0,26404864")
+        XCTAssertEqual(e.price, "147,32")
+        XCTAssertEqual(e.total, "39,99")
+        XCTAssertEqual(e.rate, "1,0751")
         let eur = TradeEntry(kind: .buy, securityUID: nil, quantityE8: 100_000_000, unitPriceMicros: 1_000_000,
                              feesMicros: 0, fxRateMicros: 1_000_000, currency: "EUR")
         XCTAssertEqual(eur.rate, "")
+        XCTAssertEqual(eur.total, "1")
+        let div = TradeEntry(kind: .dividend, securityUID: nil, quantityE8: 0, unitPriceMicros: 8_500_000, feesMicros: 0,
+                             fxRateMicros: 1_100_000, currency: "USD")
+        XCTAssertEqual(div.total, "8,5")
+    }
+
+    func testRateFromExchange() {
+        // 37,14 € → 39,93 $ : 1 € = 1,075121… $
+        XCTAssertEqual(TradeEntry.rateMicros(euros: "37,14", foreign: "39,93"), 1_075_121)
+        XCTAssertNil(TradeEntry.rateMicros(euros: "0", foreign: "39,93"))
+        XCTAssertNil(TradeEntry.rateMicros(euros: "", foreign: "1"))
     }
 }

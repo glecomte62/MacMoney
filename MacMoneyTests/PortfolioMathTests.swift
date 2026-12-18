@@ -84,4 +84,20 @@ final class PortfolioMathTests: XCTestCase {
         XCTAssertEqual(PortfolioMath.format(200_000_000, scale: 6, maxFraction: 4), "200")
         XCTAssertEqual(PortfolioMath.format(1_083_456, scale: 6, maxFraction: 4), "1,0835")
     }
+
+    func testRevolutNvdaRoundTripInDollarsAndEuros() {
+        // Achat 39,99 $ (37,20 €), vente 30,94 $ (28,78 €) : perte 9,05 $ / 8,42 €.
+        let q = 26_404_864
+        let buy = T(kind: .buy, date: Day.make(2026, 11, 30), order: 0, quantityE8: q, amountCents: -3_720,
+                    currencyMicros: PortfolioMath.currencyMicros(kind: .buy, quantityE8: q, unitPriceMicros: 147_320_000, feesMicros: 1_090_354))
+        let sell = T(kind: .sell, date: Day.make(2026, 12, 16), order: 0, quantityE8: q, amountCents: 2_878,
+                     currencyMicros: PortfolioMath.currencyMicros(kind: .sell, quantityE8: q, unitPriceMicros: 121_230_000, feesMicros: 1_070_617))
+        XCTAssertEqual(buy.currencyMicros, -39_990_000)
+        XCTAssertEqual(sell.currencyMicros, 30_940_000)
+        let p = PortfolioMath.position([buy, sell])
+        XCTAssertEqual(p.quantityE8, 0)
+        XCTAssertEqual(p.realizedMicros, -9_050_000)
+        XCTAssertEqual(p.realizedCents, -842)
+        XCTAssertEqual(p.costMicros, 0)
+    }
 }

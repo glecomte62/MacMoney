@@ -23,7 +23,8 @@ final class PortfolioPreviewExportTests: XCTestCase {
         _ = depot
         let usd = try PortfolioStore.createSecurity(in: a, name: "Société fictive", symbol: "FICT", isin: "", currency: "USD", context: ctx)
         let eur = try PortfolioStore.createSecurity(in: a, name: "ETF Monde fictif", symbol: "MONDE", isin: "", currency: "EUR", context: ctx)
-        let old = try PortfolioStore.createSecurity(in: a, name: "Ancienne fictive", symbol: "OLD", isin: "", currency: "EUR", context: ctx)
+        let old = try PortfolioStore.createSecurity(in: a, name: "Ancienne fictive", symbol: "OLD", isin: "", currency: "USD", context: ctx)
+        _ = try PortfolioStore.createSecurity(in: a, name: "Inutilisée fictive", symbol: "VIDE", isin: "", currency: "EUR", context: ctx)
         func trade(_ kind: SecurityTradeKind, _ s: Security, _ d: Int, q: Int, price: Int, fx: Int, fees: Int = 0) throws -> MacMoney.Transaction {
             let cents = PortfolioMath.proposedAmountCents(kind: kind, quantityE8: q, unitPriceMicros: price, feesMicros: fees, fxRateMicros: fx)
             let entry = TradeEntry(kind: kind, quantity: PortfolioMath.format(q, scale: 8, maxFraction: 8))
@@ -41,8 +42,8 @@ final class PortfolioPreviewExportTests: XCTestCase {
         _ = try trade(.buy, usd, -20, q: 25 * e8 / 10, price: 195_500_000, fx: 1_090_000)
         _ = try trade(.buy, eur, -45, q: 12 * e8, price: 98_000_000, fx: 1_000_000)
         _ = try trade(.dividend, usd, -10, q: 0, price: 2_400_000, fx: 1_100_000, fees: 360_000)
-        _ = try trade(.buy, old, -40, q: 5 * e8, price: 20_000_000, fx: 1_000_000)
-        _ = try trade(.sell, old, -15, q: 5 * e8, price: 23_000_000, fx: 1_000_000, fees: 1_000_000)
+        _ = try trade(.buy, old, -40, q: 5 * e8, price: 20_000_000, fx: 1_080_000, fees: 1_000_000)
+        _ = try trade(.sell, old, -15, q: 5 * e8, price: 17_000_000, fx: 1_070_000, fees: 1_000_000)
         try PortfolioStore.setRate("USD", micros: 1_085_000, date: today, context: ctx)
         try PortfolioStore.setPrice(usd, micros: 212_350_000, date: today, context: ctx)
         try PortfolioStore.setPrice(eur, micros: 103_420_000, date: day(-9), context: ctx)
