@@ -34,6 +34,12 @@ struct TransactionInspector: View {
     @State private var income = false
     /// Virement vers / depuis un autre compte (la catégorie est alors « [Compte] »).
     @State private var isTransfer = false
+    /// Détail titre (compte Placements : achat, vente, dividende) ; nil pour une opération ordinaire.
+    @State private var trade: TradeEntry?
+    @State private var originalTrade: TradeEntry?
+    /// Dernier libellé proposé par le détail titre : remplacé tant que l'utilisateur ne l'a pas changé.
+    @State private var lastAutoPayee = ""
+    @State private var creatingSecurity = false
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case amount }
@@ -41,7 +47,7 @@ struct TransactionInspector: View {
     private var locked: Bool { wasReconciled && !unlocked }
     private var dirty: Bool {
         guard loaded != nil, let original else { return false }
-        return entry.differs(from: original)
+        return entry.differs(from: original) || trade != originalTrade
     }
 
     /// Résultat d'un enregistrement dans l'opération chargée.
@@ -108,6 +114,16 @@ struct TransactionInspector: View {
         .onChange(of: revision) { refresh() }
         .onChange(of: flushRequest) { onFlushed(!dirty || locked || save()) }
         .onDisappear { if let failure = autosave() { onError(failure) } }
+        .sheet(isPresented: $creatingSecurity) {
+            SecurityEditorSheet(account: account, security: nil) { s in
+                var t = tradeBinding.wrappedValue
+                t.securityUID = s.uid
+                if s.currency != "EUR", t.rate.isEmpty, let r = PortfolioStore.rateMicros(s.currency, context: context) {
+                    t.rate = PortfolioMath.format(r, scale: 6, maxFraction: 6)
+                }
+                tradeBinding.wrappedValue = t
+            }
+        }
     }
 
     /// Reverrouiller une opération rapprochée abandonne les modifications en cours.
@@ -192,7 +208,9 @@ struct TransactionInspector: View {
                         field("Date", "calendar") { dateControl }.frame(width: 300, alignment: .leading)
                     }
                     GridRow {
-                        if isTransfer {
+                        if trade != nil {
+                            TradeFields(account: account, trade: tradeBinding, onNewSecurity: { creatingSecurity = true })
+                        } else if isTransfer {
                             field(income ? "Depuis le compte" : "Vers le compte", income ? "arrow.down.left" : "arrow.up.right") {
                                 transferAccountPicker
                             }
@@ -206,7 +224,8 @@ struct TransactionInspector: View {
                     }
                     GridRow {
                         field("Mémo", "text.alignleft") { ThemedField(placeholder: "Note libre", text: $entry.memo) }
-                        if isTransfer { reportToggle.frame(width: 300, alignment: .leading) }
+                        if trade != nil { tradeNote.frame(width: 300, alignment: .leading) }
+                        else if isTransfer { reportToggle.frame(width: 300, alignment: .leading) }
                         else if income { refundToggle.frame(width: 300, alignment: .leading) }
                         else { Color.clear.frame(width: 300, height: 1) }
                     }
@@ -223,7 +242,7 @@ struct TransactionInspector: View {
         let p = theme.palette
         let color = isTransfer ? theme.accent.color : (income ? p.credit : p.debit).color
         return VStack(alignment: .leading, spacing: 8) {
-            KindToggle(mode: Binding(get: { isTransfer ? .transfer : (income ? .income : .expense) }, set: setMode))
+            KindToggle(mode: Binding(get: { currentMode }, set: setMode), showsTrades: account.kind == .investment)
             if isTransfer {
                 DirectionToggle(incoming: Binding(get: { income }, set: { value in
                     income = value
@@ -255,9 +274,33 @@ struct TransactionInspector: View {
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(color.opacity(0.35)))
     }
 
-    /// Dépense / Revenu / Virement. Quitter le virement efface le compte choisi et le choix des rapports.
+    private var currentMode: EntryKind {
+        if let trade { return EntryKind(trade.kind) }
+        return isTransfer ? .transfer : (income ? .income : .expense)
+    }
+
+    /// Dépense / Revenu / Virement / Achat / Vente / Dividende. Quitter le virement efface le compte choisi et le
+    /// choix des rapports ; quitter un mode titre retire le détail titre (à l'enregistrement).
     private func setMode(_ mode: EntryKind) {
+        if let kind = mode.tradeKind {
+            if isTransfer, RegisterEntry.transferName(entry.category) != nil { entry.category = "" }
+            isTransfer = false
+            entry.isRefund = false
+            var t = trade ?? originalTrade ?? TradeEntry(kind: kind, securityUID: account.securities.count == 1 ? account.securities.first?.uid : nil)
+            t.kind = kind
+            trade = t
+            applyTradeMode()
+            recomputeFromTrade()
+            return
+        }
+        if trade != nil {
+            trade = nil
+            if entry.category == PortfolioStore.dividendPath.joined(separator: " › ") { entry.category = "" }
+            entry.countsInReports = nil
+        }
         switch mode {
+        case .buy, .sell, .dividend:
+            return
         case .transfer:
             entry.isRefund = false
             if !isTransfer, RegisterEntry.transferName(entry.category) == nil { entry.category = "" }
@@ -272,6 +315,68 @@ struct TransactionInspector: View {
             if !income { entry.isRefund = false }
             entry.switchKind(toIncome: income)
         }
+    }
+
+    /// Sens, catégorie et choix des rapports imposés par le mode titre.
+    private func applyTradeMode() {
+        guard let trade else { return }
+        income = trade.kind != .buy
+        entry.switchKind(toIncome: income)
+        entry.category = trade.kind == .dividend ? PortfolioStore.dividendPath.joined(separator: " › ") : ""
+        entry.countsInReports = trade.kind == .dividend ? nil : false
+    }
+
+    /// Saisie titre modifiée par l'utilisateur : montant et libellé recalculés (le montant reste modifiable ensuite).
+    private var tradeBinding: Binding<TradeEntry> {
+        Binding(get: { trade ?? TradeEntry(kind: .buy) }, set: { value in
+            trade = value
+            recomputeFromTrade()
+        })
+    }
+
+    private func security(_ uid: UUID?) -> Security? { account.securities.first { $0.uid == uid } }
+
+    private func recomputeFromTrade() {
+        guard let trade else { return }
+        let sec = security(trade.securityUID)
+        if let cents = trade.proposedAmountCents(currency: sec?.currency ?? "EUR") {
+            entry.setAmount(Money.format(abs(cents)), income: income)
+        }
+        if let sec {
+            let auto = trade.autoPayee(symbol: sec.label)
+            if entry.payee.trimmingCharacters(in: .whitespaces).isEmpty || entry.payee == lastAutoPayee { entry.payee = auto }
+            lastAutoPayee = auto
+        }
+    }
+
+    /// Détail titre prêt à enregistrer ; nil hors mode titre.
+    private func tradeDraft() throws -> TradeDraft? {
+        guard let trade else { return nil }
+        guard let sec = security(trade.securityUID) else { throw TradeEntry.EntryError.missingSecurity }
+        let v = try trade.values(currency: sec.currency)
+        return TradeDraft(kind: trade.kind, security: sec, quantityE8: v.quantityE8, unitPriceMicros: v.unitPriceMicros,
+                          feesMicros: v.feesMicros, fxRateMicros: v.fxRateMicros)
+    }
+
+    /// Contrôles du détail titre avant d'écrire l'opération (vente au-delà des titres détenus…).
+    private func checkTrade(_ draft: TradeDraft?, date: Date, excluding uid: UUID?) throws {
+        guard let draft else { return }
+        try PortfolioStore.validate(draft, date: date, excluding: uid)
+        if draft.kind == .dividend { _ = try PortfolioStore.dividendCategory(context: context) }
+    }
+
+    /// Note du mode titre : ce que l'opération représente dans les rapports.
+    private var tradeNote: some View {
+        let p = theme.palette
+        let text: String = switch trade?.kind {
+        case .dividend: "Revenu (« Placements › Dividendes »). Montant net en euros."
+        case .sell: "Vente : ni dépense ni revenu ; la plus-value est suivie dans le Portefeuille."
+        default: "Achat : ni dépense ni revenu ; les titres entrent dans le Portefeuille."
+        }
+        return Text(text)
+            .font(theme.font(10.5)).foregroundStyle(p.registerSecondaryText.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 12)
     }
 
     /// Autres comptes (cachés seulement s'il s'agit du compte déjà choisi), par groupe.
@@ -362,7 +467,11 @@ struct TransactionInspector: View {
     private var footer: some View {
         let p = theme.palette
         return HStack(spacing: 8) {
-            if let t = loaded {
+            if originalTrade != nil && trade == nil {
+                Label("Le détail titre sera retiré à l'enregistrement.", systemImage: "exclamationmark.triangle.fill")
+                    .font(theme.font(11)).foregroundStyle(p.debit.color)
+            }
+            if let t = loaded, trade == nil, originalTrade == nil {
                 Button { if !dirty || save() { onEditSplits(t) } } label: { Label("Ventiler…", systemImage: "square.split.2x1") }
                     .buttonStyle(ThemedButtonStyle())
                     .help("Répartir l'opération sur plusieurs catégories")
@@ -417,12 +526,26 @@ struct TransactionInspector: View {
             entry = RegisterEntry.empty(date: entry.date)
             income = false
             isTransfer = false
+            trade = nil
+            originalTrade = nil
+            lastAutoPayee = ""
             original = nil
             complex = false
             wasReconciled = false
             return
         }
         wasReconciled = t.status == .reconciled
+        if let st = t.securityTrade, let sec = st.security {
+            let e = TradeEntry(kind: st.kind, securityUID: sec.uid, quantityE8: st.quantityE8, unitPriceMicros: st.unitPriceMicros,
+                               feesMicros: st.feesMicros, fxRateMicros: st.fxRateMicros, currency: sec.currency)
+            trade = e
+            originalTrade = e
+            lastAutoPayee = e.autoPayee(symbol: sec.label)
+        } else {
+            trade = nil
+            originalTrade = nil
+            lastAutoPayee = ""
+        }
         if let e = RegisterEntry.from(t, context: context) {
             entry = e
             original = e
@@ -459,8 +582,11 @@ struct TransactionInspector: View {
             toSave = rebased
         }
         do {
+            let td = try tradeDraft()
+            try checkTrade(td, date: toSave.date, excluding: t.uid)
             let draft = try toSave.draft(account: t.account ?? account, context: context)
             try TransactionStore.update(t, with: draft, context: context, allowReconciledPeer: unlocked)
+            if td != nil || t.securityTrade != nil { try PortfolioStore.apply(td, to: t, context: context) }
             onSaved(t.uid)
             return .saved
         } catch {
@@ -489,9 +615,17 @@ struct TransactionInspector: View {
             }
         }
         do {
+            let td = try tradeDraft()
+            try checkTrade(td, date: entry.date, excluding: nil)
             let draft = try entry.draft(account: account, context: context)
             let t = try TransactionStore.create(draft, in: account, context: context)
-            entry = RegisterEntry.empty(date: entry.date)   // le mode (virement…) et le sens restent choisis
+            if let td { try PortfolioStore.apply(td, to: t, context: context) }
+            entry = RegisterEntry.empty(date: entry.date)   // le mode (virement, titre…) et le sens restent choisis
+            if let kept = trade {
+                trade = TradeEntry(kind: kept.kind, securityUID: kept.securityUID, rate: kept.rate)
+                lastAutoPayee = ""
+                applyTradeMode()
+            }
             error = nil
             onSaved(t.uid)
             return true
@@ -502,18 +636,48 @@ struct TransactionInspector: View {
     }
 }
 
-enum EntryKind { case expense, income, transfer }
+enum EntryKind {
+    case expense, income, transfer, buy, sell, dividend
+
+    init(_ kind: SecurityTradeKind) {
+        switch kind {
+        case .buy: self = .buy
+        case .sell: self = .sell
+        case .dividend: self = .dividend
+        }
+    }
+
+    var tradeKind: SecurityTradeKind? {
+        switch self {
+        case .buy: .buy
+        case .sell: .sell
+        case .dividend: .dividend
+        case .expense, .income, .transfer: nil
+        }
+    }
+}
 
 /// Choix Dépense / Revenu / Virement en pastilles colorées.
 private struct KindToggle: View {
     @Binding var mode: EntryKind
+    /// Compte Placements : seconde rangée Achat / Vente / Dividende.
+    var showsTrades = false
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(spacing: 4) {
-            pill("Dépense", "arrow.up.right", selected: mode == .expense, color: theme.palette.debit.color) { mode = .expense }
-            pill("Revenu", "arrow.down.left", selected: mode == .income, color: theme.palette.credit.color) { mode = .income }
-            pill("Virement", "arrow.left.arrow.right", selected: mode == .transfer, color: theme.accent.color) { mode = .transfer }
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                pill("Dépense", "arrow.up.right", selected: mode == .expense, color: theme.palette.debit.color) { mode = .expense }
+                pill("Revenu", "arrow.down.left", selected: mode == .income, color: theme.palette.credit.color) { mode = .income }
+                pill("Virement", "arrow.left.arrow.right", selected: mode == .transfer, color: theme.accent.color) { mode = .transfer }
+            }
+            if showsTrades {
+                HStack(spacing: 4) {
+                    pill("Achat", "cart", selected: mode == .buy, color: theme.palette.debit.color) { mode = .buy }
+                    pill("Vente", "arrow.uturn.left", selected: mode == .sell, color: theme.palette.credit.color) { mode = .sell }
+                    pill("Dividende", "giftcard", selected: mode == .dividend, color: theme.palette.credit.color) { mode = .dividend }
+                }
+            }
         }
     }
 
