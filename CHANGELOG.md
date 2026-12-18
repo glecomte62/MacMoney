@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 2.38 — décembre 2026 — Compte titres
+
+- compte de type **Placements** : la fiche propose **Achat**, **Vente** et **Dividende** ; on choisit le titre
+  (« + » pour en créer un : nom, symbole, ISIN, devise EUR ou USD), la quantité (fractions permises), le prix, le taux
+  1 € = … $ pour un titre en dollars et les frais (ou la retenue à la source). Le montant en euros est calculé et reste
+  modifiable pour coller au débit réel ; le libellé « Achat 3 AAPL » est proposé ;
+- achats et ventes ne comptent pas dans les rapports ; les dividendes sont des revenus « Placements › Dividendes » ;
+- une vente de plus de titres que détenus à sa date est refusée ;
+- sélecteur **Registre | Portefeuille** : une ligne par titre (quantité, prix de revient moyen frais compris, cours
+  saisi dans sa cellule, valeur en euros, plus-value latente, dividendes), taux EUR/USD, titres soldés avec leur
+  plus-value réalisée ; double-clic sur un titre pour voir ses opérations et les ouvrir dans le registre ;
+- la **valeur du compte** (espèces + titres) est reprise par la barre latérale, l'Accueil et le net ; le registre
+  garde le solde des espèces. Un cours de plus de 7 jours est signalé « à mettre à jour ».
+
 ## 2.37 — décembre 2026 — Logos des bénéficiaires
 
 - petit logo devant le bénéficiaire dans le registre, « À valider », la fiche de l'opération et les listes des Rapports
